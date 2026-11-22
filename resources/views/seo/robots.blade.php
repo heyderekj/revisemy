@@ -2,6 +2,19 @@ User-agent: *
 Allow: /
 Disallow: /r/
 
+# Explicitly allow major AI answer-engine crawlers (in addition to *).
+# These are allowed by default; listed for clarity and future policy control.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-Web
+User-agent: PerplexityBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+Allow: /
+
 # Link previews: these fetch a review link only when a person pastes it,
 # and never index it (review pages also send noindex).
 User-agent: Slackbot-LinkExpanding
