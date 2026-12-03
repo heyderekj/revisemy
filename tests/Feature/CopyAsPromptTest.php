@@ -60,7 +60,7 @@ class CopyAsPromptTest extends TestCase
         $shot->annotations()->create(['number' => 4, 'x' => 0.7, 'y' => 0.6, 'severity' => Annotation::SEVERITY_QUESTION, 'body' => 'Do we show the enterprise tier?']);
         $shot->annotations()->create(['number' => 5, 'x' => 0.1, 'y' => 0.9, 'severity' => Annotation::SEVERITY_KEEP, 'body' => 'Love the footer']);
         $shot->annotations()->create(['number' => 6, 'x' => 0.3, 'y' => 0.9, 'severity' => Annotation::SEVERITY_MUST_FIX, 'body' => 'Already fixed thing', 'status' => Annotation::STATUS_RESOLVED]);
-        $shot->findings()->create(['source' => Finding::SOURCE_VISION, 'severity' => Annotation::SEVERITY_NIT, 'body' => 'Unvetted hint about contrast', 'x' => 0.1, 'y' => 0.1]);
+        $shot->findings()->create(['source' => Finding::SOURCE_CHECKLIST, 'severity' => Annotation::SEVERITY_NIT, 'body' => 'Unvetted hint about contrast', 'x' => 0.1, 'y' => 0.1]);
 
         return [$try['user'], $review->fresh()];
     }
