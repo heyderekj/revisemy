@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Annotation;
 use App\Models\FeedbackRequest;
 use App\Models\Review;
 use App\Models\Screenshot;
+use App\Services\MarkCrop;
 use App\Services\PdfReviewService;
 use App\Services\ReviewPreview;
 use App\Support\LiveSnapshot;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
@@ -127,6 +130,31 @@ class ScreenshotController extends Controller
             'Referrer-Policy' => 'no-referrer',
             'X-Robots-Tag' => 'noindex, nofollow',
             'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /**
+     * One mark's picture (MarkCrop), for a prompt copied out of the review
+     * (MarkBrief). The signed URL is the whole gate. A mark below the part of
+     * the page that can be cropped falls back to its whole screenshot.
+     */
+    public function markPicture(Annotation $annotation, MarkCrop $crops): Response|RedirectResponse
+    {
+        $annotation->loadMissing('screenshot.review');
+        $review = $annotation->screenshot?->review;
+
+        abort_if(! $review || $review->isExpired(), 404);
+
+        $crop = $crops->for($annotation);
+
+        if ($crop === null) {
+            return redirect()->away($annotation->screenshot->url());
+        }
+
+        return response($crop['jpeg'], headers: [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'private, max-age=600',
+            'X-Robots-Tag' => 'noindex',
         ]);
     }
 

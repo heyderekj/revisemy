@@ -17,6 +17,7 @@ use App\Http\Controllers\UseCaseController;
 use App\Models\Review;
 use App\Services\Capture\CaptureSettleScript;
 use App\Services\ReviewPreview;
+use App\Support\MarkBrief;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -143,6 +144,23 @@ Route::get('/r/{token}/board', function (string $token, ReviewPreview $preview) 
 
     return view('review-board', ['token' => $token, 'preview' => $preview->meta($review, $token)]);
 })->middleware('noindex')->name('reviews.board');
+
+// The marks as one prompt for any coding agent (MarkBrief). Owner link only:
+// it is the reviewer's own handoff, and it names the review link.
+Route::get('/r/{token}/prompt.md', function (string $token) {
+    $review = Review::forLink($token);
+
+    abort_unless($review && hash_equals((string) $review->token, $token), 404);
+
+    return response(MarkBrief::for($review), headers: [
+        'Content-Type' => 'text/markdown; charset=utf-8',
+        'Cache-Control' => 'private, no-store',
+    ]);
+})->middleware('noindex')->name('reviews.prompt');
+
+Route::get('/marks/{annotation}/picture.jpg', [ScreenshotController::class, 'markPicture'])
+    ->middleware(['signed', 'noindex'])
+    ->name('marks.picture');
 
 Route::get('/r/{token}/preview.jpg', [ScreenshotController::class, 'previewForReview'])
     ->middleware('noindex')

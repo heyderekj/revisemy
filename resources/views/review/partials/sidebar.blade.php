@@ -64,6 +64,7 @@
             @php($parent = $mode === 'owner' ? $review->parent : null)
             @php($previousMarks = $parent ? $parent->screenshots->flatMap->annotations->sortBy(fn ($p) => [$p->listRank(), $p->number])->values() : collect())
             @php($awaitingCount = $mode === 'owner' && $this->canManageMarks() ? $this->awaitingVerificationMarks()->count() : 0)
+            @php($promptCount = $mode === 'owner' ? \App\Support\MarkBrief::workCount($review) : 0)
             @php($earlierPasses = $mode === 'owner' ? collect($this->passLedgerEntries())->reject(fn ($e) => $e['is_current'])->values() : collect())
             @php($secondOpinionCount = $mode === 'owner' ? $this->openSecondOpinion->count() : 0)
             @php($guestCount = $this->openGuestSuggestions->count())
@@ -102,6 +103,11 @@
                             <flux:heading size="sm">{{ $mode === 'owner' ? 'My marks' : 'Owner marks' }}</flux:heading>
                             <span class="rounded-md bg-chip px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-zinc-600">{{ $pins->count() }}</span>
                         </button>
+                        @if ($mode === 'owner' && $promptCount > 0)
+                            <button type="button" x-on:click="$dispatch('rm-copy-prompt')" class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-chip px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover" title="Copy your open marks as a prompt for any coding agent" data-action="copy-prompt">
+                                <flux:icon.clipboard-document variant="micro" class="size-3.5" /> <span @class(['sr-only' => $awaitingCount > 0])>Copy as prompt</span>
+                            </button>
+                        @endif
                         @if ($awaitingCount > 0)
                             <button type="button" wire:click="verifyAllResolved" class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-done-soft px-2.5 text-xs font-medium text-done-ink transition-colors hover:bg-emerald-200">
                                 <flux:icon.check variant="micro" class="size-3.5" /> Verify all {{ $awaitingCount }}

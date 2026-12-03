@@ -70,5 +70,9 @@
         <p class="mt-2 text-xs text-muted-foreground">Your agent needs ReviseMy connected first. <a href="/connectors" class="link">Connect the one you use</a>, it takes a minute.</p>
     @endif
 
+    @if (\App\Support\MarkBrief::workCount($review) > 0)
+        <p class="mt-2 text-xs text-muted-foreground">No ReviseMy in your agent? <button type="button" class="link" x-on:click="$dispatch('rm-copy-prompt')">Copy your marks as a prompt</button> instead.</p>
+    @endif
+
     <p class="mt-3 select-all break-words rounded-xl bg-well px-3 py-2 text-xs leading-relaxed text-zinc-600">{{ $prompt }}</p>
 </div>

@@ -19,6 +19,7 @@
             <div
                 x-data="{ open: false, asked: false }"
                 x-on:handoff-ready.window="asked = !! $event.detail?.asked; open = true"
+                x-on:rm-copy-prompt.window="open = false"
                 x-on:keydown.escape.window="open = false"
                 x-show="open"
                 x-cloak

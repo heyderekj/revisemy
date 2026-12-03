@@ -143,10 +143,12 @@
             @elseif ($this->isOwner())
                 <div class="flex shrink-0 flex-nowrap items-center justify-end gap-1.5">
                     @include('review.partials.share')
+                    @include('review.partials.prompt-export')
                     <flux:dropdown position="bottom" align="end">
                         <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" class="!size-8 !rounded-full !bg-chip !px-0 hover:!bg-chip-hover" aria-label="More review actions" />
                         <flux:menu>
                             <flux:menu.item icon="view-columns" href="{{ $review->boardUrl() }}">Open board</flux:menu.item>
+                            <flux:menu.item icon="clipboard-document" x-on:click="$dispatch('rm-copy-prompt')">Copy as prompt</flux:menu.item>
                             @if ($review->isOpenForFeedback())
                                 <flux:menu.item icon="arrow-uturn-left" x-on:click="$dispatch('rm-decide', { kind: 'changes' })">Request changes</flux:menu.item>
                                 <flux:menu.item icon="pencil-square" class="hidden md:flex" x-on:click="$dispatch('modal-show', { name: 'review-decision-note' })">Add a note</flux:menu.item>

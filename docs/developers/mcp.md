@@ -84,7 +84,7 @@ The inline review also talks to the host:
 - It opens full screen for marking where the host offers it, and on a phone it does so when a mark is started.
 - Each `get_review` leaves another copy of the review in the chat. Only the newest stays live; older copies fold away and stop checking for changes.
 
-Six tools exist only for that inline view: `add_mark`, `add_comment`, `set_comment_reaction`, `decide_review`, `verify_mark` and `get_shot_elements`. They're hidden from the model, and an agent must never call them, because marking, approving and verifying stay with the person.
+Seven tools exist only for that inline view: `add_mark`, `add_comment`, `set_comment_reaction`, `decide_review`, `verify_mark`, `get_shot_elements` and `get_mark_brief`. They're hidden from the model, and an agent must never call them, because marking, approving and verifying stay with the person.
 
 ## Tool reference
 
