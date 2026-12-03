@@ -1304,7 +1304,7 @@
                                     @if ($mode === 'owner')
                                         x-on:input="if (! manualType) $wire.draftSeverity = window.rmSuggestMarkType($event.target.value)"
                                     @endif
-                                    x-on:keydown.meta.enter.prevent="$wire.savePin()" x-on:keydown.ctrl.enter.prevent="$wire.savePin()"></textarea>
+                                    x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.savePin() }"></textarea>
                                 @if ($mode === 'owner')
                                     <div class="flex flex-wrap items-center justify-between gap-x-2 px-2 pb-2">
                                         <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true" />

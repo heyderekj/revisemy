@@ -189,9 +189,8 @@ test('a public submission shares a working guest link and guests can react', asy
     await expect(note).toBeHidden();
     await page.locator('[data-mark-id]').first().click();
     const thread = page.getByRole('dialog', { name: 'Mark M1' });
-    await thread.getByRole('button', { name: 'Comment', exact: true }).click();
-    await thread.getByPlaceholder('Add a comment…').fill('Try a shorter subtitle.');
-    await thread.getByRole('button', { name: 'Post', exact: true }).click();
+    await thread.getByPlaceholder('Reply…').fill('Try a shorter subtitle.');
+    await thread.getByRole('button', { name: 'Reply', exact: true }).click();
     await expect(thread.getByText('Try a shorter subtitle.')).toBeVisible();
     await thread.getByRole('button', { name: 'Close mark' }).last().click();
 

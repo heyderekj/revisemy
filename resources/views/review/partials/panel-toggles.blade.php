@@ -1,4 +1,4 @@
-@php($markCount = $this->activeMarks->count())
+@php($markCount = $this->listedMarks->reject(fn ($row) => $row['mark']->isSettled())->count())
 @php($hintCount = ($mode === 'owner' ? $this->openSecondOpinion->count() : 0) + $this->openGuestSuggestions->count())
 <button
     type="button"

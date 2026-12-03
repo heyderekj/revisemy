@@ -13,6 +13,7 @@ use App\Services\SecondOpinionService;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
 use App\Support\NormalizedArea;
+use App\Support\ReviewFingerprint;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -127,10 +128,19 @@ new class extends Component
     #[Locked]
     public ?int $createdFeedbackId = null;
 
+    /** What the review looked like at the last load (ReviewFingerprint), so a poll can skip an unchanged one. */
+    #[Locked]
+    public string $liveVersion = '';
+
     public function mount(string $token): void
     {
         $this->token = $token;
         $this->loadReview();
+
+        // A ?mark= link opens the mark with its reply box, as a click does.
+        if ($this->openMarkId !== null && $this->review->allowsComments() && ($this->isOwner() || $this->review->allowsGuestAccess())) {
+            $this->activeCommentMarkId = $this->openMarkId;
+        }
 
         if ($this->isOwner() && request()->boolean('feedback')) {
             $this->showFeedbackRequests = true;
@@ -167,6 +177,7 @@ new class extends Component
         }
 
         $this->review = $review;
+        $this->liveVersion = ReviewFingerprint::for($review);
 
         if ($this->mode === 'guest' && ! $review->allowsGuestAccess()) {
             $this->titleDraft = '';
@@ -195,6 +206,22 @@ new class extends Component
                 $this->activeScreenshotIndex = $index;
             }
         }
+    }
+
+    /**
+     * The poll: a few cheap counts, and a reload only when someone changed
+     * something. Owner and guests see each other's marks, comments and
+     * suggestions within seconds, with or without realtime configured.
+     */
+    public function refreshIfChanged(): void
+    {
+        if (ReviewFingerprint::for($this->review) === $this->liveVersion) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->loadReview();
     }
 
     /** Which of this pass's shots holds the mark, or null when it isn't on this pass. */
@@ -232,6 +259,11 @@ new class extends Component
 
         $this->activeScreenshotIndex = $index;
         $this->openMarkId = $annotationId;
+
+        // The reply box is part of an open mark, ready to type in.
+        if ($this->review->allowsComments() && ($this->isOwner() || $this->review->allowsGuestAccess())) {
+            $this->activeCommentMarkId = $annotationId;
+        }
     }
 
     public function closeMark(): void
@@ -329,15 +361,15 @@ new class extends Component
     }
 
     /**
-     * Open hints on this shot, second opinion first then guests, narrowed by
-     * the filter. Second opinion is the owner's alone.
+     * Open hints on this shot, guests first (a person asked) then the second
+     * opinion, narrowed by the filter. Second opinion is the owner's alone.
      *
      * @return \Illuminate\Support\Collection<int, Finding>
      */
     public function visibleHints()
     {
         $hints = $this->isOwner()
-            ? $this->openSecondOpinion->concat($this->openGuestSuggestions)
+            ? $this->openGuestSuggestions->concat($this->openSecondOpinion)
             : $this->openGuestSuggestions;
 
         return match ($this->hintFilter) {
@@ -866,14 +898,13 @@ new class extends Component
             return;
         }
 
+        // Opening another mark clears the box; the same one keeps what's typed.
         $this->openMark($annotationId);
         if ($this->openMarkId !== $annotationId) {
             return;
         }
 
         $this->activeCommentMarkId = $annotationId;
-        $this->markCommentBody = '';
-        $this->markCommentBodyReferences = [];
         $this->resetValidation(['markCommentBody', 'guestName']);
     }
 
@@ -930,7 +961,7 @@ new class extends Component
             $this->markCommentBodyReferences,
         );
 
-        $this->activeCommentMarkId = null;
+        // The box stays open on the mark, empty, for the next reply.
         $this->markCommentBody = '';
         $this->markCommentBodyReferences = [];
         $this->loadReview();
@@ -1489,6 +1520,30 @@ new class extends Component
     }
 
     /**
+     * Every mark on this pass for the list, whichever shot is showing: what
+     * needs you first (Annotation::LIST_ORDER), then by shot and number.
+     * Each comes with its shot's index, and the shot's label when marks sit
+     * on more than one, so a card can say where it is.
+     *
+     * @return \Illuminate\Support\Collection<int, array{mark: Annotation, shot: int, label: ?string}>
+     */
+    #[Computed]
+    public function listedMarks()
+    {
+        $shots = $this->review->screenshots->values();
+        $labelled = $shots->filter(fn (Screenshot $shot) => $shot->annotations->isNotEmpty())->count() > 1;
+
+        return $shots
+            ->flatMap(fn (Screenshot $shot, int $index) => $shot->annotations->map(fn (Annotation $mark) => [
+                'mark' => $mark,
+                'shot' => $index,
+                'label' => $labelled ? $shot->railLabel($index) : null,
+            ]))
+            ->sortBy(fn (array $row) => [$row['mark']->listRank(), $row['shot'], $row['mark']->number])
+            ->values();
+    }
+
+    /**
      * Open checklist hints on the first shot, counted only while a later shot
      * is showing. The checklist covers the whole review, so it lives there.
      */
@@ -1568,11 +1623,10 @@ new class extends Component
         }
     "
     x-on:rm-mark.window="$event.detail.id ? $wire.openMark($event.detail.id) : $wire.closeMark()"
-    @if ($this->opinionPending)
-        wire:poll.visible.3s="loadReview"
-    @else
-        wire:poll.visible.30s="loadReview"
-    @endif
+    {{-- Cheap when nothing changed (refreshIfChanged skips the render), so it
+         can run often; and at once when the tab comes back into view. --}}
+    wire:poll.visible.{{ $this->opinionPending ? '3s' : '5s' }}="refreshIfChanged"
+    x-on:visibilitychange.document="document.visibilityState === 'visible' && $wire.refreshIfChanged()"
 >
     {{-- Keeps the ring in step when the server closes a mark (deleted, other shot). --}}
     <span hidden wire:key="open-mark-{{ $openMarkId ?? 0 }}" x-init="$store.rmFocus.mark = @js($openMarkId)"></span>

@@ -55,9 +55,14 @@
                 </button>
             </div>
         <aside class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] [scroll-padding-top:1rem] md:pb-4">
-            @php($pins = $this->activeMarks->sortBy(fn ($p) => [$p->awaitsVerification() ? 0 : 1, $p->number])->values())
+            {{-- Every mark on the pass, not only this shot's: what needs you first,
+                 settled ones folded under Done. --}}
+            @php($rows = $this->listedMarks)
+            @php($pins = $rows->pluck('mark'))
+            @php($openRows = $rows->reject(fn ($row) => $row['mark']->isSettled())->values())
+            @php($doneRows = $rows->filter(fn ($row) => $row['mark']->isSettled())->values())
             @php($parent = $mode === 'owner' ? $review->parent : null)
-            @php($previousMarks = $parent ? $parent->screenshots->flatMap->annotations->sortBy(fn ($p) => [$p->awaitsVerification() ? 0 : 1, $p->number])->values() : collect())
+            @php($previousMarks = $parent ? $parent->screenshots->flatMap->annotations->sortBy(fn ($p) => [$p->listRank(), $p->number])->values() : collect())
             @php($awaitingCount = $mode === 'owner' && $this->canManageMarks() ? $this->awaitingVerificationMarks()->count() : 0)
             @php($earlierPasses = $mode === 'owner' ? collect($this->passLedgerEntries())->reject(fn ($e) => $e['is_current'])->values() : collect())
             @php($secondOpinionCount = $mode === 'owner' ? $this->openSecondOpinion->count() : 0)
@@ -67,7 +72,7 @@
             <div
                 class="space-y-3 pb-4"
                 x-data="{
-                    panels: { marks: true, previous: false, hints: {{ $secondOpinionCount + $guestCount > 0 ? 'true' : 'false' }} },
+                    panels: { marks: true, previous: false, done: false, hints: {{ $secondOpinionCount + $guestCount > 0 ? 'true' : 'false' }} },
                     init() {
                         this.$watch(() => this.$store.rmFocus.mark, (id) => {
                             if (! id) return;
@@ -76,6 +81,7 @@
                                 this.$store.rmPanel?.show();
                             }
                             this.panels.marks = true;
+                            if (document.getElementById('fb-mark-' + id)?.closest('[data-done-marks]')) this.panels.done = true;
                             this.$nextTick(() => document.getElementById('fb-mark-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
                         });
                         this.$watch(() => this.$store.rmFocus.finding, (id) => {
@@ -113,14 +119,33 @@
 
                         @if ($pins->isEmpty())
                             <p class="text-sm text-muted-foreground">
-                                {{ $mode === 'owner' ? 'No marks yet. Outline a region or pick a spot on the shot.' : 'Nothing marked yet.' }}
+                                {{ $mode === 'owner' ? 'No marks yet. Click the shot to mark a spot, or drag to outline an area.' : 'Nothing marked yet.' }}
                             </p>
                         @else
-                            <ul class="space-y-2.5">
-                                @foreach ($pins as $pin)
-                                    @include('review.partials.mark-card', ['pin' => $pin])
-                                @endforeach
-                            </ul>
+                            @if ($openRows->isEmpty())
+                                <p class="text-sm text-muted-foreground">Every mark here is verified.</p>
+                            @else
+                                <ul class="space-y-2.5">
+                                    @foreach ($openRows as $row)
+                                        @include('review.partials.mark-card', ['pin' => $row['mark'], 'shotLabel' => $row['label']])
+                                    @endforeach
+                                </ul>
+                            @endif
+
+                            @if ($doneRows->isNotEmpty())
+                                <div class="mt-3">
+                                    <button type="button" class="flex w-full items-center gap-2 text-left text-sm text-zinc-600 hover:text-zinc-900" x-on:click="panels.done = ! panels.done" x-bind:aria-expanded="panels.done.toString()" data-panel="done">
+                                        <span class="min-w-0 flex-1">Done</span>
+                                        <span class="tabular-nums text-zinc-400">{{ $doneRows->count() }}</span>
+                                        <flux:icon.chevron-down variant="micro" class="size-4 text-zinc-400 transition" x-bind:class="panels.done && 'rotate-180'" />
+                                    </button>
+                                    <ul class="mt-2.5 space-y-2.5" x-show="panels.done" x-cloak data-done-marks>
+                                        @foreach ($doneRows as $row)
+                                            @include('review.partials.mark-card', ['pin' => $row['mark'], 'shotLabel' => $row['label']])
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
                         @endif
 
                         {{-- The pass before, paler: waiting on you, not new. --}}
