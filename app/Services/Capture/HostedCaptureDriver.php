@@ -38,11 +38,12 @@ class HostedCaptureDriver implements CaptureDriver
     public const MAX_SHOT_WIDTH = 16_000;
 
     /**
-     * Shots up to this many pixels stay lossless PNG. Past it, WebP at
+     * Shots up to this many pixels stay lossless PNG, which covers one
+     * 1440x900 screen at 2x. Past it, WebP at
      * WEBP_QUALITY keeps text crisp at a fraction of the bytes, so a long
      * page keeps its density instead of being scaled down to fit the cap.
      */
-    public const PNG_MAX_PIXELS = 4_000_000;
+    public const PNG_MAX_PIXELS = 6_000_000;
 
     public const WEBP_QUALITY = 92;
 
@@ -109,7 +110,41 @@ export default async function ({ page, context }) {
   if (userAgent) {
     await page.setUserAgent(userAgent);
   }
-  await page.setViewport(context.viewport);
+  // The layout viewport this capture names. Browserless gives every page its
+  // own 800x600 default, and on some sessions that comes back after
+  // setViewport (seen after navigation): the page then measures, settles
+  // and maps its elements at 800 while the shot is laid out at the width
+  // asked for, so the right side is cropped and every box sits off its
+  // element. Check the page's own innerWidth, and apply it again until it
+  // holds.
+  const want = context.viewport;
+  let viewportFixes = 0;
+  const layout = () => page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })).catch(() => null);
+  const ensureViewport = async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const seen = await layout();
+      if (!seen || (seen.width === want.width && seen.height === want.height)) {
+        return seen;
+      }
+      viewportFixes++;
+      if (attempt === 0) {
+        await page.setViewport({ ...want });
+      } else {
+        // Puppeteer's own session can lose to another override on the
+        // page; a fresh session's override is the latest, so it holds.
+        const cdp = await page.createCDPSession();
+        await cdp.send('Emulation.setDeviceMetricsOverride', {
+          width: want.width,
+          height: want.height,
+          deviceScaleFactor: want.deviceScaleFactor || 1,
+          mobile: !!want.isMobile,
+        }).catch(() => {});
+      }
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => {});
+    }
+    return layout();
+  };
+  await page.setViewport(want);
   timed('setup');
   // A page that never goes quiet still has something to shoot.
   const navigation = await page.goto(context.url, { waitUntil: context.waitUntil, timeout: context.timeout }).catch((e) => {
@@ -118,8 +153,11 @@ export default async function ({ page, context }) {
     }
   });
   timed('goto');
+  await ensureViewport();
+  // waitMs is the most to wait for the network to go quiet after load, not
+  // a fixed pause: the settle's own gates wait for what is on screen.
   if (context.waitMs > 0) {
-    await new Promise((resolve) => setTimeout(resolve, Math.min(context.waitMs, left())));
+    await page.waitForNetworkIdle({ idleTime: 250, timeout: Math.min(context.waitMs, left()), concurrency: 0 }).catch(() => {});
     timed('wait');
   }
   await page.evaluate('(' + context.settle + ')(' + Math.max(1000, left() - context.idleMs - context.againMs) + ')');
@@ -132,12 +170,22 @@ export default async function ({ page, context }) {
   if (idleMs > 0) {
     const finished = () => page.evaluate(() => performance.getEntriesByType('resource').length);
     const before = await finished();
-    await page.waitForNetworkIdle({ idleTime: 500, timeout: idleMs, concurrency: 2 }).catch(() => {});
+    await page.waitForNetworkIdle({ idleTime: 300, timeout: idleMs, concurrency: 2 }).catch(() => {});
     timed('idle');
     if ((await finished()) !== before && left() > 500) {
       await page.evaluate((ms) => (window.__rmSettleAgain ? window.__rmSettleAgain(ms) : null), left());
       timed('again');
     }
+  }
+
+  // The viewport must still be the one asked for before anything is read. If
+  // it had slipped, the settle measured the wrong layout: put it back and
+  // settle once more, which maps the elements again at the right width.
+  const fixesBefore = viewportFixes;
+  const seen = await ensureViewport();
+  if (viewportFixes > fixesBefore && left() > 500) {
+    await page.evaluate((ms) => (window.__rmSettleAgain ? window.__rmSettleAgain(ms) : null), Math.max(1000, left())).catch(() => {});
+    timed('refit');
   }
 
   // The whole document at the viewport's DPR, scaled down only as far as the
@@ -149,7 +197,9 @@ export default async function ({ page, context }) {
     height: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0, window.innerHeight),
   }));
   const dpr = context.viewport.deviceScaleFactor || 1;
-  const width = doc.width;
+  // Never narrower than the viewport: a shot cut short of the layout it
+  // was rendered at loses its right side.
+  const width = Math.max(doc.width, want.width);
   const height = context.fullPage ? doc.height : context.viewport.height;
   const state = await page.evaluate(() => ({
     elements: window.__rmElements || null,
@@ -264,6 +314,8 @@ export default async function ({ page, context }) {
       httpStatus: navigation?.status() ?? null,
       browser: await page.browser().version().catch(() => null),
       timings,
+      layout: seen || null,
+      viewportFixes,
     },
     type: 'application/json',
   };

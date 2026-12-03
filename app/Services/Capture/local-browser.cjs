@@ -13,7 +13,10 @@ async function capture() {
         const navigation = await page.goto(url, goto).catch((error) => {
             if (error.name !== 'TimeoutError') throw error;
         });
-        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        // The most to wait for a quiet network, not a fixed pause.
+        if (waitMs > 0) {
+            await page.waitForNetworkIdle({ idleTime: 250, timeout: waitMs, concurrency: 0 }).catch(() => {});
+        }
         await page.evaluate(settle);
 
         const state = await page.evaluate(() => ({
@@ -22,6 +25,7 @@ async function capture() {
             loaded: window.__rmLoadComplete === true,
             quality: window.__rmQuality || {},
             timings: window.__rmTimings || {},
+            layout: { width: window.innerWidth, height: window.innerHeight },
         }));
         const snapshot = await page.evaluate(() => ({
             html: (document.doctype ? new XMLSerializer().serializeToString(document.doctype) : '') + document.documentElement.outerHTML,

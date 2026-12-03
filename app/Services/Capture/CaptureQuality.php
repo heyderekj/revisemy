@@ -26,6 +26,16 @@ final class CaptureQuality
             'incomplete_images', 'incomplete_backgrounds', 'incomplete_videos', 'incomplete_fonts', 'sweep_complete',
         ]));
 
+        // The page's own innerWidth/innerHeight when it was read, and how
+        // often the viewport had to be put back before it held.
+        if (is_numeric($data['layout']['width'] ?? null) && is_numeric($data['layout']['height'] ?? null)) {
+            $meta['layout_width'] = (int) $data['layout']['width'];
+            $meta['layout_height'] = (int) $data['layout']['height'];
+        }
+        if (is_numeric($data['viewportFixes'] ?? null) && (int) $data['viewportFixes'] > 0) {
+            $meta['viewport_fixes'] = (int) $data['viewportFixes'];
+        }
+
         return $meta + array_filter([
             'settled' => $data['stable'] ?? null,
             'loaded' => $data['loaded'] ?? null,
@@ -58,6 +68,9 @@ final class CaptureQuality
             if (($meta[$key] ?? 0) > 0) {
                 $issues[] = $label.' did not load ('.$meta[$key].').';
             }
+        }
+        if (isset($meta['layout_width'], $meta['css_width']) && (int) $meta['layout_width'] !== (int) $meta['css_width']) {
+            $issues[] = 'The page laid out at '.$meta['layout_width'].'px wide instead of '.$meta['css_width'].'px, so marks may sit off their elements.';
         }
         if (($meta['http_status'] ?? 0) >= 400) {
             $issues[] = 'The page returned HTTP '.$meta['http_status'].'.';

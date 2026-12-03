@@ -1059,7 +1059,15 @@ async (hardMs) => {
     // 3. Sweep so scroll-triggered reveals fire (its own budget), letting
     // each screen settle the way a reader's would, and holding reveals
     // open once they've scrolled past.
-    if (cfg.sweep) {
+    // A page no taller than the screen has nothing below the fold to
+    // reveal, so it skips the sweep and its pauses.
+    const fitsOnScreen = () => Math.max(
+      document.body ? document.body.scrollHeight : 0,
+      document.documentElement ? document.documentElement.scrollHeight : 0
+    ) <= (window.innerHeight || 0) + 2;
+    if (cfg.sweep && fitsOnScreen()) {
+      window.__rmSweepComplete = true;
+    } else if (cfg.sweep) {
       since = Date.now();
       if (cfg.freeze) {
         lockOutOfView();
