@@ -295,11 +295,25 @@
                         <p class="mt-2 text-sm text-problem-ink" x-show="error" x-text="error"></p>
                     </div>
 
-                    {{-- Marks on this pass --}}
-                    <div class="mt-3 flex flex-col gap-2" x-show="currentPins().length">
-                        <template x-for="pin in currentPins()" :key="'l'+pin.id">
+                    {{-- Marks on this pass: what needs you first, verified ones folded
+                         under Done (Annotation::LIST_ORDER, as on the web list). --}}
+                    <div class="mt-3 flex flex-col gap-2" x-show="listPins().length">
+                        <template x-for="pin in listPins()" :key="'l'+pin.id">
                             @include('mcp.partials.mark-row')
                         </template>
+                    </div>
+                    <div class="mt-3" x-show="donePins().length">
+                        <button type="button" class="flex w-full items-center gap-2 text-left text-sm text-zinc-600 hover:text-zinc-900"
+                            @click="doneOpen = ! doneOpen" :aria-expanded="doneOpen.toString()">
+                            <span class="min-w-0 flex-1">Done</span>
+                            <span class="tabular-nums text-zinc-400" x-text="donePins().length"></span>
+                            <span class="text-zinc-400 transition" :class="doneOpen && 'rotate-180'" aria-hidden="true">▾</span>
+                        </button>
+                        <div class="mt-2 flex flex-col gap-2" x-show="doneOpen" x-cloak>
+                            <template x-for="pin in donePins()" :key="'d'+pin.id">
+                                @include('mcp.partials.mark-row')
+                            </template>
+                        </div>
                     </div>
 
                     {{-- The pass before, paler and folded --}}
@@ -679,6 +693,8 @@
             shareReady: false,
             shareStatus: '',
             reactionOptions: @json(\App\Models\AnnotationComment::REACTIONS),
+            listOrder: @json(\App\Models\Annotation::LIST_ORDER),
+            doneOpen: false,
             layoutTick: 0,
             activePin: null,
             pinInspection: null,
@@ -932,9 +948,15 @@
                 const a = f && f.area;
                 return !!(a && Number(a.w) >= 0.01 && Number(a.h) >= 0.01);
             },
-            allFindings() {
+            shotFindings() {
                 const shot = this.activeShot();
                 return shot && Array.isArray(shot.second_opinion) ? shot.second_opinion : [];
+            },
+            allFindings() {
+                // Guests first, as on the web review: a person asked for these.
+                // Numbers (regionNumber) keep the server's order.
+                const guest = (f) => (f.source === 'guest' ? 0 : 1);
+                return [...this.shotFindings()].sort((a, b) => guest(a) - guest(b));
             },
             checklistElsewhere() {
                 const first = this.payload && this.payload.screenshots[0];
@@ -942,7 +964,7 @@
                     && first.second_opinion.some((f) => (f.source || 'checklist') === 'checklist');
             },
             regionFindings() {
-                return this.allFindings().filter((f) => this.hasRegion(f));
+                return this.shotFindings().filter((f) => this.hasRegion(f));
             },
             findingStableId(f) {
                 if (! f) return '';
@@ -999,6 +1021,15 @@
                     }))
                 );
             },
+
+            sortedPins() {
+                const rank = (p) => this.listOrder[p.status] ?? 1;
+                return this.currentPins().sort((a, b) => rank(a) - rank(b)
+                    || (a.screenshot_index || 0) - (b.screenshot_index || 0)
+                    || a.number - b.number);
+            },
+            listPins() { return this.sortedPins().filter((p) => p.status !== 'verified'); },
+            donePins() { return this.sortedPins().filter((p) => p.status === 'verified'); },
 
             parentPins() {
                 if (!this.payload) return [];

@@ -8,6 +8,7 @@ use App\Models\Review;
 use App\Services\MarkLifecycleService;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
+use App\Support\ReviewFingerprint;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -31,6 +32,10 @@ new class extends Component
 
     #[Locked]
     public array $commentBodyReferences = [];
+
+    /** What the review looked like at the last load, so a poll can skip an unchanged one. */
+    #[Locked]
+    public string $liveVersion = '';
 
     public function mount(string $token): void
     {
@@ -56,10 +61,23 @@ new class extends Component
             ->where('token', $this->token)
             ->with(['screenshots.annotations.comments', 'screenshots.annotations.afterScreenshot', 'screenshots.annotations.events.afterScreenshot', 'parent.screenshots.annotations.comments', 'parent.screenshots.annotations.afterScreenshot', 'parent.screenshots.annotations.events.afterScreenshot'])
             ->firstOrFail();
+        $this->liveVersion = ReviewFingerprint::for($this->review);
 
         if ($this->selectedMarkId && ! $this->ownedAnnotation($this->selectedMarkId)) {
             $this->closeMarkSheet();
         }
+    }
+
+    /** The poll: reload only when someone changed something (see ReviewFingerprint). */
+    public function refreshIfChanged(): void
+    {
+        if (ReviewFingerprint::for($this->review) === $this->liveVersion) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->loadBoard();
     }
 
     /**
@@ -420,7 +438,8 @@ new class extends Component
         }
     }"
     x-on:keydown.window="onArrow($event)"
-    wire:poll.visible.20s="loadBoard"
+    wire:poll.visible.5s="refreshIfChanged"
+    x-on:visibilitychange.document="document.visibilityState === 'visible' && $wire.refreshIfChanged()"
 >
     @php($grouped = $this->marksByStatus())
     @php($readyCount = $this->fixesToReview()->count())
@@ -683,10 +702,12 @@ new class extends Component
                             <x-element-reference-chips :references="$commentBodyReferences" action="toggleBoardElementReference" />
                             <flux:textarea
                                 wire:model="commentBody"
-                                rows="3"
+                                rows="auto"
+                                resize="none"
+                                aria-label="Reply on this mark"
                                 placeholder="Reply…"
-                                x-on:keydown.meta.enter.prevent="$wire.addComment()"
-                                x-on:keydown.ctrl.enter.prevent="$wire.addComment()"
+                                class="max-h-40"
+                                x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.addComment() }"
                             />
                             <flux:error name="commentBody" />
                             <flux:button size="sm" variant="ghost" icon="chat-bubble-left-ellipsis" wire:click="addComment" class="!h-8 !bg-chip hover:!bg-chip-hover">

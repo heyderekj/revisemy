@@ -205,6 +205,29 @@ class Annotation extends Model
     }
 
     /**
+     * Where a mark sits in the marks list: what needs a person first (a fix
+     * to check), then what's still to do, then what's settled. The web list
+     * and the inline review both sort by this, then by shot and number.
+     */
+    public const LIST_ORDER = [
+        self::STATUS_RESOLVED => 0,
+        self::STATUS_OPEN => 1,
+        self::STATUS_IN_PROGRESS => 2,
+        self::STATUS_VERIFIED => 3,
+    ];
+
+    public function listRank(): int
+    {
+        return self::LIST_ORDER[$this->status] ?? 1;
+    }
+
+    /** Verified: settled, so the list folds it away under Done. */
+    public function isSettled(): bool
+    {
+        return $this->status === self::STATUS_VERIFIED;
+    }
+
+    /**
      * Owner may mark resolved from the board without waiting on the agent.
      */
     public function canOwnerResolve(): bool

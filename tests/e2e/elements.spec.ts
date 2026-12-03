@@ -72,8 +72,8 @@ test('a click marks the element under it, and the agent is told which', async ({
     await chip.click();
     await expect(chip).toHaveCount(0);
     await mark.getByRole('button', { name: /Reference Size/ }).click();
-    await mark.getByPlaceholder('Add a comment…').fill('Keep the button as it is.');
-    await mark.getByRole('button', { name: 'Post', exact: true }).click();
+    await mark.getByPlaceholder('Reply…').fill('Keep the button as it is.');
+    await mark.getByRole('button', { name: 'Reply', exact: true }).click();
     await expect.poll(async () => (await pins(api, review.id))[0].comments[0]?.element_references)
         .toMatchObject([{ selector: '#hero', property: { label: 'Size', value: '600 × 300 px' } }]);
 });

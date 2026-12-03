@@ -1,4 +1,5 @@
 @php($previous = $previous ?? false)
+@php($shotLabel = $shotLabel ?? null)
 <li id="fb-mark-{{ $pin->id }}"
     @class(['rounded-xl', 'bg-well p-3' => $previous, 'bg-raised ring-1 ring-black/[0.04]' => ! $previous])
     x-bind:class="$store.rmFocus?.mark === {{ $pin->id }} && '!ring-2 !ring-key'">
@@ -14,9 +15,12 @@
             <span class="min-w-0 flex-1">
                 <span class="line-clamp-2 text-sm leading-snug text-zinc-800">{{ $pin->body }}</span>
                 <span class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                    <span>{{ $pin->statusLabel() }}</span>
+                    <span @class(['font-medium text-zinc-700' => $pin->awaitsVerification()])>{{ $pin->awaitsVerification() && $mode === 'owner' ? 'Ready to check' : $pin->statusLabel() }}</span>
                     @if ($pin->comments->isNotEmpty())
                         <span>{{ $pin->comments->count() }} {{ Str::plural('reply', $pin->comments->count()) }}</span>
+                    @endif
+                    @if ($shotLabel)
+                        <span>{{ $shotLabel }}</span>
                     @endif
                 </span>
             </span>
