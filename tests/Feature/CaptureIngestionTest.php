@@ -115,9 +115,9 @@ class CaptureIngestionTest extends TestCase
                 && str_contains((string) ($context['userAgent'] ?? ''), 'Chrome/')
                 && ! str_contains((string) ($context['userAgent'] ?? ''), 'Headless')
                 && ($context['fullPage'] ?? null) === true
-                // 2× desktop holds to 8,000 CSS px; past 4MP it's WebP, not a shrunk PNG.
+                // 2× desktop holds to 8,000 CSS px; past 6MP it's WebP, not a shrunk PNG.
                 && ($context['maxPixels'] ?? null) === 41_000_000
-                && ($context['pngMaxPixels'] ?? null) === 4_000_000
+                && ($context['pngMaxPixels'] ?? null) === 6_000_000
                 && ($context['webpQuality'] ?? null) === 92
                 && ($context['maxWidth'] ?? null) === 16_000
                 && ($context['slicePixels'] ?? null) === 4_000_000

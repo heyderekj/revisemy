@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Review;
 use App\Models\Screenshot;
 use App\Services\Capture\CaptureDevice;
+use App\Services\Capture\CaptureQuality;
 use App\Services\Capture\CaptureSettleScript;
 use App\Services\Capture\HostedCaptureDriver;
 use App\Services\PdfReviewService;
@@ -246,6 +247,52 @@ class CaptureQualityTest extends TestCase
         config(['revisemy.capture.place_fixed' => false]);
 
         $this->assertStringContainsString('"placeFixed":false', CaptureSettleScript::functionBody());
+    }
+
+    public function test_a_shot_laid_out_at_another_width_than_its_viewport_says_so(): void
+    {
+        $token = $this->setUpEnv();
+
+        Http::fake(function ($request) {
+            $viewport = $request->data()['context']['viewport'];
+            // Desktop slipped back to the provider's 800x600 default; the others held.
+            $layout = $viewport['width'] === 1280 ? ['width' => 800, 'height' => 600] : ['width' => $viewport['width'], 'height' => $viewport['height']];
+
+            return Http::response([
+                'image' => base64_encode($this->encoded('png', 4, 4)),
+                'layout' => $layout,
+                'viewportFixes' => $viewport['width'] === 1280 ? 2 : 0,
+                'loaded' => true,
+                'stable' => true,
+            ]);
+        });
+
+        $this->capture($token);
+        [$desktop, $mobile] = Review::query()->firstOrFail()->screenshots()->orderBy('sort_order')->take(2)->get()->all();
+
+        $this->assertSame(800, $desktop->meta['layout_width']);
+        $this->assertSame(2, $desktop->meta['viewport_fixes']);
+        $this->assertSame('partial', CaptureQuality::describe($desktop->meta)['status']);
+        $this->assertStringContainsString('800px wide instead of 1280px', CaptureQuality::describe($desktop->meta)['message']);
+
+        $this->assertSame(375, $mobile->meta['layout_width']);
+        $this->assertArrayNotHasKey('viewport_fixes', $mobile->meta);
+        $this->assertSame('ready', CaptureQuality::describe($mobile->meta)['status']);
+    }
+
+    public function test_the_hosted_function_holds_the_viewport_and_never_shoots_narrower_than_it(): void
+    {
+        $code = (new \ReflectionClassConstant(HostedCaptureDriver::class, 'FUNCTION_CODE'))->getValue();
+
+        $this->assertStringContainsString('ensureViewport', $code);
+        $this->assertStringContainsString('Emulation.setDeviceMetricsOverride', $code);
+        $this->assertStringContainsString('Math.max(doc.width, want.width)', $code);
+        $this->assertStringContainsString('__rmSettleAgain', $code);
+    }
+
+    public function test_a_page_that_fits_on_one_screen_skips_the_sweep(): void
+    {
+        $this->assertStringContainsString('fitsOnScreen()', CaptureSettleScript::functionBody(sweep: true));
     }
 
     public function test_a_webp_reply_is_kept_as_webp_with_the_dpr_it_holds(): void
