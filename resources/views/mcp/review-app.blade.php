@@ -706,6 +706,10 @@
             talkOnly: false,
             // Handing back to the agent and staying in step with the host.
             handoffNote: '',
+            // Copy as prompt (get_mark_brief), under Share.
+            brief: '',
+            briefBusy: false,
+            briefStatus: '',
             displayMode: 'inline',
             canFullscreen: false,
             platform: '',
@@ -1454,6 +1458,40 @@
                     input.focus();
                     input.select();
                     this.shareStatus = 'Copy the selected link to share it.';
+                }
+            },
+
+            // Marks the prompt would carry: open or in progress, not keeps,
+            // here and reopened from the pass before (MarkBrief::workCount()).
+            openMarkCount() {
+                const pins = [...(this.payload?.work_packets?.pins || []), ...(this.payload?.work_packets?.carried_over || [])];
+                return pins.filter((p) => p.severity !== 'keep' && (p.status === 'open' || p.status === 'in_progress')).length;
+            },
+
+            async copyBrief() {
+                this.briefBusy = true;
+                this.briefStatus = '';
+                try {
+                    const result = await window.mcpBridge.callTool('get_mark_brief', { review_id: this.payload.id });
+                    const text = result?.structuredContent?.brief;
+                    if (result?.isError || !text) {
+                        this.briefStatus = 'Couldn’t write the prompt. Try again.';
+                        return;
+                    }
+                    this.brief = text;
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        this.briefStatus = 'Prompt copied';
+                    } catch {
+                        await this.$nextTick();
+                        this.$refs.brief.focus();
+                        this.$refs.brief.select();
+                        this.briefStatus = 'Copy the selected text to paste it into your agent.';
+                    }
+                } catch {
+                    this.briefStatus = 'Couldn’t write the prompt. Try again.';
+                } finally {
+                    this.briefBusy = false;
                 }
             },
 

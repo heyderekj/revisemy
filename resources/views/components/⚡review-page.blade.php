@@ -12,6 +12,7 @@ use App\Services\ReviewService;
 use App\Services\SecondOpinionService;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
+use App\Support\MarkBrief;
 use App\Support\NormalizedArea;
 use App\Support\ReviewFingerprint;
 use Flux\Flux;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -1141,6 +1143,18 @@ new class extends Component
 
         $opinions->requestForReview($this->review, $this->activeScreenshotIndex);
         $this->loadReview();
+    }
+
+    /**
+     * The open marks as one prompt for any coding agent (MarkBrief), read
+     * when the owner opens Copy as prompt rather than on every render.
+     */
+    #[Renderless]
+    public function markBrief(): string
+    {
+        abort_unless($this->isOwner(), 404);
+
+        return MarkBrief::for($this->review);
     }
 
     public function startFeedbackRequest(?int $markId = null): void
