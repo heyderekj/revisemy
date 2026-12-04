@@ -4,8 +4,8 @@
         </header>
     @else
     <header class="relative z-40 shrink-0 bg-well">
-        <div class="flex items-center gap-2 px-2 py-2 sm:gap-3 sm:px-3">
-            <div class="flex shrink-0 items-center gap-1.5">
+        <div class="flex items-center gap-2 px-3 py-2 sm:gap-3 md:pr-3 md:pl-6">
+            <div class="flex shrink-0 items-center gap-1">
                 <a href="/" class="inline-flex shrink-0 items-center hover:opacity-90" aria-label="ReviseMy home">
                     <x-revisemy-logo size="sm" />
                 </a>
@@ -43,7 +43,7 @@
                         </button>
                     </div>
                 @else
-                    <h1 class="min-w-0 truncate text-base leading-5 font-semibold text-zinc-900" wire:key="review-title">
+                    <h1 class="min-w-0 truncate text-[15px] leading-5 font-semibold tracking-tight text-zinc-900" wire:key="review-title">
                         @if ($this->isOwner() && $review->isOpenForFeedback())
                             <button type="button" wire:click="startEditTitle"
                                 class="block max-w-full truncate rounded text-left hover:text-zinc-600 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key"
@@ -59,6 +59,7 @@
                     $closingSoon = $openUntil?->lt(now()->addHours(48));
                     $domain = $review->sourceKind() === \App\Models\Review::SOURCE_URL ? $review->sourceDomain() : null;
                     $source = $domain ?: $review->sourceKindLabel();
+                    $siteUrl = $domain && preg_match('#^https?://#i', $review->page_url ?? '') ? $review->page_url : null;
                     $capture = $this->activeScreenshot;
                     $captureStatus = $capture?->captureQuality()['status'] ?? null;
                     $captureState = $review->screenshots->count() === 1 ? ($capture?->meta['state'] ?? null) : null;
@@ -76,16 +77,15 @@
                         default => 'check',
                     };
                 @endphp
-                <div class="mt-0.5 flex min-w-0 items-center gap-2 whitespace-nowrap text-xs text-muted-foreground">
+                <div class="mt-0.5 flex min-w-0 items-center gap-2.5 whitespace-nowrap text-xs text-muted-foreground">
                     @if ($openUntil)
                         @php($localDeadline = $openUntil->timezone(config('app.timezone')))
                         <time
                             datetime="{{ $openUntil->toIso8601String() }}"
                             title="{{ $localDeadline->toDayDateTimeString() }}"
                             @class([
-                                'inline-flex shrink-0 items-center gap-1 font-semibold tabular-nums',
-                                'text-attention-ink' => $closingSoon,
-                                'text-zinc-800' => ! $closingSoon,
+                                'inline-flex shrink-0 items-center gap-1 tabular-nums',
+                                'font-medium text-attention-ink' => $closingSoon,
                             ])
                         >
                             <flux:icon.clock variant="micro" class="size-3.5" />
@@ -103,7 +103,17 @@
                     @if ($review->pass > 1)
                         <span class="hidden shrink-0 sm:inline">Pass {{ $review->pass }}</span>
                     @endif
-                    <span class="hidden min-w-0 truncate sm:inline" title="{{ $domain ? $review->page_url : $source }}">{{ $source }}</span>
+                    {{-- The source, and for a live page the way back to it. --}}
+                    @if ($siteUrl)
+                        <a href="{{ $siteUrl }}" target="_blank" rel="noopener noreferrer"
+                            class="group inline-flex min-w-0 items-center gap-0.5 rounded transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-key"
+                            aria-label="Open live site: {{ $domain }}" title="Open {{ $review->page_url }}">
+                            <span class="truncate">{{ $domain }}</span>
+                            <flux:icon.arrow-up-right variant="micro" class="size-3 shrink-0 opacity-60 group-hover:opacity-100" />
+                        </a>
+                    @else
+                        <span class="hidden min-w-0 truncate sm:inline" title="{{ $source }}">{{ $source }}</span>
+                    @endif
                     @if ($captureState)
                         <span class="min-w-0 truncate" title="{{ $captureState }}">{{ $captureState }}</span>
                     @endif
@@ -123,6 +133,9 @@
             </div>
 
             @include('review.partials.panel-toggles')
+            @if ($mode !== 'guest' && $this->isOwner())
+                <span class="hidden h-5 w-px shrink-0 bg-border md:block" aria-hidden="true"></span>
+            @endif
 
             @if ($mode === 'guest')
                 <div class="flex shrink-0 items-center gap-3">
@@ -141,7 +154,7 @@
                     </a>
                 </div>
             @elseif ($this->isOwner())
-                <div class="flex shrink-0 flex-nowrap items-center justify-end gap-1.5">
+                <div class="flex shrink-0 flex-nowrap items-center justify-end gap-2">
                     @include('review.partials.share')
                     @include('review.partials.prompt-export')
                     <flux:dropdown position="bottom" align="end">
@@ -163,7 +176,7 @@
                                 <flux:modal.close><flux:button variant="primary">Done</flux:button></flux:modal.close>
                             </div>
                         </flux:modal>
-                        <div class="hidden items-center gap-2 md:flex">
+                        <div class="hidden items-center md:flex">
                             <flux:button size="sm" variant="primary" icon="check" x-on:click="$dispatch('rm-decide', { kind: 'approve' })">Approve</flux:button>
                         </div>
                     @endif

@@ -5,8 +5,6 @@
                 $previewSource = $shot?->previewSource();
                 $liveUrl = $previewSource && ! $review->isExpired() ? route('reviews.screenshot.live', [$token, $shot]) : null;
                 $canMarkPreview = $shot?->canMarkPreview() && $review->isOpenForFeedback();
-                $websiteUrl = $review->sourceKind() === \App\Models\Review::SOURCE_URL && preg_match('#^https?://#i', $review->page_url ?? '')
-                    ? $review->page_url : null;
                 $quality = $shot?->captureQuality();
                 $approximate = ($shot?->meta['elements_source'] ?? null) === 'separate_load';
                 $previousShot = $shot && $this->isOwner() ? $review->previousScreenshotFor($shot) : null;
@@ -597,7 +595,7 @@
                     x-on:resize.window.debounce.100ms="live && measureLive()"
                 >
                     @if ($hasBrief || $liveUrl || $multipleShots)
-                        <div class="@container relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 pt-2 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:px-4" data-canvas-toolbar>
+                        <div class="@container relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 pt-1 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:px-6" data-canvas-toolbar>
                             @if ($hasBrief)
                                 <div class="min-w-0 md:col-start-1 md:row-start-1 md:justify-self-start">
                                     @include('review.partials.brief')
@@ -605,7 +603,7 @@
                             @endif
 
                             @if ($liveUrl || $multipleShots)
-                                <div class="ml-auto inline-flex min-w-0 items-center gap-1 rounded-full bg-raised p-0.5 md:col-start-2 md:row-start-1 md:ml-0 md:justify-self-center"
+                                <div class="ml-auto inline-flex min-w-0 items-center gap-0.5 rounded-full bg-trough p-0.5 ring-1 ring-border/60 md:col-start-2 md:row-start-1 md:ml-0 md:justify-self-center"
                                     role="group" aria-label="Preview controls">
                                     @if ($liveUrl)
                                         <div data-view-switch role="tablist" aria-label="View" class="hidden items-center gap-0.5 @min-[28rem]:flex">
@@ -613,7 +611,7 @@
                                                 type="button"
                                                 role="tab"
                                                 class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
-                                                x-bind:class="! live ? 'bg-foreground text-background' : 'text-zinc-600 hover:bg-chip'"
+                                                x-bind:class="! live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
                                                 x-bind:aria-selected="(! live).toString()"
                                                 x-on:click="live && toggleLive()"
                                                 title="The captured screenshot"
@@ -623,7 +621,7 @@
                                                 role="tab"
                                                 data-live-toggle
                                                 class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
-                                                x-bind:class="live ? 'bg-foreground text-background' : 'text-zinc-600 hover:bg-chip'"
+                                                x-bind:class="live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
                                                 x-bind:aria-selected="live.toString()"
                                                 x-on:click="live || toggleLive()"
                                                 title="The page’s code as captured: click a part to mark it, or change its words"
@@ -705,7 +703,7 @@
                         @include('review.partials.pdf-tools')
                     @endif
 
-                    @if (($quality['message'] ?? null) || $approximate || $previousShot || $websiteUrl)
+                    @if (($quality['message'] ?? null) || $approximate || $previousShot)
                         <div class="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pt-2 text-xs md:px-6">
                             @if (($quality['message'] ?? null) || $approximate)
                                 <p class="{{ ($quality['message'] ?? null) ? 'text-problem-ink' : 'text-muted-foreground' }}" role="status" x-show="!live">
@@ -720,11 +718,6 @@
                                     x-on:click="comparing = !comparing; cancelDraw(); marking = false"
                                     x-bind:aria-pressed="comparing.toString()"
                                     x-text="comparing ? 'Back to screenshot' : 'Compare with previous pass'">Compare with previous pass</button>
-                            @endif
-                            @if ($websiteUrl)
-                                <a href="{{ $websiteUrl }}" target="_blank" rel="noopener noreferrer" class="ml-auto inline-flex items-center gap-1 link">
-                                    Open live site <flux:icon.arrow-top-right-on-square variant="micro" class="size-3.5" />
-                                </a>
                             @endif
                         </div>
                     @endif
@@ -1131,7 +1124,7 @@
                 </div>
             @else
                 @if ($hasBrief)
-                    <div class="relative z-30 px-3 py-2 md:px-4">@include('review.partials.brief')</div>
+                    <div class="relative z-30 px-3 py-2 md:px-6">@include('review.partials.brief')</div>
                 @endif
                 <flux:callout variant="warning">No screenshots on this review yet.</flux:callout>
             @endif
