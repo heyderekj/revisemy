@@ -55,7 +55,7 @@ class UxGapsTest extends TestCase
 
     public function test_the_next_pass_keeps_how_the_last_was_shared(): void
     {
-        $parent = $this->review(['comments_enabled' => false, 'share_expires_at' => now()->addDays(30)]);
+        $parent = $this->review(['comments_enabled' => false, 'expires_at' => now()->addDays(90), 'share_expires_at' => now()->addDays(30)]);
 
         $sharing = (new \ReflectionMethod(ReviewService::class, 'guestSharingFrom'))->invoke(app(ReviewService::class), $parent);
 

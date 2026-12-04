@@ -67,16 +67,30 @@
         </div>
 
         @unless ($review->isExpired())
-            <div class="space-y-2 border-t border-border pt-3">
-                <label for="guest-expiry" class="text-sm font-medium">Link expiry</label>
+            @php
+                $tz = config('app.timezone');
+                $expiryChoice = $review->shareExpiryChoice();
+                $chip = 'inline-flex h-8 items-center rounded-full px-3 text-sm font-medium transition-colors';
+                $chipOn = 'bg-foreground text-background';
+                $chipOff = 'bg-chip text-zinc-700 hover:bg-chip-hover';
+            @endphp
+            <div class="space-y-2 border-t border-border pt-3" role="group" aria-labelledby="guest-expiry-label">
+                <p id="guest-expiry-label" class="text-sm font-medium">Link expiry</p>
                 <div class="flex flex-wrap items-center gap-2">
-                    <flux:button size="sm" variant="ghost" wire:click="setShareExpiry('7d')">7 days</flux:button>
-                    <flux:button size="sm" variant="ghost" wire:click="setShareExpiry('14d')">14 days</flux:button>
-                    <flux:button size="sm" variant="ghost" wire:click="setShareExpiry('never')">Until review expires</flux:button>
-                    <input id="guest-expiry" type="date" aria-label="Custom expiry date" class="rounded-lg border border-border bg-well px-2 py-1 text-base sm:text-sm"
-                        min="{{ now()->format('Y-m-d') }}"
-                        value="{{ $review->share_expires_at?->format('Y-m-d') }}"
-                        x-on:change="if ($el.value && $el.validity.valid) $wire.setShareExpiryDate($el.value)"
+                    @foreach ($review->shareExpiryOptions() as $preset => $days)
+                        <button type="button" wire:click="setShareExpiry('{{ $preset }}')" aria-pressed="{{ $expiryChoice === $preset ? 'true' : 'false' }}"
+                            class="{{ $chip }} {{ $expiryChoice === $preset ? $chipOn : $chipOff }}">{{ $days }} days</button>
+                    @endforeach
+                    <button type="button" wire:click="setShareExpiry('never')" aria-pressed="{{ $expiryChoice === 'review' ? 'true' : 'false' }}"
+                        class="{{ $chip }} {{ $expiryChoice === 'review' ? $chipOn : $chipOff }}">{{ $review->expires_at ? 'When the review closes' : 'Never' }}</button>
+                    <input id="guest-expiry" type="date" aria-label="Guest link ends on"
+                        wire:key="guest-expiry-{{ $guestUntil?->timestamp ?? 'none' }}"
+                        class="h-8 rounded-full border px-3 text-base sm:text-sm {{ $expiryChoice === 'date' ? 'border-foreground bg-well' : 'border-border bg-well' }}"
+                        min="{{ now()->timezone($tz)->format('Y-m-d') }}"
+                        @if ($review->expires_at) max="{{ $review->expires_at->timezone($tz)->format('Y-m-d') }}" @endif
+                        value="{{ $guestUntil?->timezone($tz)->format('Y-m-d') }}"
+                        x-on:change.debounce.600ms="if ($el.value && $el.validity.valid) $wire.setShareExpiryDate($el.value)"
+                        x-on:blur="if (! $el.validity.valid) $el.value = $el.defaultValue"
                     >
                 </div>
                 <flux:error name="shareExpiryDate" />

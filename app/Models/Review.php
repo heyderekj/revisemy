@@ -135,7 +135,22 @@ class Review extends Model
             $review->status ??= self::STATUS_PENDING;
             $review->pass ??= 1;
             $review->type ??= self::TYPE_UI;
+            $review->capShareExpiry();
         });
+
+        // Saving fires before creating, so new reviews are capped above.
+        static::saving(fn (Review $review) => $review->capShareExpiry());
+    }
+
+    /**
+     * A guest link never outlives the review. A day on or past the review's
+     * close is stored as null: the link follows the review.
+     */
+    protected function capShareExpiry(): void
+    {
+        if ($this->share_expires_at && $this->expires_at && $this->share_expires_at->gte($this->expires_at)) {
+            $this->share_expires_at = null;
+        }
     }
 
     /**
@@ -400,6 +415,53 @@ class Review extends Model
     public function isShareLinkExpired(): bool
     {
         return $this->share_expires_at !== null && $this->share_expires_at->isPast();
+    }
+
+    /**
+     * How the guest link's end was chosen: '7d' or '14d' when it ends on that
+     * preset's day (counted from today), 'review' when it follows the review,
+     * else 'date'. The share dialog marks this one as selected.
+     */
+    public function shareExpiryChoice(): string
+    {
+        if ($this->share_expires_at === null) {
+            return 'review';
+        }
+
+        $day = $this->share_expires_at->timezone(config('app.timezone'))->toDateString();
+
+        foreach (self::shareExpiryPresets() as $preset => $days) {
+            if ($day === now()->timezone(config('app.timezone'))->addDays($days)->toDateString()) {
+                return $preset;
+            }
+        }
+
+        return 'date';
+    }
+
+    /**
+     * The presets that end before the review closes. A free review closes in
+     * seven days, so neither shows there: the link already ends with it.
+     *
+     * @return array<string, int>
+     */
+    public function shareExpiryOptions(): array
+    {
+        return array_filter(
+            self::shareExpiryPresets(),
+            fn (int $days) => $this->expires_at === null || $this->shareExpiryFromPreset($days)->lt($this->expires_at),
+        );
+    }
+
+    /** @return array<string, int> */
+    public static function shareExpiryPresets(): array
+    {
+        return ['7d' => 7, '14d' => 14];
+    }
+
+    public function shareExpiryFromPreset(int $days): Carbon
+    {
+        return now()->timezone(config('app.timezone'))->addDays($days)->endOfDay();
     }
 
     public function guestAccessUntil(): ?Carbon

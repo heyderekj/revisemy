@@ -77,13 +77,15 @@ class Screenshot extends Model
      *
      * Gated by the review's guest token, never the owner one. Guests see
      * these URLs in an <img src>, and the owner token there would let anyone
-     * holding the guest link approve the review.
+     * holding the guest link approve the review. Once the guest link has
+     * expired the shot is served by a signed URL instead, so an old guest
+     * link stops opening it.
      */
     public function url(): string
     {
         $this->loadMissing('review');
 
-        if ($this->review?->share_token) {
+        if ($this->servedByGuestLink()) {
             return url('/r/'.$this->review->share_token.'/shots/'.$this->id);
         }
 
@@ -106,7 +108,7 @@ class Screenshot extends Model
 
         $this->loadMissing('review');
 
-        if ($this->review?->share_token) {
+        if ($this->servedByGuestLink()) {
             return url('/r/'.$this->review->share_token.'/shots/'.$this->id.'/thumb');
         }
 
@@ -115,6 +117,13 @@ class Screenshot extends Model
             $this->signedUrlExpiry(),
             ['screenshot' => $this->id],
         );
+    }
+
+    protected function servedByGuestLink(): bool
+    {
+        $this->loadMissing('review');
+
+        return $this->review?->share_token && $this->review->allowsGuestAccess();
     }
 
     protected function signedUrlExpiry(): \DateTimeInterface
@@ -175,7 +184,7 @@ class Screenshot extends Model
 
         $this->loadMissing('review');
 
-        if ($this->review?->share_token) {
+        if ($this->servedByGuestLink()) {
             return url('/r/'.$this->review->share_token.'/shots/'.$this->id.'/elements');
         }
 

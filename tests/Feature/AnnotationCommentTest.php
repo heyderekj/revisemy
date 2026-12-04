@@ -220,18 +220,31 @@ class AnnotationCommentTest extends TestCase
         $this->assertSame(20, $mark->comments()->count());
     }
 
-    public function test_new_reviews_default_guest_link_expiry_to_seven_days(): void
+    public function test_a_new_seven_day_review_shares_its_guest_link_until_it_closes(): void
     {
         [$review] = $this->reviewWithMark();
 
-        $this->assertNotNull($review->share_expires_at);
-        $this->assertTrue($review->share_expires_at->between(now()->addDays(6), now()->addDays(8)));
+        // Seven days of guest link would outlast a seven-day review.
+        $this->assertNull($review->share_expires_at);
+        $this->assertSame('review', $review->shareExpiryChoice());
+        $this->assertTrue($review->guestAccessUntil()->equalTo($review->expires_at));
+        $this->assertSame([], $review->shareExpiryOptions());
     }
 
-    public function test_regenerating_the_guest_link_resets_expiry_to_seven_days(): void
+    public function test_a_longer_review_defaults_its_guest_link_to_seven_days(): void
     {
         [$review] = $this->reviewWithMark();
-        $review->update(['share_expires_at' => now()->addDays(14)->endOfDay()]);
+        $review->update(['expires_at' => now()->addDays(90), 'share_expires_at' => now()->addDays(7)->endOfDay()]);
+
+        $fresh = $review->fresh();
+        $this->assertSame('7d', $fresh->shareExpiryChoice());
+        $this->assertSame(['7d' => 7, '14d' => 14], $fresh->shareExpiryOptions());
+    }
+
+    public function test_regenerating_the_guest_link_resets_expiry(): void
+    {
+        [$review] = $this->reviewWithMark();
+        $review->update(['expires_at' => now()->addDays(90), 'share_expires_at' => now()->addDays(14)->endOfDay()]);
         $oldToken = $review->share_token;
 
         Livewire::test('review-page', ['token' => $review->token])
@@ -269,6 +282,7 @@ class AnnotationCommentTest extends TestCase
     public function test_owner_can_expire_the_guest_link(): void
     {
         [$review] = $this->reviewWithMark();
+        $review->update(['expires_at' => now()->addDays(90)]);
 
         Livewire::test('review-page', ['token' => $review->token])
             ->call('setShareExpiry', '7d')
@@ -287,9 +301,38 @@ class AnnotationCommentTest extends TestCase
             ->assertSee('This guest link has expired');
     }
 
+    public function test_guests_are_cut_off_when_the_chosen_day_ends(): void
+    {
+        [$review] = $this->reviewWithMark();
+        $review->update(['expires_at' => now()->addDays(90)]);
+        $shot = $review->screenshots()->firstOrFail();
+        $day = now()->addDays(3)->format('Y-m-d');
+
+        Livewire::test('review-page', ['token' => $review->token])
+            ->call('setShareExpiryDate', $day)
+            ->assertHasNoErrors();
+
+        $this->get('/r/'.$review->share_token.'/shots/'.$shot->id)->assertOk();
+
+        $this->travelTo(now()->addDays(3)->endOfDay()->subMinute());
+        $this->assertTrue($review->fresh()->allowsGuestAccess());
+
+        $this->travelTo(now()->addMinutes(2));
+        $fresh = $review->fresh();
+        $this->assertFalse($fresh->allowsGuestAccess());
+        $this->get('/r/'.$review->share_token)->assertSee('This guest link has expired');
+        $this->get('/r/'.$review->share_token.'/shots/'.$shot->id)->assertNotFound();
+        $this->get('/r/'.$review->share_token.'/shots/'.$shot->id.'/thumb')->assertNotFound();
+
+        // The owner still sees the shot, through a signed URL.
+        $this->assertStringNotContainsString($review->share_token, $shot->fresh()->url());
+        $this->get($shot->fresh()->url())->assertOk();
+    }
+
     public function test_owner_can_set_a_custom_guest_link_expiry_date(): void
     {
         [$review] = $this->reviewWithMark();
+        $review->update(['expires_at' => now()->addDays(90)]);
         $date = now()->addDays(10)->format('Y-m-d');
 
         Livewire::test('review-page', ['token' => $review->token])
@@ -297,7 +340,39 @@ class AnnotationCommentTest extends TestCase
             ->assertHasNoErrors()
             ->assertOk();
 
-        $this->assertSame($date, $review->fresh()->share_expires_at->timezone(config('app.timezone'))->format('Y-m-d'));
+        $fresh = $review->fresh();
+        $this->assertSame($date, $fresh->share_expires_at->timezone(config('app.timezone'))->format('Y-m-d'));
+        $this->assertSame('date', $fresh->shareExpiryChoice());
+    }
+
+    public function test_a_day_past_the_review_close_follows_the_review(): void
+    {
+        [$review] = $this->reviewWithMark();
+        $review->update(['expires_at' => now()->addDays(7)]);
+
+        Livewire::test('review-page', ['token' => $review->token])
+            ->call('setShareExpiryDate', now()->addDays(38)->format('Y-m-d'))
+            ->assertHasNoErrors();
+
+        $fresh = $review->fresh();
+        $this->assertNull($fresh->share_expires_at);
+        $this->assertSame('review', $fresh->shareExpiryChoice());
+        $this->assertTrue($fresh->guestAccessUntil()->equalTo($fresh->expires_at));
+    }
+
+    public function test_the_share_dialog_date_matches_the_sentence(): void
+    {
+        [$review] = $this->reviewWithMark();
+        $review->forceFill(['expires_at' => now()->addDays(7), 'share_expires_at' => now()->addDays(38)])->saveQuietly();
+        $tz = config('app.timezone');
+        $close = $review->fresh()->expires_at->timezone($tz);
+
+        Livewire::test('review-page', ['token' => $review->token])
+            ->assertSee('until '.$close->toFormattedDateString(), false)
+            ->assertSee('value="'.$close->format('Y-m-d').'"', false)
+            ->assertSee('max="'.$close->format('Y-m-d').'"', false)
+            ->assertDontSee("setShareExpiry('14d')", false)
+            ->assertSee('When the review closes');
     }
 
     public function test_custom_guest_link_expiry_rejects_past_dates(): void
@@ -324,11 +399,13 @@ class AnnotationCommentTest extends TestCase
     public function test_owner_can_set_fourteen_day_guest_link_expiry(): void
     {
         [$review] = $this->reviewWithMark();
+        $review->update(['expires_at' => now()->addDays(90)]);
 
         Livewire::test('review-page', ['token' => $review->token])
             ->call('setShareExpiry', '14d')
             ->assertOk();
 
         $this->assertTrue($review->fresh()->share_expires_at->between(now()->addDays(13), now()->addDays(15)));
+        $this->assertSame('14d', $review->fresh()->shareExpiryChoice());
     }
 }
