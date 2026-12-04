@@ -80,6 +80,7 @@ Route::middleware('noindex')->group(function () {
 // Start a review on the site, without an agent; its link hands it to one later.
 Route::get('/new', [SubmitReviewController::class, 'show'])->name('reviews.new');
 Route::post('/new', [SubmitReviewController::class, 'store'])->middleware('throttle:10,1')->name('reviews.submit');
+Route::get('/new/{submission}', [SubmitReviewController::class, 'submission'])->middleware('throttle:120,1')->where('submission', '[A-Za-z0-9-]{16,64}')->name('reviews.submission');
 
 Route::get('/upgrade', [BillingController::class, 'upgrade'])->name('billing.upgrade');
 

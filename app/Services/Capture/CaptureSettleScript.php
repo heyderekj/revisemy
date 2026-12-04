@@ -891,7 +891,17 @@ async (hardMs) => {
       const cs = getComputedStyle(node);
       parts.push(Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), cs.opacity, cs.transform);
     }
+    // In the sweep, only images on this screen: loadEagerly() starts every
+    // lazy image on the page, and each one landing further down would
+    // otherwise restart this screen's stillness wait. The load gate after
+    // the sweep waits for all of them.
     for (const img of document.images) {
+      if (inViewOnly) {
+        const r = img.getBoundingClientRect();
+        if (r.bottom <= 0 || r.top >= view) {
+          continue;
+        }
+      }
       parts.push(img.complete ? 1 : 0);
     }
     return parts.join('|');
@@ -1108,7 +1118,9 @@ async (hardMs) => {
         window.scrollTo(0, y);
         loadEagerly();
         await sleep(cfg.stepMs);
-        await settleView(Math.min(1500, Math.max(0, sweepDeadline - Date.now())), 150, true);
+        // A screen still moving after a second is a carousel or a marquee,
+        // not a reveal: move on. The final settle waits on the first screen.
+        await settleView(Math.min(1000, Math.max(0, sweepDeadline - Date.now())), 150, true);
       }
       window.scrollTo(0, height());
       await sleep(cfg.endSettleMs);

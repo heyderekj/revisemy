@@ -486,7 +486,7 @@ JS;
         $sweep = $settings['full_page'] && $settings['scroll_page'];
         $collect = (bool) config('revisemy.capture.collect_elements', true);
         $budgetMs = CaptureSettleScript::budgetMs($sweep, $collect);
-        $response = Http::timeout($this->requestTimeout($budgetMs))
+        $response = Http::timeout($this->requestTimeout($budgetMs))->withOptions($this->keepAlive())
             ->post($this->authenticatedUrl($endpoint), [
                 'url' => $url,
                 'viewport' => [
@@ -860,7 +860,7 @@ JS;
 
         $results = Http::batch(function (Batch $batch) use ($requests): void {
             foreach ($requests as $label => $request) {
-                $batch->as($label)->timeout($request['timeout'])->post($request['endpoint'], $request['payload']);
+                $batch->as($label)->timeout($request['timeout'])->withOptions($this->keepAlive())->post($request['endpoint'], $request['payload']);
             }
         })
             ->concurrency(max(1, (int) config('revisemy.capture.concurrency', 3)))
@@ -907,7 +907,7 @@ JS;
     protected function send(string $endpoint, array $payload, int $timeout, string $label): ?Response
     {
         try {
-            return Http::timeout($timeout)->post($endpoint, $payload);
+            return Http::timeout($timeout)->withOptions($this->keepAlive())->post($endpoint, $payload);
         } catch (\Throwable $e) {
             Log::warning('Hosted capture request failed', [
                 'label' => $label,
@@ -916,6 +916,19 @@ JS;
 
             return null;
         }
+    }
+
+    /**
+     * A shot's request can sit for two minutes with nothing to report. curl
+     * calls this about once a second while it waits, which lets a listener
+     * (the form's progress stream) send a heartbeat so nothing in between
+     * closes the quiet connection.
+     *
+     * @return array{progress: callable}
+     */
+    protected function keepAlive(): array
+    {
+        return ['progress' => static fn () => ToolProgress::heartbeat()];
     }
 
     protected function unreachableMessage(string $label): string
