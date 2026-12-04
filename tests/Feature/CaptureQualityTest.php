@@ -286,7 +286,7 @@ class CaptureQualityTest extends TestCase
 
         $this->assertStringContainsString('ensureViewport', $code);
         $this->assertStringContainsString('Emulation.setDeviceMetricsOverride', $code);
-        $this->assertStringContainsString("want.isMobile ? Math.max(doc.width, want.width) : want.width", $code);
+        $this->assertStringContainsString('want.isMobile ? Math.max(doc.width, want.width) : want.width', $code);
         $this->assertStringContainsString('__rmSettleAgain', $code);
     }
 
