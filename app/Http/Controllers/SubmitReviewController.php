@@ -182,7 +182,15 @@ class SubmitReviewController extends Controller
 
             // A fatal error or the time limit skips every catch below; the
             // dialog then hears this press was lost instead of waiting on it.
-            register_shutdown_function(fn () => $submission?->lost());
+            // After a test run the app may already be gone; nothing to mark then.
+            if ($submission) {
+                register_shutdown_function(function () use ($submission): void {
+                    try {
+                        $submission->lost();
+                    } catch (Throwable) {
+                    }
+                });
+            }
 
             $write = function (string $frame): void {
                 echo $frame;
