@@ -96,6 +96,15 @@ class CaptureQualityTest extends TestCase
         $this->assertGreaterThan(120_000, $budget['sessionMs']);
     }
 
+    public function test_the_sweep_jumps_rather_than_glides_on_smooth_scrolling_pages(): void
+    {
+        $settle = CaptureSettleScript::functionBody(sweep: true);
+
+        $this->assertStringContainsString('html,body{scroll-behavior:auto!important}', $settle);
+        $this->assertStringContainsString("behavior: 'instant'", $settle);
+        $this->assertStringNotContainsString('window.scrollTo(0,', $settle);
+    }
+
     public function test_the_settle_script_is_told_the_shortened_budgets(): void
     {
         $token = $this->setUpEnv();

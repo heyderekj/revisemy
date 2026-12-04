@@ -659,6 +659,7 @@ async (hardMs) => {
   let hardStop = Date.now() + (Number(hardMs) > 0 ? Number(hardMs) : 1e9);
   const deadlineIn = (ms) => Math.min(Date.now() + Math.max(0, ms), hardStop);
   const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+  const scrollToY = (y) => window.scrollTo({ top: y, left: 0, behavior: 'instant' });
   const capped = (promise, ms) => Promise.race([Promise.resolve(promise).catch(() => {}), sleep(ms)]);
 
   const settleImages = (ms) => capped(Promise.all(Array.from(document.images)
@@ -946,7 +947,7 @@ async (hardMs) => {
     if (!cfg.placeFixed || !document.body) {
       return;
     }
-    window.scrollTo(0, 0);
+    scrollToY(0);
     const view = window.innerHeight || 800;
     // Bars placed by an earlier pass are measured out of the page, so the
     // page's height is its content alone, and they are placed again at it.
@@ -1071,7 +1072,10 @@ async (hardMs) => {
     // 1. Lay out at the full viewport width: a headless scrollbar takes 15px
     // of it and leaves the capture narrower than the device it names. Then
     // the ready gates: fonts and every image, including lazy ones.
-    addStyle('html{scrollbar-width:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important}');
+    // Scrolls jump straight there: a page with smooth scrolling would
+    // otherwise still be gliding when each screen's stillness wait starts,
+    // and the sweep would wait out every glide.
+    addStyle('html{scrollbar-width:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none!important}html,body{scroll-behavior:auto!important}');
     try {
       performance.setResourceTimingBufferSize(5000);
     } catch (e) {}
@@ -1115,18 +1119,18 @@ async (hardMs) => {
       const step = Math.max(Math.floor(view * 0.85), 100);
       let y = 0;
       for (; y < height() && Date.now() < sweepDeadline; y += step) {
-        window.scrollTo(0, y);
+        scrollToY(y);
         loadEagerly();
         await sleep(cfg.stepMs);
         // A screen still moving after a second is a carousel or a marquee,
         // not a reveal: move on. The final settle waits on the first screen.
         await settleView(Math.min(1000, Math.max(0, sweepDeadline - Date.now())), 150, true);
       }
-      window.scrollTo(0, height());
+      scrollToY(height());
       await sleep(cfg.endSettleMs);
       window.__rmSweepComplete = y >= height();
       finishAnimations();
-      window.scrollTo(0, 0);
+      scrollToY(0);
       await sleep(cfg.topSettleMs);
       timed('sweep', since);
     }
