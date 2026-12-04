@@ -59,19 +59,28 @@
         </template>
         <template x-if="payload && !superseded">
             <div>
-                {{-- header: title + chips, matching the review page header line --}}
+                {{-- header: the title, then one quiet line (pass, the live page),
+                     matching the review page header (review.partials.header) --}}
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                    <h1 class="min-w-0 truncate text-lg font-semibold tracking-tight text-zinc-900" x-text="payload.title"></h1>
-                    <span class="text-xs text-muted-foreground" x-show="payload.pass > 1" x-text="'Pass ' + payload.pass"></span>
+                    <h1 class="min-w-0 truncate text-[15px] leading-5 font-semibold tracking-tight text-zinc-900" x-text="payload.title"></h1>
                     {{-- The review's state, in the same tones as the web header (Annotation::TONES). --}}
                     <template x-if="reviewTone()">
                         <span class="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4" :class="tone(reviewTone()[0]).tag"><span class="size-1.5 shrink-0 rounded-full" :class="tone(reviewTone()[0]).dot" aria-hidden="true"></span><span x-text="reviewTone()[1]"></span></span>
                     </template>
                 </div>
+                <div class="mt-0.5 flex min-w-0 items-center gap-2.5 whitespace-nowrap text-xs text-muted-foreground" x-show="payload.pass > 1 || siteDomain()">
+                    <span class="shrink-0" x-show="payload.pass > 1" x-text="'Pass ' + payload.pass"></span>
+                    <button type="button" x-show="siteDomain()" @click="openSite()"
+                        class="group inline-flex min-w-0 items-center gap-0.5 rounded transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-key"
+                        :aria-label="'Open live site: ' + siteDomain()" :title="'Open ' + payload.page_url">
+                        <span class="truncate" x-text="siteDomain()"></span>
+                        <flux:icon.arrow-up-right variant="micro" class="size-3 shrink-0 opacity-60 group-hover:opacity-100" />
+                    </button>
+                </div>
 
                 {{-- View controls and sharing --}}
                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                    <div class="inline-flex rounded-full bg-trough p-0.5">
+                    <div class="inline-flex gap-0.5 rounded-full bg-trough p-0.5 ring-1 ring-border/60">
                         <button type="button" class="h-8 rounded-full px-3 text-xs font-medium transition-colors"
                             :class="view === 'screenshot' ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
                             @click="view = 'screenshot'; reviewingFixes = false">Screenshot</button>
@@ -1013,6 +1022,15 @@
             reviewTone() {
                 return { changes_requested: ['attention', 'Changes requested'], approved: ['done', 'Approved'], expired: ['neutral', 'Expired'] }[this.payload.status] || null;
             },
+            // The live page's host, as the web header shows it; null for anything but an http(s) page.
+            siteDomain() {
+                try {
+                    const url = new URL(this.payload?.page_url || '');
+                    return /^https?:$/.test(url.protocol) ? url.hostname : null;
+                } catch (e) {
+                    return null;
+                }
+            },
 
             currentPins() {
                 if (!this.payload) return [];
@@ -1492,6 +1510,14 @@
                     this.briefStatus = 'Couldn’t write the prompt. Try again.';
                 } finally {
                     this.briefBusy = false;
+                }
+            },
+
+            async openSite() {
+                try {
+                    await window.mcpBridge.openLink(this.payload.page_url);
+                } catch {
+                    this.error = 'Open ' + this.payload.page_url + ' in your browser to see the live page.';
                 }
             },
 

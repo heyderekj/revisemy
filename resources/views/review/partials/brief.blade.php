@@ -17,7 +17,7 @@
         <button
             type="button"
             data-brief-fold
-            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-raised px-3 text-sm transition-colors hover:bg-chip md:h-8"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-chip px-3 text-sm transition-colors hover:bg-chip-hover md:h-8"
             x-ref="trigger"
             x-on:click="open = ! open; if (open) $nextTick(() => measure())"
             x-bind:aria-expanded="open.toString()"
