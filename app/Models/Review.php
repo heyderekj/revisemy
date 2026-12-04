@@ -135,15 +135,22 @@ class Review extends Model
             $review->status ??= self::STATUS_PENDING;
             $review->pass ??= 1;
             $review->type ??= self::TYPE_UI;
+            $review->capShareExpiry();
         });
 
-        // A guest link never outlives the review. A day on or past the
-        // review's close is stored as null: the link follows the review.
-        static::saving(function (Review $review): void {
-            if ($review->share_expires_at && $review->expires_at && $review->share_expires_at->gte($review->expires_at)) {
-                $review->share_expires_at = null;
-            }
-        });
+        // Saving fires before creating, so new reviews are capped above.
+        static::saving(fn (Review $review) => $review->capShareExpiry());
+    }
+
+    /**
+     * A guest link never outlives the review. A day on or past the review's
+     * close is stored as null: the link follows the review.
+     */
+    protected function capShareExpiry(): void
+    {
+        if ($this->share_expires_at && $this->expires_at && $this->share_expires_at->gte($this->expires_at)) {
+            $this->share_expires_at = null;
+        }
     }
 
     /**
