@@ -115,11 +115,16 @@ export default async function ({ page, context }) {
   // setViewport (seen after navigation): the page then measures, settles
   // and maps its elements at 800 while the shot is laid out at the width
   // asked for, so the right side is cropped and every box sits off its
-  // element. Check the page's own innerWidth, and apply it again until it
-  // holds.
+  // element. Check the width the page's media queries see, and apply the
+  // viewport again until it holds. Not innerWidth: a phone or tablet
+  // zooms out to fit a page that overflows sideways, which grows
+  // innerWidth while the layout keeps the width asked for.
   const want = context.viewport;
   let viewportFixes = 0;
-  const layout = () => page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight })).catch(() => null);
+  const layout = () => page.evaluate((w, h) => ({
+    width: matchMedia('(width: ' + w + 'px)').matches ? w : Math.round(window.innerWidth),
+    height: matchMedia('(height: ' + h + 'px)').matches ? h : Math.round(window.innerHeight),
+  }), want.width, want.height).catch(() => null);
   const ensureViewport = async () => {
     for (let attempt = 0; attempt < 3; attempt++) {
       const seen = await layout();
@@ -132,12 +137,16 @@ export default async function ({ page, context }) {
       } else {
         // Puppeteer's own session can lose to another override on the
         // page; a fresh session's override is the latest, so it holds.
+        // Sent the way Puppeteer sends it, so the two never disagree.
         const cdp = await page.createCDPSession();
         await cdp.send('Emulation.setDeviceMetricsOverride', {
           width: want.width,
           height: want.height,
           deviceScaleFactor: want.deviceScaleFactor || 1,
           mobile: !!want.isMobile,
+          screenOrientation: want.isLandscape
+            ? { angle: 90, type: 'landscapePrimary' }
+            : { angle: 0, type: 'portraitPrimary' },
         }).catch(() => {});
       }
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => {});
@@ -197,9 +206,12 @@ export default async function ({ page, context }) {
     height: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0, window.innerHeight),
   }));
   const dpr = context.viewport.deviceScaleFactor || 1;
-  // Never narrower than the viewport: a shot cut short of the layout it
-  // was rendered at loses its right side.
-  const width = Math.max(doc.width, want.width);
+  // Desktop is exactly the viewport: a visitor sees that width, and a page
+  // that spills a little past it (an off-canvas menu, a 100vw row) would
+  // otherwise add an empty strip down the right. A phone or tablet shows
+  // the whole zoomed-out width, as the device does. Never narrower than
+  // the viewport, which would cut off the right side.
+  const width = want.isMobile ? Math.max(doc.width, want.width) : want.width;
   const height = context.fullPage ? doc.height : context.viewport.height;
   const state = await page.evaluate(() => ({
     elements: window.__rmElements || null,
