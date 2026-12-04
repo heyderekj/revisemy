@@ -243,6 +243,7 @@ class CaptureSettleScript
         '#fc_frame', '#freshworks-container',
         '.zsiq_floatmain', '#zsiq_float',
         '#olark-wrapper', '#gorgias-chat-container', '#chatra',
+        '#beacon-container', '.BeaconFabButtonFrame',
     ];
 
     /**
@@ -492,7 +493,14 @@ class CaptureSettleScript
   const scrollX = window.scrollX;
   const scrollY = window.scrollY;
   const docWidth = Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0);
+  // The page's height without the bottom bars the settle placed at its
+  // end: a bar's own overflow (a launcher's pulse ring) would otherwise
+  // count as page and leave a blank strip under the footer.
+  const bars = Array.from(document.querySelectorAll('[data-rm-fixed="bottom"]'));
+  const barDisplay = bars.map((el) => [el.style.getPropertyValue('display'), el.style.getPropertyPriority('display')]);
+  bars.forEach((el) => el.style.setProperty('display', 'none', 'important'));
   const docHeight = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+  bars.forEach((el, i) => (barDisplay[i][0] ? el.style.setProperty('display', barDisplay[i][0], barDisplay[i][1]) : el.style.removeProperty('display')));
   const docArea = Math.max(1, docWidth * docHeight);
   const kept = new Map();
   const elements = [];
@@ -930,8 +938,19 @@ async (hardMs) => {
     }
     window.scrollTo(0, 0);
     const view = window.innerHeight || 800;
+    // Bars placed by an earlier pass are measured out of the page, so the
+    // page's height is its content alone, and they are placed again at it.
+    // Otherwise a bar placed while the page was taller (a late section, a
+    // reveal still offset) stays below the footer, holding the page open
+    // with blank space under it, or lands mid-page once content grows.
+    const placed = Array.from(document.querySelectorAll('[data-rm-fixed="bottom"]'));
+    const shown = placed.map((el) => [el.style.getPropertyValue('display'), el.style.getPropertyPriority('display')]);
+    for (const el of placed) {
+      el.style.setProperty('display', 'none', 'important');
+    }
     const docHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-    const moves = [];
+    placed.forEach((el, i) => (shown[i][0] ? el.style.setProperty('display', shown[i][0], shown[i][1]) : el.style.removeProperty('display')));
+    const moves = placed.map((el) => [el, el.getBoundingClientRect(), Number(el.dataset.rmFromBottom) || 0]);
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
     let seen = 0;
     for (let el = walker.nextNode(); el && seen < 8000; el = walker.nextNode()) {
@@ -960,6 +979,7 @@ async (hardMs) => {
       if (el.parentElement && el.parentElement.closest('[data-rm-fixed="bottom"]')) {
         continue;
       }
+      el.dataset.rmFromBottom = String(Math.round(fromBottom));
       el.style.setProperty('position', 'absolute', 'important');
       el.style.setProperty('bottom', 'auto', 'important');
       el.style.setProperty('right', 'auto', 'important');
@@ -983,6 +1003,9 @@ async (hardMs) => {
     let since = Date.now();
     window.__rmSettleStable = await settleView(maxMs, cfg.stableMs, false);
     timed('still', since);
+    // The page can still change height while it comes to rest; put the
+    // bars at the end of the page as it is now, before anything is read.
+    placeFixed();
     window.__rmIncomplete = pendingImages();
     window.__rmQuality = {
       incomplete_images: window.__rmIncomplete,
