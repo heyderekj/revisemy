@@ -249,6 +249,22 @@ class CaptureQualityTest extends TestCase
         $this->assertStringContainsString('"placeFixed":false', CaptureSettleScript::functionBody());
     }
 
+    public function test_placed_bottom_bars_never_add_blank_space_under_the_footer(): void
+    {
+        $settle = CaptureSettleScript::functionBody(collectElements: true);
+        $code = (new \ReflectionClassConstant(HostedCaptureDriver::class, 'FUNCTION_CODE'))->getValue();
+
+        // Each pass measures the page without the bars it already placed and
+        // places them again, once more after the page comes to rest.
+        $this->assertStringContainsString('rmFromBottom', $settle);
+        $this->assertSame(2, substr_count($settle, 'placeFixed()'));
+        // The map and the shot both measure the page without them.
+        $this->assertStringContainsString('[data-rm-fixed="bottom"]', CaptureSettleScript::collectorSource());
+        $this->assertStringContainsString('[data-rm-fixed="bottom"]', $code);
+        // Help Scout's launcher goes with the other chat launchers.
+        $this->assertStringContainsString('#beacon-container', $settle);
+    }
+
     public function test_a_shot_laid_out_at_another_width_than_its_viewport_says_so(): void
     {
         $token = $this->setUpEnv();

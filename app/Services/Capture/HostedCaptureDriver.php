@@ -201,10 +201,19 @@ export default async function ({ page, context }) {
   // pixel budget and Chrome's screenshot size need. Past PNG_MAX_PIXELS it is
   // WebP, which holds the density in far fewer bytes; only a shot still over
   // the storage cap is scaled down further.
-  const doc = await page.evaluate(() => ({
-    width: Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0, window.innerWidth),
-    height: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0, window.innerHeight),
-  }));
+  // Measured without the bottom bars the settle placed at the page's end,
+  // whose own overflow would otherwise add a blank strip under the footer.
+  const doc = await page.evaluate(() => {
+    const bars = Array.from(document.querySelectorAll('[data-rm-fixed="bottom"]'));
+    const shown = bars.map((el) => [el.style.getPropertyValue('display'), el.style.getPropertyPriority('display')]);
+    bars.forEach((el) => el.style.setProperty('display', 'none', 'important'));
+    const size = {
+      width: Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0, window.innerWidth),
+      height: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0, window.innerHeight),
+    };
+    bars.forEach((el, i) => (shown[i][0] ? el.style.setProperty('display', shown[i][0], shown[i][1]) : el.style.removeProperty('display')));
+    return size;
+  });
   const dpr = context.viewport.deviceScaleFactor || 1;
   // Desktop is exactly the viewport: a visitor sees that width, and a page
   // that spills a little past it (an off-canvas menu, a 100vw row) would
