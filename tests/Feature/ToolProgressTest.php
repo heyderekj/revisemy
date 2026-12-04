@@ -107,6 +107,29 @@ class ToolProgressTest extends TestCase
         $this->assertSame('desktop, mobile and tablet', ToolProgress::viewports(['desktop-1280', 'mobile-375', 'tablet-768']));
     }
 
+    public function test_a_quiet_wait_sends_a_heartbeat_that_mcp_hosts_never_see(): void
+    {
+        ToolProgress::heartbeat();
+
+        $quiet = function () {
+            // As if the last sign of life was long ago.
+            (new \ReflectionProperty(ToolProgress::class, 'lastSign'))->setValue(null, 0.0);
+            ToolProgress::heartbeat();
+            // Straight after one, the next is held back.
+            ToolProgress::heartbeat();
+            ToolProgress::report('One', 'one');
+
+            return Response::text('done');
+        };
+
+        $steps = iterator_to_array(ToolProgress::steps($quiet), false);
+        $this->assertSame([['message' => '', 'step' => null, 'heartbeat' => true], ['message' => 'One', 'step' => 'one']], $steps);
+
+        $streamed = iterator_to_array(ToolProgress::stream('t', $quiet), false);
+        $this->assertCount(2, $streamed);
+        $this->assertSame('One', $streamed[0]->content()->toArray()['params']['message']);
+    }
+
     public function test_steps_yields_each_report_with_its_key_then_returns_the_result(): void
     {
         $steps = ToolProgress::steps(function () {

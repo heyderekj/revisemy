@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Review;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\ReviewSubmission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -190,6 +191,63 @@ class SubmitReviewTest extends TestCase
         return collect(explode("\n\n", trim($response->streamedContent())))
             ->map(fn (string $event) => json_decode(substr($event, strlen('data: ')), true))
             ->all();
+    }
+
+    public function test_a_dropped_dialog_can_ask_how_its_press_went(): void
+    {
+        $this->fakeCapture();
+        $press = 'press-0123456789abcdef';
+
+        $events = $this->streamed(['kind' => 'link', 'page_url' => self::PAGE, 'submission' => $press]);
+        $review = Review::query()->sole();
+
+        $this->getJson(route('reviews.submission', $press))
+            ->assertOk()
+            ->assertJson([
+                'state' => 'done',
+                'done' => route('reviews.show', $review->token),
+            ])
+            ->assertJsonFragment(['steps' => collect($events)->pluck('step')->filter()->unique()->values()->all()]);
+
+        $this->getJson(route('reviews.submission', 'press-never-heard-of-it'))->assertNotFound();
+    }
+
+    public function test_the_same_press_sent_again_follows_the_first_instead_of_paying_twice(): void
+    {
+        $this->fakeCapture();
+        $this->post('/new', ['kind' => 'images', 'images' => [UploadedFile::fake()->createWithContent('home.png', $this->tinyPngBinary())]]);
+        $user = User::query()->sole();
+        $press = 'press-0123456789abcdef';
+        $credits = $user->workspace->totalCredits();
+
+        // The first post is still capturing.
+        ReviewSubmission::find($user, $press)->begin();
+
+        $this->post('/new', ['kind' => 'link', 'page_url' => self::PAGE, 'submission' => $press], ['Accept' => 'text/event-stream'])
+            ->assertStatus(409)
+            ->assertJson(['follow' => route('reviews.submission', $press)]);
+
+        $this->assertSame(1, Review::query()->count());
+        $this->assertSame($credits, $user->workspace->fresh()->totalCredits());
+        $this->getJson(route('reviews.submission', $press))->assertJson(['state' => 'working']);
+    }
+
+    public function test_a_press_that_went_quiet_is_lost_and_can_be_sent_again(): void
+    {
+        $this->fakeCapture();
+        $this->post('/new', ['kind' => 'images', 'images' => [UploadedFile::fake()->createWithContent('home.png', $this->tinyPngBinary())]]);
+        $user = User::query()->sole();
+        $press = 'press-0123456789abcdef';
+
+        ReviewSubmission::find($user, $press)->begin();
+        $this->travel(ReviewSubmission::STALE_SECONDS + 5)->seconds();
+
+        $this->getJson(route('reviews.submission', $press))->assertJson(['state' => 'lost']);
+
+        $events = $this->streamed(['kind' => 'link', 'page_url' => self::PAGE, 'submission' => $press]);
+
+        $this->assertArrayHasKey('done', end($events));
+        $this->getJson(route('reviews.submission', $press))->assertJson(['state' => 'done']);
     }
 
     public function test_the_dialog_hears_each_viewport_land_then_where_the_review_is(): void

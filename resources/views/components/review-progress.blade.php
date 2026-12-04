@@ -96,7 +96,7 @@
                 <button type="button" x-on:click="close()" class="btn-lit mt-4 inline-flex h-9 items-center justify-center rounded-full px-4 text-sm font-medium">Back to the form</button>
             </div>
 
-            {{-- The stream ended without an answer --}}
+            {{-- The stream ended, and asking after the press got no answer either --}}
             <div x-show="state === 'lost'" role="alert">
                 <h2 class="text-base font-semibold text-zinc-900">Lost the connection</h2>
                 <p class="mt-1 text-sm text-pretty text-zinc-600">The capture may still finish. Check <a href="/reviews" class="link">Your reviews</a> in a minute before you try again, so you don’t spend the credits twice.</p>
@@ -110,6 +110,10 @@
     <script>
         function reviewSubmit(kind) {
             const SIZES = @js($sizes);
+            const STATUS = @js(route('reviews.submission', 'SUBMISSIONPLACEHOLDER'));
+            // How long a dialog whose stream dropped keeps asking after the
+            // press: longer than any capture's own budget.
+            const FOLLOW_MS = 5 * 60 * 1000;
             const FIRST = {
                 link: null,
                 images: 'Saving the screenshots',
@@ -129,6 +133,9 @@
                 failure: '',
                 elapsed: 0,
                 timer: null,
+                // Names this press, so the server can tell a resend of it
+                // from a new one. Kept until the press has a clear answer.
+                submission: null,
 
                 async start(event) {
                     const form = event.target;
@@ -146,16 +153,22 @@
                     this.elapsed = 0;
                     this.timer = setInterval(() => this.elapsed++, 1000);
 
+                    this.submission ||= this.newSubmission();
+                    const body = new FormData(form);
+                    body.set('submission', this.submission);
+
                     let response;
                     try {
                         response = await fetch(form.action, {
                             method: 'POST',
-                            body: new FormData(form),
+                            body,
                             headers: { Accept: 'text/event-stream' },
                             credentials: 'same-origin',
                         });
                     } catch (e) {
-                        return this.finish('lost');
+                        // The post may have gone through before the network
+                        // dropped, so ask how it went before saying so.
+                        return this.follow();
                     }
 
                     const type = response.headers.get('Content-Type') || '';
@@ -163,9 +176,15 @@
                     if (response.status === 422 && type.includes('json')) {
                         const body = await response.json().catch(() => ({}));
                         this.errors = body.errors || {};
+                        this.submission = null;
                         // A Turnstile answer works once; ask for a fresh one.
                         window.turnstile?.reset();
                         return this.close();
+                    }
+
+                    // This press is already making its review: follow it.
+                    if (response.status === 409 && type.includes('json')) {
+                        return this.follow();
                     }
 
                     // Throttled, an expired page, anything else: let the
@@ -209,10 +228,10 @@
                         try {
                             chunk = await reader.read();
                         } catch (e) {
-                            return this.finish('lost');
+                            return this.follow();
                         }
                         if (chunk.done) {
-                            return this.finish('lost');
+                            return this.follow();
                         }
 
                         buffer += decoder.decode(chunk.value, { stream: true });
@@ -237,6 +256,60 @@
                     }
                 },
 
+                // The stream ended without an answer. The review is still
+                // being made on the server (a closed connection doesn't stop
+                // it), so ask after this press until it lands, fails, or the
+                // server says the request making it died.
+                async follow() {
+                    const url = STATUS.replace('SUBMISSIONPLACEHOLDER', encodeURIComponent(this.submission || ''));
+                    const until = Date.now() + FOLLOW_MS;
+                    let unknown = 0;
+                    this.detail = 'The connection dropped, but the review is still being made. It opens here when it’s ready.';
+
+                    while (Date.now() < until) {
+                        await new Promise((resolve) => setTimeout(resolve, 2500));
+
+                        let status;
+                        try {
+                            const response = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                            if (response.status === 404) {
+                                // Never heard of: the post didn't arrive, or hasn't yet.
+                                if (++unknown >= 4) {
+                                    break;
+                                }
+                                continue;
+                            }
+                            if (!response.ok) {
+                                continue;
+                            }
+                            status = await response.json();
+                        } catch (e) {
+                            continue;
+                        }
+
+                        unknown = 0;
+                        (status.steps || []).forEach((step) => this.handle({ step }));
+                        if (status.state === 'done' && status.done) {
+                            return this.handle({ done: status.done });
+                        }
+                        if (status.state === 'failed') {
+                            return this.handle({ errors: { form: status.error || '' } });
+                        }
+                        if (status.state === 'lost') {
+                            break;
+                        }
+                    }
+
+                    this.finish('lost');
+                },
+
+                newSubmission() {
+                    if (window.crypto?.randomUUID) {
+                        return window.crypto.randomUUID();
+                    }
+                    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+                },
+
                 // True once there's nothing more to wait for.
                 handle(event) {
                     if (event.done) {
@@ -246,6 +319,7 @@
                     }
                     if (event.errors) {
                         this.failure = Object.values(event.errors)[0] || '';
+                        this.submission = null;
                         this.finish('failed');
                         return true;
                     }

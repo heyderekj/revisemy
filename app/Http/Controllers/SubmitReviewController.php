@@ -10,6 +10,7 @@ use App\Services\TryTokenGate;
 use App\Services\TryTokenService;
 use App\Services\Turnstile;
 use App\Support\OutboundUrl;
+use App\Support\ReviewSubmission;
 use App\Support\ToolProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -127,7 +128,16 @@ class SubmitReviewController extends Controller
         $make = fn () => $reviews->createFromRequest($user->workspace, $attributes, Review::ORIGIN_WEB);
 
         if ($this->wantsSteps($request)) {
-            return $this->streamSteps($make, $field);
+            $submission = ReviewSubmission::from($request, $user);
+
+            // The same press posted again while the first is still making
+            // its review (a dialog that lost its stream and was sent back):
+            // follow that one rather than capture, and charge, twice.
+            if ($submission && ! $submission->begin()) {
+                return response()->json(['follow' => route('reviews.submission', $submission->id)], 409);
+            }
+
+            return $this->streamSteps($make, $field, $submission);
         }
 
         try {
@@ -155,16 +165,35 @@ class SubmitReviewController extends Controller
      * review is or what went wrong. The browser is already signed in: the
      * session is saved before this body runs, so nothing here may touch it.
      *
+     * A capture can wait inside one call to the browser for two minutes with
+     * no step to report, so a heartbeat (an SSE comment the dialog skips)
+     * goes out every ToolProgress::HEARTBEAT_SECONDS meanwhile; a proxy
+     * would otherwise close the quiet stream. Every step and the outcome are
+     * also kept on the press ($submission), so a dialog whose stream drops
+     * anyway can ask how it ended.
+     *
      * @param  callable(): Review  $make
      */
-    protected function streamSteps(callable $make, string $field): StreamedResponse
+    protected function streamSteps(callable $make, string $field, ?ReviewSubmission $submission = null): StreamedResponse
     {
-        return response()->stream(function () use ($make, $field): void {
+        return response()->stream(function () use ($make, $field, $submission): void {
             // A closed tab still gets its review, listed under Your reviews.
             ignore_user_abort(true);
 
-            $send = function (array $event): void {
-                echo 'data: '.json_encode($event, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n\n";
+            // A fatal error or the time limit skips every catch below; the
+            // dialog then hears this press was lost instead of waiting on it.
+            // After a test run the app may already be gone; nothing to mark then.
+            if ($submission) {
+                register_shutdown_function(function () use ($submission): void {
+                    try {
+                        $submission->lost();
+                    } catch (Throwable) {
+                    }
+                });
+            }
+
+            $write = function (string $frame): void {
+                echo $frame;
 
                 if (ob_get_level() > 0) {
                     ob_flush();
@@ -172,26 +201,56 @@ class SubmitReviewController extends Controller
 
                 flush();
             };
+            $send = fn (array $event) => $write('data: '.json_encode($event, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n\n");
 
             $steps = ToolProgress::steps($make);
 
             try {
                 foreach ($steps as $report) {
+                    if ($report['heartbeat'] ?? false) {
+                        $submission?->beat();
+                        $write(": still working\n\n");
+
+                        continue;
+                    }
+
+                    $submission?->step($report['step']);
                     $send($report);
                 }
 
-                $send(['done' => route('reviews.show', $steps->getReturn()->token)]);
+                $done = route('reviews.show', $steps->getReturn()->token);
+                $submission?->done($done);
+                $send(['done' => $done]);
             } catch (InsufficientCreditsException|ValidationException $e) {
-                $send(['errors' => [$field => $this->problem($e)]]);
+                $problem = $this->problem($e);
+                $submission?->failed($problem);
+                $send(['errors' => [$field => $problem]]);
             } catch (Throwable $e) {
                 report($e);
-                $send(['errors' => [$field => 'Something went wrong making the review. Your credits are back, so try again.']]);
+                $problem = 'Something went wrong making the review. Your credits are back, so try again.';
+                $submission?->failed($problem);
+                $send(['errors' => [$field => $problem]]);
             }
         }, 200, [
             'Content-Type' => 'text/event-stream',
             'Cache-Control' => 'no-cache, no-transform',
             'X-Accel-Buffering' => 'no',
         ]);
+    }
+
+    /**
+     * How a press of the form went, for a progress dialog whose stream
+     * dropped: working (with the steps so far), done (with where the review
+     * is), failed (with why) or lost. 404 when nothing is known of it.
+     */
+    public function submission(string $submission): JsonResponse
+    {
+        $user = $this->browserUser();
+        $status = $user ? ReviewSubmission::find($user, $submission)?->status() : null;
+
+        return $status === null
+            ? response()->json(['state' => 'unknown'], 404)
+            : response()->json($status);
     }
 
     /** What to tell the person when the review couldn't be made. */
