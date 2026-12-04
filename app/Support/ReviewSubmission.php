@@ -86,7 +86,7 @@ final class ReviewSubmission
             $state['steps'][] = $step;
         }
 
-        $state['beat'] = time();
+        $state['beat'] = now()->getTimestamp();
         $this->save($state);
     }
 
@@ -97,12 +97,12 @@ final class ReviewSubmission
 
     public function done(string $url): void
     {
-        $this->save(['state' => self::DONE, 'done' => $url, 'beat' => time()] + ($this->raw() ?? $this->fresh()));
+        $this->save(['state' => self::DONE, 'done' => $url, 'beat' => now()->getTimestamp()] + ($this->raw() ?? $this->fresh()));
     }
 
     public function failed(string $error): void
     {
-        $this->save(['state' => self::FAILED, 'error' => $error, 'beat' => time()] + ($this->raw() ?? $this->fresh()));
+        $this->save(['state' => self::FAILED, 'error' => $error, 'beat' => now()->getTimestamp()] + ($this->raw() ?? $this->fresh()));
     }
 
     /** The request died before it could say how it went. */
@@ -129,7 +129,7 @@ final class ReviewSubmission
             return null;
         }
 
-        if ($state['state'] === self::WORKING && time() - $state['beat'] > self::STALE_SECONDS) {
+        if ($state['state'] === self::WORKING && now()->getTimestamp() - $state['beat'] > self::STALE_SECONDS) {
             $state['state'] = self::LOST;
         }
 
@@ -156,7 +156,7 @@ final class ReviewSubmission
      */
     private function fresh(): array
     {
-        return ['state' => self::WORKING, 'steps' => [], 'beat' => time()];
+        return ['state' => self::WORKING, 'steps' => [], 'beat' => now()->getTimestamp()];
     }
 
     /**
