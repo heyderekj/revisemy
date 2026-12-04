@@ -168,7 +168,7 @@ class ScreenshotController extends Controller
         }
 
         $matches = hash_equals((string) $review->token, $token)
-            || hash_equals((string) $review->share_token, $token);
+            || (hash_equals((string) $review->share_token, $token) && $review->allowsGuestAccess());
 
         if (! $matches) {
             abort(404);

@@ -1261,6 +1261,9 @@ new class extends Component
     }
 
     /**
+     * A preset guest-link end. 'never' follows the review: the link closes
+     * when the review does.
+     *
      * @param  '7d'|'14d'|'never'|string  $preset
      */
     public function setShareExpiry(string $preset): void
@@ -1269,22 +1272,23 @@ new class extends Component
             return;
         }
 
-        if (! in_array($preset, ['7d', '14d', 'never'], true)) {
+        $presets = Review::shareExpiryPresets();
+
+        if ($preset !== 'never' && ! isset($presets[$preset])) {
             return;
         }
 
-        $expiresAt = match ($preset) {
-            '7d' => now()->addDays(7)->endOfDay(),
-            '14d' => now()->addDays(14)->endOfDay(),
-            'never' => null,
-        };
+        $this->review->update([
+            'share_expires_at' => $preset === 'never' ? null : $this->review->shareExpiryFromPreset($presets[$preset]),
+        ]);
 
-        $this->review->update(['share_expires_at' => $expiresAt]);
+        $this->resetValidation('shareExpiryDate');
         $this->loadReview();
     }
 
     /**
-     * Custom guest-link expiry from the share calendar (Y-m-d, end of that day).
+     * Custom guest-link end from the share calendar (Y-m-d, end of that day).
+     * A day on or after the review's close means the link follows the review.
      */
     public function setShareExpiryDate(string $date): void
     {
@@ -1295,14 +1299,13 @@ new class extends Component
         $this->shareExpiryDate = $date;
 
         $this->validate([
-            'shareExpiryDate' => ['required', 'date', 'after_or_equal:today'],
+            'shareExpiryDate' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
         ], [
-            'shareExpiryDate.after_or_equal' => 'Pick today or a future date.',
+            'shareExpiryDate.after_or_equal' => 'Pick today or a later day.',
         ]);
 
         $this->review->update([
-            'share_expires_at' => \Illuminate\Support\Carbon::parse($this->shareExpiryDate)
-                ->timezone(config('app.timezone'))
+            'share_expires_at' => \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $this->shareExpiryDate, config('app.timezone'))
                 ->endOfDay(),
         ]);
 
