@@ -178,7 +178,27 @@ test('a public submission shares a working guest link and guests can react', asy
     await page.getByRole('button', { name: 'Start the review', exact: true }).click();
     await expect(page).toHaveURL(/\/r\/[\w]+$/, { timeout: 20_000 });
 
-    await expect(page.getByRole('button', { name: 'Feedback', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    const feedback = page.getByRole('complementary', { name: 'Feedback' });
+    const marks = feedback.getByRole('tab', { name: /^My marks/ });
+    const hints = feedback.getByRole('tab', { name: /^Hints/ });
+    await expect(page.getByRole('button', { name: 'Zoom out', exact: true })).toBeDisabled();
+    await expect(marks).toHaveAttribute('aria-selected', 'true');
+    await marks.press('ArrowRight');
+    await expect(hints).toBeFocused();
+    await expect(hints).toHaveAttribute('aria-selected', 'true');
+    await expect(feedback.getByRole('tabpanel', { name: /^My marks/ })).toBeHidden();
+    await page.keyboard.press('End');
+    const brief = feedback.getByRole('tab', { name: 'Brief' });
+    await expect(brief).toBeFocused();
+    const briefPanel = feedback.getByRole('tabpanel', { name: 'Brief' });
+    await briefPanel.getByRole('button', { name: 'Add brief' }).click();
+    const briefInput = briefPanel.getByRole('textbox', { name: 'Review brief' });
+    await expect(briefInput).toBeFocused();
+    await briefInput.fill('Review the headline and the primary button.');
+    await briefPanel.getByRole('button', { name: 'Save brief' }).click();
+    await expect(briefPanel.getByText('Review the headline and the primary button.')).toBeVisible();
+    await brief.press('Home');
+    await expect(marks).toHaveAttribute('aria-selected', 'true');
     await expect.poll(() => page.getByRole('img', { name: 'Screenshot 1' }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     await outline(page);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
@@ -191,6 +211,16 @@ test('a public submission shares a working guest link and guests can react', asy
     await thread.getByRole('button', { name: 'Reply', exact: true }).click();
     await expect(thread.getByText('Try a shorter subtitle.')).toBeVisible();
     await thread.getByRole('button', { name: 'Close mark' }).last().click();
+
+    const handoff = feedback.getByRole('button', { name: 'Hand this to your agent' });
+    await expect(handoff).toBeInViewport();
+    await handoff.click();
+    const handoffDialog = page.getByRole('dialog', { name: 'Hand this to your agent' });
+    await expect(handoffDialog.getByRole('button', { name: 'Copy link prompt' })).toBeVisible();
+    await handoffDialog.getByRole('button', { name: 'Copy marks as prompt' }).click();
+    await expect(handoffDialog).toBeHidden();
+    await expect(page.getByRole('textbox', { name: 'Prompt for your agent' })).toHaveValue(/Give the headline more room/);
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     await page.getByRole('button', { name: 'Copy link', exact: true }).click();
@@ -206,6 +236,10 @@ test('a public submission shares a working guest link and guests can react', asy
         const shot = guest.getByRole('img', { name: 'Screenshot 1' });
         await expect.poll(() => shot.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
         await expect(guest.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
+        await guest.getByRole('tab', { name: 'Brief', exact: true }).click();
+        const guestBrief = guest.getByRole('tabpanel', { name: 'Brief', exact: true });
+        await expect(guestBrief.getByText('Review the headline and the primary button.')).toBeVisible();
+        await expect(guestBrief.getByRole('button', { name: 'Edit brief' })).toHaveCount(0);
         await guest.locator('[data-mark-id]').first().click();
         const guestThread = guest.getByRole('dialog', { name: 'Mark M1' });
         await guestThread.getByRole('button', { name: 'Add reaction' }).click();
@@ -218,6 +252,7 @@ test('a public submission shares a working guest link and guests can react', asy
         await expect(guestThread.getByRole('button', { name: 'Like (1)' })).toHaveCount(0);
 
         await guestThread.getByRole('button', { name: 'Close mark' }).last().click();
+        await expect(guestThread).toBeHidden();
         const box = (await shot.boundingBox())!;
         await guest.mouse.click(box.x + box.width * 0.75, box.y + box.height * 0.75);
         const suggestion = guest.getByRole('dialog', { name: 'Suggest a change' });
@@ -225,7 +260,11 @@ test('a public submission shares a working guest link and guests can react', asy
         await suggestion.getByPlaceholder(/Be specific/).fill('Use a shorter label.');
         await suggestion.getByRole('button', { name: 'Suggest', exact: true }).click();
         await expect(suggestion).toBeHidden();
-        await expect(guest.locator('[data-finding]').first()).toBeVisible();
+        const guestPin = guest.locator('[data-finding]').first();
+        await expect(guestPin).toBeVisible();
+        await guestPin.click();
+        await expect(guest.getByRole('tab', { name: /^Suggestions/ })).toHaveAttribute('aria-selected', 'true');
+        await expect(guest.getByRole('tabpanel', { name: /^Suggestions/ }).getByText('Use a shorter label.')).toBeVisible();
 
         page.once('dialog', (dialog) => dialog.accept());
         await page.getByRole('button', { name: 'New link', exact: true }).click();

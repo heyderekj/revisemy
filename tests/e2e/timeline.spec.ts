@@ -66,7 +66,6 @@ test('a mark keeps a timeline of who did what, for the owner and a guest', async
     // A guest sees the same timeline, with the owner named as such.
     const guest = (await (await api.get(`/api/reviews/${review.id}`)).json()).guest_share_url;
     await page.goto(path(guest));
-    await page.getByRole('button', { name: 'Feedback', exact: true }).click();
     const card = page.locator(`#fb-mark-${mark.id}`);
     await expect(card.getByText('3 replies')).toBeVisible();
     await card.getByRole('button').click();

@@ -1,7 +1,6 @@
         <section class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-well">
             @php
                 $multipleShots = $review->screenshots->count() > 1;
-                $hasBrief = $review->context || ($this->isOwner() && $review->isOpenForFeedback());
                 $previewSource = $shot?->previewSource();
                 $liveUrl = $previewSource && ! $review->isExpired() ? route('reviews.screenshot.live', [$token, $shot]) : null;
                 $canMarkPreview = $shot?->canMarkPreview() && $review->isOpenForFeedback();
@@ -594,108 +593,100 @@
                     x-on:message.window="onLiveMessage($event)"
                     x-on:resize.window.debounce.100ms="live && measureLive()"
                 >
-                    @if ($hasBrief || $liveUrl || $multipleShots)
-                        <div class="@container relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 pt-1 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:px-6" data-canvas-toolbar>
-                            @if ($hasBrief)
-                                <div class="min-w-0 md:col-start-1 md:row-start-1 md:justify-self-start">
-                                    @include('review.partials.brief')
-                                </div>
-                            @endif
-
-                            @if ($liveUrl || $multipleShots)
-                                <div class="ml-auto inline-flex min-w-0 items-center gap-0.5 rounded-full bg-trough p-0.5 ring-1 ring-border/60 md:col-start-2 md:row-start-1 md:ml-0 md:justify-self-center"
-                                    role="group" aria-label="Preview controls">
-                                    @if ($liveUrl)
-                                        <div data-view-switch role="tablist" aria-label="View" class="hidden items-center gap-0.5 @min-[28rem]:flex">
-                                            <button
-                                                type="button"
-                                                role="tab"
-                                                class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
-                                                x-bind:class="! live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
-                                                x-bind:aria-selected="(! live).toString()"
-                                                x-on:click="live && toggleLive()"
-                                                title="The captured screenshot"
-                                            ><flux:icon.photo variant="micro" class="size-3.5" />Screenshot</button>
-                                            <button
-                                                type="button"
-                                                role="tab"
-                                                data-live-toggle
-                                                class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
-                                                x-bind:class="live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
-                                                x-bind:aria-selected="live.toString()"
-                                                x-on:click="live || toggleLive()"
-                                                title="The page’s code as captured: click a part to mark it, or change its words"
-                                            ><flux:icon.code-bracket variant="micro" class="size-3.5" />Page preview</button>
-                                        </div>
-                                        <div class="min-w-0 @min-[28rem]:hidden">
-                                            <flux:dropdown position="bottom" align="start">
-                                                <button type="button" aria-label="Preview mode"
-                                                    class="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-zinc-800 transition-colors hover:bg-chip focus-visible:outline-key">
-                                                    <span x-text="live ? 'Page preview' : 'Screenshot'"></span>
-                                                    <flux:icon.chevron-down variant="micro" class="size-3.5 shrink-0 text-muted-foreground" />
-                                                </button>
-                                                <flux:menu class="min-w-36">
-                                                    <flux:menu.item icon="photo" x-on:click="if (live) toggleLive()" x-bind:aria-current="(! live).toString()">Screenshot</flux:menu.item>
-                                                    <flux:menu.item icon="code-bracket" x-on:click="if (! live) toggleLive()" x-bind:aria-current="live.toString()">Page preview</flux:menu.item>
-                                                </flux:menu>
-                                            </flux:dropdown>
-                                        </div>
-                                    @endif
-
-                                    @if ($multipleShots)
-                                        @if ($liveUrl)
-                                            <span class="h-4 w-px shrink-0 bg-border" aria-hidden="true"></span>
-                                        @endif
-                                        <button type="button" aria-label="Previous screenshot"
-                                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-chip disabled:opacity-30 md:hidden"
-                                            @disabled($activeScreenshotIndex === 0)
-                                            wire:loading.attr="disabled" wire:target="selectScreenshot"
-                                            x-on:click="changeShot({{ $activeScreenshotIndex - 1 }})">
-                                            <flux:icon.chevron-left variant="micro" class="size-4" />
-                                        </button>
-                                        <flux:dropdown position="bottom" align="end" class="min-w-0">
-                                            <button type="button" data-shot-picker
-                                                aria-label="{{ isset($shot->meta['viewport']) ? 'Viewport' : 'Screenshot' }}: {{ $shot->railLabel($activeScreenshotIndex) }}"
-                                                class="inline-flex h-10 max-w-full items-center gap-1 rounded-full px-1.5 md:px-2.5 text-sm font-medium text-zinc-800 transition-colors hover:bg-chip focus-visible:outline-key md:h-7 md:text-xs">
-                                                <span class="truncate">{{ $shot->railLabel($activeScreenshotIndex) }}</span>
+                    @if ($liveUrl || $multipleShots)
+                        <div class="@container relative z-30 flex shrink-0 justify-center px-3 pt-1 md:px-6" data-canvas-toolbar>
+                            <div class="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-trough p-0.5 ring-1 ring-border/60"
+                                role="group" aria-label="Preview controls">
+                                @if ($liveUrl)
+                                    <div data-view-switch role="tablist" aria-label="View" class="hidden items-center gap-0.5 @min-[28rem]:flex">
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
+                                            x-bind:class="! live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
+                                            x-bind:aria-selected="(! live).toString()"
+                                            x-on:click="live && toggleLive()"
+                                            title="The captured screenshot"
+                                        ><flux:icon.photo variant="micro" class="size-3.5" />Screenshot</button>
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            data-live-toggle
+                                            class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
+                                            x-bind:class="live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
+                                            x-bind:aria-selected="live.toString()"
+                                            x-on:click="live || toggleLive()"
+                                            title="The page’s code as captured: click a part to mark it, or change its words"
+                                        ><flux:icon.code-bracket variant="micro" class="size-3.5" />Page preview</button>
+                                    </div>
+                                    <div class="min-w-0 @min-[28rem]:hidden">
+                                        <flux:dropdown position="bottom" align="start">
+                                            <button type="button" aria-label="Preview mode"
+                                                class="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-zinc-800 transition-colors hover:bg-chip focus-visible:outline-key">
+                                                <span x-text="live ? 'Page preview' : 'Screenshot'"></span>
                                                 <flux:icon.chevron-down variant="micro" class="size-3.5 shrink-0 text-muted-foreground" />
                                             </button>
-                                            <flux:menu class="min-w-36 {{ $pdfPage ? 'max-h-80 overflow-y-auto' : '' }}">
-                                                @foreach ($review->screenshots as $index => $shotOption)
-                                                    <flux:menu.item
-                                                        wire:key="shot-option-{{ $shotOption->id }}"
-                                                        aria-current="{{ $activeScreenshotIndex === $index ? 'true' : 'false' }}"
-                                                        x-on:click="
-                                                            if ({{ $activeScreenshotIndex }} === {{ $index }}) return;
-                                                            changeShot({{ $index }});
-                                                        "
-                                                    >
-                                                        @if ($pdfPage)
-                                                            <img src="{{ $shotOption->thumbUrl() }}" alt="" loading="lazy" class="h-8 w-12 shrink-0 rounded border border-border object-contain">
-                                                        @endif
-                                                        <span class="size-4 shrink-0" aria-hidden="true">
-                                                            @if ($activeScreenshotIndex === $index)
-                                                                <flux:icon.check variant="micro" class="size-4 text-zinc-800" />
-                                                            @endif
-                                                        </span>
-                                                        {{ $shotOption->railLabel($index) }}
-                                                        @if (isset($shotOption->meta['css_width'], $shotOption->meta['css_height']))
-                                                            <span class="ml-auto text-xs text-muted-foreground">{{ $shotOption->meta['css_width'] }} × {{ $shotOption->meta['css_height'] }}</span>
-                                                        @endif
-                                                    </flux:menu.item>
-                                                @endforeach
+                                            <flux:menu class="min-w-36">
+                                                <flux:menu.item icon="photo" x-on:click="if (live) toggleLive()" x-bind:aria-current="(! live).toString()">Screenshot</flux:menu.item>
+                                                <flux:menu.item icon="code-bracket" x-on:click="if (! live) toggleLive()" x-bind:aria-current="live.toString()">Page preview</flux:menu.item>
                                             </flux:menu>
                                         </flux:dropdown>
-                                        <button type="button" aria-label="Next screenshot"
-                                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-chip disabled:opacity-30 md:hidden"
-                                            @disabled($activeScreenshotIndex === $review->screenshots->count() - 1)
-                                            wire:loading.attr="disabled" wire:target="selectScreenshot"
-                                            x-on:click="changeShot({{ $activeScreenshotIndex + 1 }})">
-                                            <flux:icon.chevron-right variant="micro" class="size-4" />
-                                        </button>
+                                    </div>
+                                @endif
+
+                                @if ($multipleShots)
+                                    @if ($liveUrl)
+                                        <span class="h-4 w-px shrink-0 bg-border" aria-hidden="true"></span>
                                     @endif
-                                </div>
-                            @endif
+                                    <button type="button" aria-label="Previous screenshot"
+                                        class="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-chip disabled:opacity-30 md:hidden"
+                                        @disabled($activeScreenshotIndex === 0)
+                                        wire:loading.attr="disabled" wire:target="selectScreenshot"
+                                        x-on:click="changeShot({{ $activeScreenshotIndex - 1 }})">
+                                        <flux:icon.chevron-left variant="micro" class="size-4" />
+                                    </button>
+                                    <flux:dropdown position="bottom" align="end" class="min-w-0">
+                                        <button type="button" data-shot-picker
+                                            aria-label="{{ isset($shot->meta['viewport']) ? 'Viewport' : 'Screenshot' }}: {{ $shot->railLabel($activeScreenshotIndex) }}"
+                                            class="inline-flex h-10 max-w-full items-center gap-1 rounded-full px-1.5 md:px-2.5 text-sm font-medium text-zinc-800 transition-colors hover:bg-chip focus-visible:outline-key md:h-7 md:text-xs">
+                                            <span class="truncate">{{ $shot->railLabel($activeScreenshotIndex) }}</span>
+                                            <flux:icon.chevron-down variant="micro" class="size-3.5 shrink-0 text-muted-foreground" />
+                                        </button>
+                                        <flux:menu class="min-w-36 {{ $pdfPage ? 'max-h-80 overflow-y-auto' : '' }}">
+                                            @foreach ($review->screenshots as $index => $shotOption)
+                                                <flux:menu.item
+                                                    wire:key="shot-option-{{ $shotOption->id }}"
+                                                    aria-current="{{ $activeScreenshotIndex === $index ? 'true' : 'false' }}"
+                                                    x-on:click="
+                                                        if ({{ $activeScreenshotIndex }} === {{ $index }}) return;
+                                                        changeShot({{ $index }});
+                                                    "
+                                                >
+                                                    @if ($pdfPage)
+                                                        <img src="{{ $shotOption->thumbUrl() }}" alt="" loading="lazy" class="h-8 w-12 shrink-0 rounded border border-border object-contain">
+                                                    @endif
+                                                    <span class="size-4 shrink-0" aria-hidden="true">
+                                                        @if ($activeScreenshotIndex === $index)
+                                                            <flux:icon.check variant="micro" class="size-4 text-zinc-800" />
+                                                        @endif
+                                                    </span>
+                                                    {{ $shotOption->railLabel($index) }}
+                                                    @if (isset($shotOption->meta['css_width'], $shotOption->meta['css_height']))
+                                                        <span class="ml-auto text-xs text-muted-foreground">{{ $shotOption->meta['css_width'] }} × {{ $shotOption->meta['css_height'] }}</span>
+                                                    @endif
+                                                </flux:menu.item>
+                                            @endforeach
+                                        </flux:menu>
+                                    </flux:dropdown>
+                                    <button type="button" aria-label="Next screenshot"
+                                        class="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-chip disabled:opacity-30 md:hidden"
+                                        @disabled($activeScreenshotIndex === $review->screenshots->count() - 1)
+                                        wire:loading.attr="disabled" wire:target="selectScreenshot"
+                                        x-on:click="changeShot({{ $activeScreenshotIndex + 1 }})">
+                                        <flux:icon.chevron-right variant="micro" class="size-4" />
+                                    </button>
+                                @endif
+                            </div>
                         </div>
                     @endif
 
@@ -1123,9 +1114,6 @@
 
                 </div>
             @else
-                @if ($hasBrief)
-                    <div class="relative z-30 px-3 py-2 md:px-6">@include('review.partials.brief')</div>
-                @endif
                 <flux:callout variant="warning">No screenshots on this review yet.</flux:callout>
             @endif
 
