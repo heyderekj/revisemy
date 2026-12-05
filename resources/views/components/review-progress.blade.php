@@ -1,106 +1,123 @@
-{{-- The wait while a review is made from a form that posts to
-     reviews.submit (/new and the home hero). Goes inside the form, whose
-     x-data is reviewSubmit(kind). The form posts in the background and the
-     server streams each step ToolProgress hears (SubmitReviewController::
-     streamSteps), so the rows tick off as each viewport really lands.
-     Without JS, or on a reply that isn't the stream, the form posts as usual. --}}
+{{-- The /new form streams ToolProgress steps until the review is ready. --}}
 @php
     $sizes = collect(app(\App\Services\Capture\PageCaptureService::class)->viewports())
         ->map(function (array $viewport) {
             $name = explode('-', $viewport['label'], 2)[0];
+            $device = match ($name) {
+                'mobile' => 'phone',
+                'tablet' => 'tablet',
+                default => 'desktop',
+            };
 
             return [
-                'key' => 'shot:'.$viewport['label'],
-                'label' => ($name === 'mobile' ? 'Phone' : ucfirst($name)).' · '.$viewport['width'].'px',
-                'order' => ['desktop' => 0, 'tablet' => 1, 'mobile' => 2][$name] ?? 3,
+                'key' => $viewport['label'],
+                'label' => $name === 'mobile' ? 'Phone' : ucfirst($name),
+                'device' => $device,
+                'width' => $viewport['width'],
             ];
         })
-        ->sortBy('order')
+        ->sortBy(fn (array $size) => ['desktop' => 0, 'tablet' => 1, 'phone' => 2][$size['device']])
         ->values()
-        ->map(fn (array $size) => ['key' => $size['key'], 'label' => $size['label']])
         ->all();
-    $dot = \App\Models\Annotation::TONES['agent']['dot'];
 @endphp
 
 <template x-teleport="body">
     <div
         x-show="open"
         x-cloak
-        class="fixed inset-0 z-[60] flex items-center justify-center p-4"
+        class="fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5"
         role="dialog"
         aria-modal="true"
         aria-labelledby="review-progress-title"
     >
         <div
             x-show="open"
-            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter="transition-opacity duration-200 ease-out-strong"
             x-transition:enter-start="opacity-0"
             x-transition:enter-end="opacity-100"
-            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave="transition-opacity duration-150 ease-out"
             x-transition:leave-start="opacity-100"
             x-transition:leave-end="opacity-0"
-            class="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            class="absolute inset-0 bg-black/55 backdrop-blur-sm"
             aria-hidden="true"
         ></div>
 
         <div
             x-show="open"
-            x-trap.noscroll.noautofocus="open"
-            tabindex="-1"
-            x-transition:enter="transition duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
-            x-transition:enter-start="opacity-0 scale-[0.96]"
-            x-transition:enter-end="opacity-100 scale-100"
-            x-transition:leave="transition duration-150 ease-out"
-            x-transition:leave-start="opacity-100 scale-100"
-            x-transition:leave-end="opacity-0 scale-[0.96]"
-            class="relative w-full max-w-sm rounded-2xl bg-card p-5 shadow-xl ring-1 ring-black/5"
+            x-trap.inert.noscroll="open"
+            x-transition:enter="transition-[scale,opacity] duration-200 ease-out-strong"
+            x-transition:enter-start="opacity-0 motion-safe:scale-[0.97]"
+            x-transition:enter-end="opacity-100 motion-safe:scale-100"
+            x-transition:leave="transition-opacity duration-150 ease-out"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            class="relative max-h-full w-full max-w-lg overflow-y-auto rounded-3xl border border-border bg-card shadow-2xl"
         >
-            {{-- Working --}}
-            <div x-show="state === 'working'" role="status" aria-live="polite">
-                <div class="flex items-baseline gap-3">
-                    <h2 id="review-progress-title" class="min-w-0 flex-1 truncate text-base font-semibold text-zinc-900" x-text="title"></h2>
-                    <span class="shrink-0 text-xs tabular-nums text-zinc-500" x-show="elapsed >= 3" x-text="elapsedLabel()"></span>
+            <div class="p-4 sm:p-6">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 id="review-progress-title" class="text-xl leading-tight font-semibold tracking-tight text-foreground sm:text-2xl" x-text="dialogTitle()"></h2>
+                        <p x-show="state === 'working' && host" class="mt-2 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+                            <flux:icon.globe-alt variant="micro" class="size-4 shrink-0" />
+                            <span class="truncate" x-text="host" :title="host"></span>
+                        </p>
+                    </div>
+                    <span x-show="state === 'working'" class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-well px-2.5 py-1 text-xs font-medium text-muted-foreground tabular-nums">
+                        <flux:icon.clock variant="micro" class="size-3.5" aria-hidden="true" />
+                        <span class="sr-only">Elapsed time</span>
+                        <span x-text="elapsedLabel()"></span>
+                    </span>
                 </div>
-                <p class="mt-1 text-sm text-pretty text-zinc-500" x-show="detail" x-text="detail"></p>
 
-                <ol class="mt-4 space-y-2.5">
-                    <template x-for="row in rows" :key="row.key">
-                        <li class="flex items-center gap-3 text-sm">
-                            <span class="flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
-                                <template x-if="row.state === 'done'">
-                                    <flux:icon.check variant="micro" class="size-4 text-done-ink" />
-                                </template>
-                                <template x-if="row.state === 'working'">
-                                    <span class="size-2 animate-pulse rounded-full {{ $dot }}"></span>
-                                </template>
-                                <template x-if="row.state === 'waiting'">
-                                    <span class="size-2 rounded-full ring-1 ring-zinc-300"></span>
-                                </template>
-                                <template x-if="row.state === 'failed'">
-                                    <flux:icon.exclamation-circle variant="micro" class="size-4 text-problem-ink" />
-                                </template>
-                            </span>
-                            <span x-text="row.label" :class="row.state === 'waiting' ? 'text-zinc-400' : 'text-zinc-800'"></span>
-                            <span class="sr-only" x-text="({done: 'done', working: 'in progress', waiting: 'waiting', failed: 'capture failed'})[row.state]"></span>
-                        </li>
-                    </template>
-                </ol>
+                <div x-show="state === 'working'">
+                    <ol x-show="kind === 'link'" aria-label="Screenshot sizes" class="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
+                        <template x-for="shot in shots" :key="shot.key">
+                            <li class="rm-capture-shot overflow-hidden rounded-xl border border-border bg-card" :data-state="shot.state">
+                                <div class="rm-grid relative flex h-21 items-center justify-center overflow-hidden border-b border-border bg-well sm:h-26" aria-hidden="true">
+                                    <div class="rm-capture-device relative flex flex-col justify-center gap-1 overflow-hidden rounded-md border border-current bg-card p-1.5" :data-device="shot.device">
+                                        <span class="block h-1 w-2/3 rounded-full bg-current opacity-40"></span>
+                                        <span class="block h-1 w-1/2 rounded-full bg-current opacity-25"></span>
+                                        <span class="block h-3 w-full rounded-sm bg-current opacity-20"></span>
+                                    </div>
+                                    <span x-show="shot.state === 'done'" class="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-done-soft text-done-ink sm:top-2 sm:right-2">
+                                        <flux:icon.check variant="micro" class="size-3.5" />
+                                    </span>
+                                    <span x-show="shot.state === 'failed'" class="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-problem-soft text-problem-ink sm:top-2 sm:right-2">
+                                        <flux:icon.exclamation-circle variant="micro" class="size-3.5" />
+                                    </span>
+                                </div>
+                                <div class="px-2 py-2.5 sm:px-3 sm:py-3">
+                                    <p class="truncate text-sm font-semibold text-foreground" x-text="shot.label"></p>
+                                    <p class="mt-0.5 text-xs text-muted-foreground tabular-nums" x-text="shot.width + ' px'"></p>
+                                    <p class="mt-1.5 text-xs font-medium" :class="shot.state === 'done' ? 'text-done-ink' : shot.state === 'failed' ? 'text-problem-ink' : 'text-muted-foreground'" x-text="shotStatus[shot.state]"></p>
+                                </div>
+                            </li>
+                        </template>
+                    </ol>
 
-                <p class="mt-4 text-xs text-muted-foreground">You can close this tab. The review still lands in <a href="/reviews" class="link">Your reviews</a>.</p>
+                    <div class="mt-5 flex items-start gap-3" role="status" aria-live="polite" aria-atomic="true">
+                        <span class="mt-px grid size-7 shrink-0 place-items-center rounded-full bg-key/20 text-accent-content" aria-hidden="true">
+                            <flux:icon.camera x-show="kind === 'link' && stage !== 'save'" variant="micro" class="size-4" />
+                            <flux:icon.document-check x-show="kind !== 'link' || stage === 'save'" variant="micro" class="size-4" />
+                        </span>
+                        <div>
+                            <p class="text-sm font-semibold text-foreground" x-text="progressTitle()"></p>
+                            <p x-show="progressDetail()" class="mt-0.5 text-sm text-pretty text-muted-foreground" x-text="progressDetail()"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div x-show="state === 'failed'" role="alert">
+                    <p class="mt-2 text-sm text-pretty text-muted-foreground" x-text="failure"></p>
+                </div>
+                <div x-show="state === 'lost'" role="alert">
+                    <p class="mt-2 text-sm text-pretty text-muted-foreground">The review may still finish. Check <a href="/reviews" class="link">Your reviews</a> before trying again so you don’t spend credits twice.</p>
+                </div>
+                <button x-show="state !== 'working'" x-ref="progressBack" type="button" x-on:click="close()" class="btn-lit mt-5 inline-flex h-9 items-center justify-center rounded-full px-4 text-sm font-medium">Back to the form</button>
             </div>
 
-            {{-- Turned down: the reason, and the form as it was --}}
-            <div x-show="state === 'failed'" role="alert">
-                <h2 class="text-base font-semibold text-zinc-900">The review wasn’t made</h2>
-                <p class="mt-1 text-sm text-pretty text-zinc-600" x-text="failure"></p>
-                <button type="button" x-on:click="close()" class="btn-lit mt-4 inline-flex h-9 items-center justify-center rounded-full px-4 text-sm font-medium">Back to the form</button>
-            </div>
-
-            {{-- The stream ended, and asking after the press got no answer either --}}
-            <div x-show="state === 'lost'" role="alert">
-                <h2 class="text-base font-semibold text-zinc-900">Lost the connection</h2>
-                <p class="mt-1 text-sm text-pretty text-zinc-600">The capture may still finish. Check <a href="/reviews" class="link">Your reviews</a> in a minute before you try again, so you don’t spend the credits twice.</p>
-                <button type="button" x-on:click="close()" class="btn-lit mt-4 inline-flex h-9 items-center justify-center rounded-full px-4 text-sm font-medium">Back to the form</button>
+            <div x-show="state === 'working'" class="border-t border-border bg-well px-4 py-3 text-xs text-pretty text-muted-foreground sm:px-6">
+                You can close this tab. Find the finished review in <a href="/reviews" class="link">Your reviews</a>.
             </div>
         </div>
     </div>
@@ -114,8 +131,7 @@
             // How long a dialog whose stream dropped keeps asking after the
             // press: longer than any capture's own budget.
             const FOLLOW_MS = 5 * 60 * 1000;
-            const FIRST = {
-                link: null,
+            const PREPARING = {
                 images: 'Saving the screenshots',
                 pdf: 'Rendering the slides',
                 html: 'Rendering the email',
@@ -126,9 +142,11 @@
                 busy: false,
                 open: false,
                 state: 'working',
-                title: '',
-                detail: '',
-                rows: [],
+                host: '',
+                stage: '',
+                shots: [],
+                following: false,
+                shotStatus: { waiting: 'Waiting', working: 'Capturing', done: 'Captured', failed: 'Unavailable' },
                 errors: {},
                 failure: '',
                 elapsed: 0,
@@ -136,6 +154,37 @@
                 // Names this press, so the server can tell a resend of it
                 // from a new one. Kept until the press has a clear answer.
                 submission: null,
+
+                dialogTitle() {
+                    if (this.state === 'failed') return 'The review wasn’t made';
+                    if (this.state === 'lost') return 'Lost the connection';
+                    return this.kind === 'link' ? 'Capturing the page' : 'Making your review';
+                },
+
+                progressTitle() {
+                    if (this.stage === 'save') return 'Saving your review';
+                    if (this.kind !== 'link') return PREPARING[this.kind] || 'Preparing your file';
+                    if (this.stage === 'open') return 'Opening the page';
+
+                    const remaining = this.shots.filter((shot) => shot.state === 'working' || shot.state === 'waiting');
+                    if (remaining.length === 1) return 'Finishing the ' + remaining[0].label.toLowerCase() + ' view';
+                    if (remaining.length === 0) return 'Preparing your review';
+                    return 'Taking screenshots';
+                },
+
+                progressDetail() {
+                    if (this.following) return 'Reconnecting. Your review will open here when it’s ready.';
+                    if (this.kind !== 'link') return '';
+                    if (this.stage === 'open') return 'We’ll capture the full page at each screen size.';
+
+                    const captured = this.shots.filter((shot) => shot.state === 'done').length;
+                    if (this.stage === 'save') {
+                        if (captured === 0) return 'You can add screenshots once the board opens.';
+                        if (captured < this.shots.length) return 'Your board will include the screenshots we could capture.';
+                        return 'Your board opens as soon as it’s ready.';
+                    }
+                    return captured + ' of ' + this.shots.length + ' sizes captured';
+                },
 
                 async start(event) {
                     const form = event.target;
@@ -151,7 +200,8 @@
                     this.prepare(form);
                     this.open = true;
                     this.elapsed = 0;
-                    this.timer = setInterval(() => this.elapsed++, 1000);
+                    const startedAt = Date.now();
+                    this.timer = setInterval(() => this.elapsed = Math.floor((Date.now() - startedAt) / 1000), 1000);
 
                     this.submission ||= this.newSubmission();
                     const body = new FormData(form);
@@ -199,24 +249,18 @@
 
                 prepare(form) {
                     const page = (form.querySelector('[name=page_url]') || {}).value || '';
-                    let host = '';
-                    try {
-                        host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(page) ? page : 'https://' + page).hostname.replace(/^www\./, '');
-                    } catch (e) {
-                        host = '';
-                    }
-
                     this.state = 'working';
+                    this.following = false;
+                    this.host = '';
+                    this.shots = [];
+                    this.stage = 'render';
                     if (this.kind === 'link') {
-                        this.title = 'Capturing ' + (host || 'the page');
-                        this.detail = 'Desktop, tablet and phone at once, full page. This usually takes 20 to 60 seconds.';
-                        this.rows = SIZES.map((size) => ({ ...size, state: 'working' }));
-                    } else {
-                        this.title = FIRST[this.kind] || 'Making the review';
-                        this.detail = '';
-                        this.rows = this.kind === 'images' ? [] : [{ key: 'render', label: FIRST[this.kind], state: 'working' }];
+                        try {
+                            this.host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(page) ? page : 'https://' + page).hostname;
+                        } catch (e) {}
+                        this.stage = 'open';
+                        this.shots = SIZES.map((size) => ({ ...size, state: 'waiting' }));
                     }
-                    this.rows.push({ key: 'save', label: 'Saving the review', state: this.rows.length ? 'waiting' : 'working' });
                 },
 
                 async read(reader) {
@@ -264,7 +308,7 @@
                     const url = STATUS.replace('SUBMISSIONPLACEHOLDER', encodeURIComponent(this.submission || ''));
                     const until = Date.now() + FOLLOW_MS;
                     let unknown = 0;
-                    this.detail = 'The connection dropped, but the review is still being made. It opens here when it’s ready.';
+                    this.following = true;
 
                     while (Date.now() < until) {
                         await new Promise((resolve) => setTimeout(resolve, 2500));
@@ -324,14 +368,22 @@
                         return true;
                     }
 
-                    const failed = event.step?.startsWith('failed:');
-                    const row = this.rows.find((r) => r.key === (failed ? event.step.slice(7) : event.step));
-                    if (event.step === 'save') {
-                        // Whatever hadn't reported has landed by now.
-                        this.rows.forEach((r) => { if (r.key !== 'save' && r.state !== 'failed') r.state = 'done'; });
-                    }
-                    if (row) {
-                        row.state = failed ? 'failed' : (event.step === 'save' || event.step === 'render' ? 'working' : 'done');
+                    const step = event.step || '';
+                    if (step === 'save') {
+                        this.stage = 'save';
+                        // Some capture drivers report only after all shots land.
+                        this.shots.forEach((shot) => { if (shot.state !== 'failed') shot.state = 'done'; });
+                    } else if (step === 'shoot' || step.startsWith('shoot:')) {
+                        if (this.stage !== 'save') this.stage = 'shoot';
+                        this.shots.forEach((shot) => {
+                            if (shot.state === 'waiting' && (step === 'shoot' || step === 'shoot:' + shot.key)) shot.state = 'working';
+                        });
+                    } else {
+                        const shot = this.shots.find(({ key }) => step === 'shot:' + key || step === 'failed:shot:' + key);
+                        if (shot) {
+                            if (this.stage === 'open') this.stage = 'shoot';
+                            shot.state = step.startsWith('failed:') ? 'failed' : 'done';
+                        }
                     }
                     return false;
                 },
@@ -339,6 +391,7 @@
                 finish(state) {
                     this.stop();
                     this.state = state;
+                    this.$nextTick(() => this.$refs.progressBack?.focus());
                 },
 
                 stop() {
