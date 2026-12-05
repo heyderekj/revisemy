@@ -17,7 +17,7 @@
              shot still in view. md: a panel from the right. lg: docked beside. --}}
         <div
             id="rm-drawer"
-            class="fixed inset-x-0 bottom-0 z-[46] flex h-[min(78svh,44rem)] w-full flex-col overflow-hidden rounded-t-2xl bg-background shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:absolute md:inset-x-auto md:inset-y-2 md:right-2 md:h-auto md:max-w-[22rem] md:rounded-2xl md:border md:border-border md:shadow-[-16px_0_40px_-24px_rgba(0,0,0,0.35)] md:ring-0 lg:static lg:z-auto lg:my-2 lg:mr-2 lg:w-[22rem] lg:shrink-0 lg:shadow-none"
+            class="fixed inset-x-0 bottom-0 z-[46] flex h-[min(78svh,44rem)] w-full flex-col overflow-hidden rounded-t-2xl bg-background shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:absolute md:inset-x-auto md:inset-y-2 md:right-2 md:h-auto md:max-w-[22rem] md:rounded-2xl md:border md:border-border md:shadow-[-16px_0_40px_-24px_rgba(0,0,0,0.35)] md:ring-0 lg:relative lg:z-auto lg:my-2 lg:mr-2 lg:w-[22rem] lg:shrink-0 lg:shadow-none"
             x-show="$store.rmPanel?.open"
             x-cloak
             x-transition:enter="transition duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]"
@@ -54,7 +54,7 @@
                     <flux:icon.x-mark variant="micro" class="size-4" />
                 </button>
             </div>
-        <aside class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] [scroll-padding-top:1rem] md:pb-4">
+        <aside class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] [scroll-padding-top:1rem] md:pb-4 {{ $mode === 'owner' ? '!pb-24' : '' }}">
             {{-- Every mark on the pass, not only this shot's: what needs you first,
                  settled ones folded under Done. --}}
             @php($rows = $this->listedMarks)
@@ -309,21 +309,26 @@
         {{-- The foot of the drawer: hand the marks over, then decide. Pinned, so
              it's where you land after reading the last mark, on any screen. --}}
         @if ($mode === 'owner' && ($promptCount > 0 || $review->isOpenForFeedback()))
-            <div class="shrink-0 border-t border-border px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3" data-drawer-handoff>
-                <div class="space-y-2.5 rounded-2xl bg-well p-3">
+            {{-- Floats over the bottom of the list, which scrolls under it. --}}
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent px-3 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3" data-drawer-handoff>
+                <div class="pointer-events-auto flex items-center gap-1.5 rounded-full bg-raised p-1.5 shadow-lg shadow-black/10 ring-1 ring-black/[0.07]">
+                    @if ($review->isOpenForFeedback())
+                        <flux:button variant="ghost" icon="pencil-square" class="!size-10 !shrink-0 !rounded-full !px-0 hover:!bg-chip" aria-label="Add a note for your agent" title="Add a note for your agent" x-on:click="$dispatch('modal-show', { name: 'review-decision-note' })" />
+                    @endif
                     @if ($promptCount > 0)
-                        <p class="text-xs text-pretty text-muted-foreground">Paste {{ $promptCount === 1 ? 'your open mark' : 'your '.$promptCount.' open marks' }} into any coding agent, most important first, with a picture of each spot.</p>
                         <button type="button" x-on:click="$dispatch('rm-copy-prompt')" data-action="copy-prompt"
-                            class="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key">
-                            <flux:icon.clipboard-document variant="micro" class="size-4" /> Copy as prompt
+                            title="Paste your open marks into any coding agent, most important first"
+                            class="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium whitespace-nowrap text-background transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key">
+                            <flux:icon.clipboard-document variant="micro" class="size-4 shrink-0" /> Copy as prompt
                         </button>
                     @endif
                     @if ($review->isOpenForFeedback())
-                        <div @class(['flex items-center gap-2', 'border-t border-border pt-2.5' => $promptCount > 0])>
-                            <flux:button variant="ghost" icon="pencil-square" class="!size-10 !shrink-0 !rounded-full !bg-raised !px-0 hover:!bg-chip" aria-label="Add a note for your agent" x-on:click="$dispatch('modal-show', { name: 'review-decision-note' })" />
-                            <flux:button variant="ghost" icon="arrow-uturn-left" class="!h-10 min-w-0 flex-1 !rounded-full !bg-raised hover:!bg-chip" x-on:click="$dispatch('rm-decide', { kind: 'changes' })">Ask for changes</flux:button>
-                            <flux:button variant="primary" icon="check" class="!h-10 min-w-0 flex-1" x-on:click="$dispatch('rm-decide', { kind: 'approve' })">Approve</flux:button>
-                        </div>
+                        @if ($promptCount > 0)
+                            <flux:button variant="ghost" icon="arrow-uturn-left" class="!size-10 !shrink-0 !rounded-full !bg-chip !px-0 hover:!bg-chip-hover" aria-label="Ask for changes" title="Ask for changes" x-on:click="$dispatch('rm-decide', { kind: 'changes' })" />
+                        @else
+                            <flux:button variant="ghost" icon="arrow-uturn-left" class="!h-10 min-w-0 flex-1 !rounded-full !bg-chip hover:!bg-chip-hover" x-on:click="$dispatch('rm-decide', { kind: 'changes' })">Ask for changes</flux:button>
+                        @endif
+                        <flux:button variant="primary" icon="check" class="!h-10 min-w-0 flex-1" x-on:click="$dispatch('rm-decide', { kind: 'approve' })">Approve</flux:button>
                     @endif
                 </div>
             </div>

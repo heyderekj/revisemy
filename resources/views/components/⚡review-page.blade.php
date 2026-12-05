@@ -1626,15 +1626,11 @@ new class extends Component
             });
         }
         if (! Alpine.store('rmPanel')) {
-            let saved = null;
-            try { saved = localStorage.getItem('revisemy_drawer'); } catch (e) {}
             Alpine.store('rmPanel', {
-                {{-- Below lg the drawer covers the shot, so it starts closed there. --}}
-                {{-- A review made on the site opens with its handoff in view. --}}
-                open: window.innerWidth < 1024 ? false : (saved ? saved === 'open' : (@js($this->isOwner()) && (window.innerWidth >= 1280 || @js($review->isAwaitingAgent())))),
-                {{-- Only the docked drawer is remembered: a phone or tablet toggle says nothing about the desk. --}}
-                remember() { if (window.innerWidth < 1024) return; try { localStorage.setItem('revisemy_drawer', this.open ? 'open' : 'closed'); } catch (e) {} },
-                toggle() { this.open = ! this.open; this.remember(); },
+                {{-- Below lg the drawer covers the shot, so it starts closed there.
+                     From lg up the owner always opens with the feedback in view. --}}
+                open: @js($this->isOwner()) && window.innerWidth >= 1024,
+                toggle() { this.open = ! this.open; },
                 show() { this.open = true; },
             });
         }
@@ -1690,9 +1686,8 @@ new class extends Component
             <p class="mt-4 text-sm text-muted-foreground">Or <a href="{{ route('reviews.new') }}" class="link">start your own review</a>.</p>
         </div>
     @else
-    {{-- Canvas first: the shot takes the window. The marks drawer remembers
-         whether you keep it open, and the first time opens where there's room
-         beside the shot. --}}
+    {{-- Canvas first: the shot takes the window. From lg up the owner's marks
+         drawer opens docked beside it, so the handoff and decision are in view. --}}
     <div class="relative flex min-h-0 w-full flex-1 overflow-hidden">
         {{-- Shared by both panes: @include passes locals down, never back up. --}}
         @php($shot = $this->activeScreenshot)
