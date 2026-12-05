@@ -236,6 +236,55 @@
         background-position: -1px -1px;
     }
 
+    .rm-capture-shot {
+        --device-ink: var(--color-border-strong);
+    }
+
+    .rm-capture-shot[data-state='working'] {
+        --device-ink: var(--color-accent-content);
+    }
+
+    .rm-capture-shot[data-state='done'] {
+        --device-ink: var(--color-done-ink);
+    }
+
+    .rm-capture-device {
+        color: var(--device-ink);
+        transition: color 180ms var(--ease-out-strong);
+    }
+
+    .rm-capture-device[data-device='desktop'] {
+        width: min(82%, 5rem);
+        height: 2.9rem;
+    }
+
+    .rm-capture-device[data-device='tablet'] {
+        width: 2.9rem;
+        height: 3.55rem;
+    }
+
+    .rm-capture-device[data-device='phone'] {
+        width: 1.8rem;
+        height: 3.3rem;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .rm-capture-shot[data-state='working'] .rm-capture-device::after {
+            content: '';
+            position: absolute;
+            inset: 0 0 auto;
+            height: 45%;
+            border-bottom: 1px solid var(--color-key);
+            background: linear-gradient(transparent, color-mix(in srgb, var(--color-key) 35%, transparent));
+            animation: rm-capture-scan 1.8s linear infinite;
+        }
+    }
+
+    @keyframes rm-capture-scan {
+        from { transform: translateY(-100%); }
+        60%, to { transform: translateY(240%); }
+    }
+
     .rm-agent-cycle {
         display: inline-grid;
         align-items: center;

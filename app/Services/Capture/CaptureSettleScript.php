@@ -908,19 +908,23 @@ async (hardMs) => {
     return parts.join('|');
   };
 
-  // Wait until nothing in view moves for stableMs, or maxMs passes.
-  const settleView = async (maxMs, stableMs, inViewOnly) => {
+  // Wait until the view has been still for stableMs and has had a chance
+  // to run scroll observers (dwellMs), or maxMs passes.
+  const settleView = async (maxMs, stableMs, inViewOnly, dwellMs = 0) => {
     const until = deadlineIn(Math.max(maxMs, stableMs));
+    const dwellUntil = Date.now() + dwellMs;
     let last = signature(inViewOnly);
     let stableSince = Date.now();
     while (Date.now() < until) {
-      await sleep(Math.min(100, stableMs));
+      const readyAt = Math.max(dwellUntil, stableSince + stableMs);
+      await sleep(Math.min(100, stableMs, Math.max(1, Math.min(readyAt, until) - Date.now())));
       finishAnimations();
       const next = signature(inViewOnly);
+      const now = Date.now();
       if (next !== last) {
         last = next;
-        stableSince = Date.now();
-      } else if (Date.now() - stableSince >= stableMs) {
+        stableSince = now;
+      } else if (now >= readyAt) {
         return true;
       }
     }
@@ -1080,10 +1084,10 @@ async (hardMs) => {
       performance.setResourceTimingBufferSize(5000);
     } catch (e) {}
     loadEagerly();
-    if (document.fonts && document.fonts.ready) {
-      await capped(document.fonts.ready, Math.min(2000, left()));
-    }
-    await settleImages(Math.min(2500, left()));
+    await Promise.all([
+      document.fonts ? capped(document.fonts.ready, Math.min(2000, left())) : null,
+      settleImages(Math.min(2500, left())),
+    ]);
     timed('ready', since);
 
     // 2. Land what's already running and stop transitions from easing in,
@@ -1121,10 +1125,9 @@ async (hardMs) => {
       for (; y < height() && Date.now() < sweepDeadline; y += step) {
         scrollToY(y);
         loadEagerly();
-        await sleep(cfg.stepMs);
-        // A screen still moving after a second is a carousel or a marquee,
-        // not a reveal: move on. The final settle waits on the first screen.
-        await settleView(Math.min(1000, Math.max(0, sweepDeadline - Date.now())), 150, true);
+        // Watch for movement while giving scroll observers time to run.
+        // A moving screen still gets the same budget before we move on.
+        await settleView(Math.min(cfg.stepMs + 1000, sweepDeadline - Date.now()), 150, true, cfg.stepMs);
       }
       scrollToY(height());
       await sleep(cfg.endSettleMs);

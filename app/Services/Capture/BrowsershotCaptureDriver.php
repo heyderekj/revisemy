@@ -39,7 +39,7 @@ class BrowsershotCaptureDriver implements CaptureDriver
             $budget = CaptureSettleScript::budgetMs($sweep, $collect);
             $meta = ['origin' => 'capture', 'page_url' => $url] + CaptureProfile::meta($viewport, 'browsershot', $dpr);
             $started = microtime(true);
-            ToolProgress::report('Capturing '.ToolProgress::viewport($label));
+            ToolProgress::report('Capturing '.ToolProgress::viewport($label), 'shoot:'.$label);
 
             try {
                 $process = new Process(
