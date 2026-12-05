@@ -1627,11 +1627,13 @@ new class extends Component
         }
         if (! Alpine.store('rmPanel')) {
             Alpine.store('rmPanel', {
-                {{-- Below lg the drawer covers the shot, so it starts closed there.
-                     From lg up the owner always opens with the feedback in view. --}}
-                open: @js($this->isOwner()) && window.innerWidth >= 1024,
-                toggle() { this.open = ! this.open; },
-                show() { this.open = true; },
+                {{-- Only the compact panel collapses. On desktop, CSS keeps it docked. --}}
+                open: false,
+                minimize() {
+                    if (! this.open || window.matchMedia('(min-width: 64rem)').matches) return false;
+                    this.open = false;
+                    return true;
+                },
             });
         }
     "
@@ -1686,9 +1688,7 @@ new class extends Component
             <p class="mt-4 text-sm text-muted-foreground">Or <a href="{{ route('reviews.new') }}" class="link">start your own review</a>.</p>
         </div>
     @else
-    {{-- Canvas first: the shot takes the window. From lg up the owner's marks
-         drawer opens docked beside it, so the handoff and decision are in view. --}}
-    <div class="relative flex min-h-0 w-full flex-1 overflow-hidden bg-well">
+    <div class="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-well lg:flex-row">
         {{-- Shared by both panes: @include passes locals down, never back up. --}}
         @php($shot = $this->activeScreenshot)
         @php($suggestionNumbers = $review->suggestionDisplayNumbers())
@@ -1700,7 +1700,6 @@ new class extends Component
         @include('review.partials.sidebar')
     </div>
 
-    @include('review.partials.phone-dock')
     @endif
     {{-- Koati's way: act at once, offer Undo. A decision waits a few seconds
          before it reaches the agent, so it can be taken back too. --}}

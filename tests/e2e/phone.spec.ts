@@ -3,8 +3,8 @@ import { mcp, path, seedReview } from './support/app';
 
 /**
  * The review on a phone, by touch: a finger scrolls and opens marks, Mark
- * turns the next drag or tap into one, and the dock under the shot holds the
- * marks and the decision. Every test here runs on the phone project.
+ * turns the next drag or tap into one, and feedback stays compact beneath
+ * the shot. Every test here runs on the phone project.
  */
 
 async function shotBox(page: Page) {
@@ -70,7 +70,7 @@ test('a tap only marks once Mark is on, and a drag draws a box @phone', async ({
     await expect(page.locator('[data-marking-hint]')).toBeHidden();
 });
 
-test('tapping a mark opens it from the bottom, and the dock holds the list @phone', async ({ page }) => {
+test('feedback expands beneath the screenshot and minimizes when a mark opens @phone', async ({ page }) => {
     const { review } = await seedReview('Pocket');
     await page.goto(path(review.review_url));
     const box = await shotBox(page);
@@ -79,7 +79,11 @@ test('tapping a mark opens it from the bottom, and the dock holds the list @phon
     await page.touchscreen.tap(box.x + box.width * 0.7, box.y + box.height * 0.4);
     await saveNote(page, 'Price needs a period.');
 
-    // The mark on the shot and its chip in the dock both open the sheet, not the drawer.
+    const feedback = page.getByRole('button', { name: 'Feedback', exact: true });
+    const drawer = page.locator('#rm-drawer');
+    await expect(feedback).toHaveAttribute('aria-expanded', 'false');
+
+    // A pin on the screenshot opens its mark without expanding feedback.
     await page.getByRole('button', { name: 'Open mark M1' }).first().tap();
     const sheet = page.getByRole('dialog', { name: 'Mark M1' });
     await expect(sheet.getByText('Price needs a period.')).toBeVisible();
@@ -89,25 +93,24 @@ test('tapping a mark opens it from the bottom, and the dock holds the list @phon
     await expect(crop).toBeVisible();
     await sheet.getByText('Screenshot crop', { exact: true }).tap();
     await expect(crop).toBeHidden();
-    await expect(page.locator('#rm-drawer')).toBeHidden();
+    await expect(drawer).toBeHidden();
     await sheet.getByRole('button', { name: 'Close mark' }).last().tap();
     await expect(sheet).toBeHidden();
 
-    await page.locator('[data-phone-dock]').getByRole('button', { name: 'Open mark M1' }).tap();
-    await expect(sheet).toBeVisible();
-    await sheet.getByRole('button', { name: 'Close mark' }).last().tap();
-
-    // All opens the whole list as a sheet; a tap on a card opens that mark over the shot.
-    await page.locator('[data-dock-list]').tap();
-    const drawer = page.locator('#rm-drawer');
-    await expect(drawer).toBeVisible();
+    await feedback.tap();
+    await expect(feedback).toHaveAttribute('aria-expanded', 'true');
+    await expect(drawer.getByRole('tab', { name: /^My marks/ })).toHaveAttribute('aria-selected', 'true');
+    expect((await drawer.boundingBox())!.height).toBeLessThan(page.viewportSize()!.height / 2);
+    await expect(page.getByRole('img', { name: 'Screenshot 1' })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(1);
     await drawer.getByText('Price needs a period.').tap();
     await expect(drawer).toBeHidden();
     await expect(sheet).toBeVisible();
 
     // The decision stays under the thumb.
     await sheet.getByRole('button', { name: 'Close mark' }).last().tap();
-    await expect(page.locator('[data-phone-dock]').getByRole('button', { name: 'Approve' })).toBeInViewport();
+    await expect(feedback).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeInViewport();
 });
 
 test('the phone shows the shot, not chrome @phone', async ({ page }) => {
@@ -118,11 +121,11 @@ test('the phone shows the shot, not chrome @phone', async ({ page }) => {
     await expect(page.locator('header time')).toHaveText(/Open until [A-Z][a-z]+ \d+/);
     await expect(page.locator('header time')).toBeInViewport();
 
-    // Header, folded brief and dock leave most of the screen to the shot's viewport.
+    // The header and minimized feedback leave most of the viewport for the screenshot.
     const viewport = page.viewportSize()!;
     const header = (await page.locator('header').first().boundingBox())!;
-    const dock = (await page.locator('[data-phone-dock]').boundingBox())!;
-    expect(viewport.height - header.height - dock.height).toBeGreaterThan(viewport.height * 0.7);
+    const feedback = (await page.getByRole('complementary', { name: 'Feedback' }).boundingBox())!;
+    expect(viewport.height - header.height - feedback.height).toBeGreaterThan(viewport.height * 0.7);
     expect(box.y).toBeLessThan(header.height + 80);
 
     // Fields are 16px so the phone doesn't zoom in on them.

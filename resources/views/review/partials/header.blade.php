@@ -4,7 +4,7 @@
         </header>
     @else
     <header class="relative z-40 shrink-0 bg-well">
-        <div class="flex items-center gap-2 px-3 py-2 sm:gap-3 md:pr-3 md:pl-6">
+        <div class="flex items-center gap-2 px-3 py-1.5 sm:gap-3 md:pr-3 md:pl-6">
             <div class="flex shrink-0 items-center gap-1">
                 <a href="/" class="inline-flex shrink-0 items-center hover:opacity-90" aria-label="ReviseMy home">
                     <x-revisemy-logo size="sm" />
@@ -43,7 +43,7 @@
                         </button>
                     </div>
                 @else
-                    <h1 class="min-w-0 truncate text-[15px] leading-5 font-semibold tracking-tight text-zinc-900" wire:key="review-title">
+                    <h1 class="min-w-0 truncate text-[15px] leading-[1.125rem] font-semibold tracking-tight text-zinc-900" wire:key="review-title">
                         @if ($this->isOwner() && $review->isOpenForFeedback())
                             <button type="button" wire:click="startEditTitle"
                                 class="block max-w-full truncate rounded text-left hover:text-zinc-600 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key"
@@ -77,7 +77,7 @@
                         default => 'check',
                     };
                 @endphp
-                <div class="mt-0.5 flex min-w-0 items-center gap-2.5 whitespace-nowrap text-xs text-muted-foreground">
+                <div class="flex min-w-0 items-center gap-2.5 whitespace-nowrap text-xs leading-4 text-muted-foreground">
                     @if ($openUntil)
                         @php($localDeadline = $openUntil->timezone(config('app.timezone')))
                         <time
@@ -93,7 +93,7 @@
                         </time>
                     @endif
                     @if ($this->isOwner())
-                        @include('review.partials.status-menu', ['undoable' => true, 'quiet' => true])
+                        @include('review.partials.status-menu', ['showDecisionActions' => false, 'quiet' => true])
                     @elseif (! $review->isOpenForFeedback())
                         <span class="inline-flex shrink-0" title="{{ $review->statusTag()['label'] }}">
                             @include('review.partials.status-icon')
@@ -135,11 +135,6 @@
             @if ($mode !== 'guest' && $this->isOwner())
                 <x-review-board-switch :review="$review" active="review" :count="$this->openMarkCount()" />
             @endif
-            @include('review.partials.panel-toggles')
-            @if ($mode !== 'guest' && $this->isOwner())
-                <span class="hidden h-5 w-px shrink-0 bg-border md:block" aria-hidden="true"></span>
-            @endif
-
             @if ($mode === 'guest')
                 <div class="flex shrink-0 items-center gap-3">
                     @if ($review->allowsGuestAccess())
@@ -159,30 +154,6 @@
             @elseif ($this->isOwner())
                 <div class="flex shrink-0 flex-nowrap items-center justify-end gap-2">
                     @include('review.partials.share')
-                    @include('review.partials.prompt-export')
-                    {{-- The handoff and the decision sit at the foot of the marks drawer.
-                         With the drawer put away (md and up), they wait here instead. --}}
-                    @php($headerPromptCount = \App\Support\MarkBrief::workCount($review))
-                    @if ($headerPromptCount > 0 || $review->isOpenForFeedback())
-                        <div class="hidden items-center gap-2 md:flex" x-show="! $store.rmPanel?.open" x-cloak data-header-decision>
-                            @if ($headerPromptCount > 0)
-                                <flux:button size="sm" variant="ghost" icon="clipboard-document" class="!rounded-full !bg-chip hover:!bg-chip-hover" x-on:click="$dispatch('rm-copy-prompt')">Copy as prompt</flux:button>
-                            @endif
-                            @if ($review->isOpenForFeedback())
-                                <flux:button size="sm" variant="ghost" icon="arrow-uturn-left" class="!size-8 !rounded-full !bg-chip !px-0 hover:!bg-chip-hover" aria-label="Ask for changes" title="Ask for changes" x-on:click="$dispatch('rm-decide', { kind: 'changes' })" />
-                                <flux:button size="sm" variant="primary" icon="check" x-on:click="$dispatch('rm-decide', { kind: 'approve' })">Approve</flux:button>
-                            @endif
-                        </div>
-                    @endif
-                    @if ($review->isOpenForFeedback())
-                        <flux:modal name="review-decision-note" class="w-full max-w-md">
-                            <div class="space-y-3">
-                                <flux:heading size="lg">Note for your agent</flux:heading>
-                                <flux:textarea wire:model="decisionNote" rows="3" label="Decision note" />
-                                <flux:modal.close><flux:button variant="primary">Done</flux:button></flux:modal.close>
-                            </div>
-                        </flux:modal>
-                    @endif
                 </div>
             @endif
         </div>

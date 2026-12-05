@@ -21,9 +21,14 @@
         prompt: @js($prompt),
         copied: false,
         async copy() {
-            try { await navigator.clipboard.writeText(this.prompt); } catch (e) {}
-            this.copied = true;
-            setTimeout(() => this.copied = false, 1800);
+            try {
+                await navigator.clipboard.writeText(this.prompt);
+                this.copied = true;
+                setTimeout(() => this.copied = false, 1800);
+            } catch {
+                this.$refs.linkPrompt.focus();
+                this.$refs.linkPrompt.select();
+            }
             this.watch();
         },
         watch() {
@@ -52,7 +57,7 @@
         <button type="button" x-on:click="copy()" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-chip px-3.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-chip-hover">
             <flux:icon.clipboard-document variant="micro" class="size-4" x-show="! copied" />
             <flux:icon.check variant="micro" class="size-4 text-done-ink" x-show="copied" x-cloak />
-            <span x-text="copied ? 'Copied' : 'Copy prompt'">Copy prompt</span>
+            <span x-text="copied ? 'Copied' : 'Copy link prompt'">Copy link prompt</span>
         </button>
     </div>
 
@@ -71,8 +76,8 @@
     @endif
 
     @if (\App\Support\MarkBrief::workCount($review) > 0)
-        <p class="mt-2 text-xs text-muted-foreground">No ReviseMy in your agent? <button type="button" class="link" x-on:click="$dispatch('rm-copy-prompt')">Copy your marks as a prompt</button> instead.</p>
+        <button type="button" class="link mt-3 text-sm" x-on:click="$dispatch('rm-copy-prompt')">Copy marks as prompt</button>
     @endif
 
-    <p class="mt-3 select-all break-words rounded-xl bg-well px-3 py-2 text-xs leading-relaxed text-zinc-600">{{ $prompt }}</p>
+    <textarea x-ref="linkPrompt" aria-label="Review link prompt" readonly rows="2" class="mt-3 block w-full resize-none rounded-xl bg-well px-3 py-2 text-base leading-relaxed text-zinc-600 sm:text-sm">{{ $prompt }}</textarea>
 </div>

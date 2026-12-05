@@ -7,7 +7,7 @@
         <button type="button"
             class="flex w-full items-start gap-2.5 rounded-xl p-3 text-left transition-colors hover:bg-chip focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key"
             x-on:click.stop="
-                if (window.innerWidth < 1024) $store.rmPanel.open = false;
+                $store.rmPanel.minimize();
                 $store.rmFocus.open({{ $pin->id }}, 'list', false);
             "
             data-opens-mark>
