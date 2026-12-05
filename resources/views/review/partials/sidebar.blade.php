@@ -17,7 +17,7 @@
              shot still in view. md: a panel from the right. lg: docked beside. --}}
         <div
             id="rm-drawer"
-            class="fixed inset-x-0 bottom-0 z-[46] flex h-[min(78svh,44rem)] w-full flex-col overflow-hidden rounded-t-2xl bg-background shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:absolute md:inset-x-auto md:inset-y-2 md:right-2 md:h-auto md:max-w-[22rem] md:rounded-2xl md:border md:border-border md:shadow-[-16px_0_40px_-24px_rgba(0,0,0,0.35)] md:ring-0 lg:relative lg:z-auto lg:my-2 lg:mr-2 lg:w-[22rem] lg:shrink-0 lg:border-0 lg:shadow-lg lg:shadow-black/10 lg:ring-1 lg:ring-black/[0.07]"
+            class="fixed inset-x-0 bottom-0 z-[46] flex h-[min(78svh,44rem)] w-full flex-col overflow-hidden rounded-t-2xl bg-background shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:absolute md:inset-x-auto md:inset-y-2 md:right-2 md:h-auto md:max-w-[24rem] md:rounded-2xl md:border md:border-border md:shadow-[-16px_0_40px_-24px_rgba(0,0,0,0.35)] md:ring-0 lg:relative lg:z-auto lg:my-2 lg:mr-2 lg:w-[24rem] lg:shrink-0 lg:border-0 lg:shadow-lg lg:shadow-black/10 lg:ring-1 lg:ring-black/[0.07]"
             x-show="$store.rmPanel?.open"
             x-cloak
             x-transition:enter="transition duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]"
@@ -311,24 +311,40 @@
         @if ($mode === 'owner' && ($promptCount > 0 || $review->isOpenForFeedback()))
             {{-- Floats over the bottom of the list, which scrolls under it. --}}
             <div class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/80 to-transparent px-3 pt-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3" data-drawer-handoff>
-                <div class="pointer-events-auto flex items-center gap-1.5 rounded-full bg-raised p-1.5 shadow-lg shadow-black/10 ring-1 ring-black/[0.07]">
+                {{-- One row: note and ask-for-changes as icons, the handoff and the approval
+                     labelled. Only the handoff gives way (truncates) when room runs out. --}}
+                <div class="pointer-events-auto flex min-w-0 items-center gap-1 overflow-hidden rounded-full bg-raised p-1 shadow-lg shadow-black/10 ring-1 ring-black/[0.07]">
                     @if ($review->isOpenForFeedback())
-                        <flux:button variant="ghost" icon="pencil-square" class="!size-10 !shrink-0 !rounded-full !px-0 hover:!bg-chip" aria-label="Add a note for your agent" title="Add a note for your agent" x-on:click="$dispatch('modal-show', { name: 'review-decision-note' })" />
+                        <button type="button" x-on:click="$dispatch('modal-show', { name: 'review-decision-note' })"
+                            class="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-chip hover:text-zinc-900"
+                            aria-label="Add a note for your agent" title="Add a note for your agent">
+                            <flux:icon.pencil-square variant="micro" class="size-4" />
+                        </button>
                     @endif
                     @if ($promptCount > 0)
                         <button type="button" x-on:click="$dispatch('rm-copy-prompt')" data-action="copy-prompt"
-                            title="Paste your open marks into any coding agent, most important first"
-                            class="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium whitespace-nowrap text-background transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key">
-                            <flux:icon.clipboard-document variant="micro" class="size-4 shrink-0" /> Copy as prompt
+                            aria-label="Copy as prompt" title="Copy your open marks as a prompt for any coding agent"
+                            class="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key">
+                            <flux:icon.clipboard-document variant="micro" class="size-4 shrink-0" />
+                            <span class="truncate">Copy prompt</span>
                         </button>
                     @endif
                     @if ($review->isOpenForFeedback())
-                        @if ($promptCount > 0)
-                            <flux:button variant="ghost" icon="arrow-uturn-left" class="!size-10 !shrink-0 !rounded-full !bg-chip !px-0 hover:!bg-chip-hover" aria-label="Ask for changes" title="Ask for changes" x-on:click="$dispatch('rm-decide', { kind: 'changes' })" />
-                        @else
-                            <flux:button variant="ghost" icon="arrow-uturn-left" class="!h-10 min-w-0 flex-1 !rounded-full !bg-chip hover:!bg-chip-hover" x-on:click="$dispatch('rm-decide', { kind: 'changes' })">Ask for changes</flux:button>
-                        @endif
-                        <flux:button variant="primary" icon="check" class="!h-10 min-w-0 flex-1" x-on:click="$dispatch('rm-decide', { kind: 'approve' })">Approve</flux:button>
+                        <button type="button" x-on:click="$dispatch('rm-decide', { kind: 'changes' })" aria-label="Ask for changes" title="Ask for changes"
+                            @class([
+                                'inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-chip text-sm font-medium text-zinc-900 transition-colors hover:bg-chip-hover',
+                                'w-10 shrink-0' => $promptCount > 0,
+                                'min-w-0 flex-1 px-3' => $promptCount === 0,
+                            ])>
+                            <flux:icon.arrow-uturn-left variant="micro" class="size-4 shrink-0" />
+                            @if ($promptCount === 0)
+                                <span class="truncate">Ask for changes</span>
+                            @endif
+                        </button>
+                        <button type="button" x-on:click="$dispatch('rm-decide', { kind: 'approve' })"
+                            class="btn-lit inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium">
+                            <flux:icon.check variant="micro" class="size-4 shrink-0" /> Approve
+                        </button>
                     @endif
                 </div>
             </div>
