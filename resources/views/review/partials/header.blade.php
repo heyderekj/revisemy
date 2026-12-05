@@ -169,8 +169,7 @@
                                 <flux:button size="sm" variant="ghost" icon="clipboard-document" class="!rounded-full !bg-chip hover:!bg-chip-hover" x-on:click="$dispatch('rm-copy-prompt')">Copy as prompt</flux:button>
                             @endif
                             @if ($review->isOpenForFeedback())
-                                <flux:button size="sm" variant="ghost" icon="pencil-square" class="!size-8 !rounded-full !bg-chip !px-0 hover:!bg-chip-hover" aria-label="Add a note for your agent" x-on:click="$dispatch('modal-show', { name: 'review-decision-note' })" />
-                                <flux:button size="sm" variant="ghost" icon="arrow-uturn-left" class="!rounded-full !bg-chip hover:!bg-chip-hover" x-on:click="$dispatch('rm-decide', { kind: 'changes' })">Ask for changes</flux:button>
+                                <flux:button size="sm" variant="ghost" icon="arrow-uturn-left" class="!size-8 !rounded-full !bg-chip !px-0 hover:!bg-chip-hover" aria-label="Ask for changes" title="Ask for changes" x-on:click="$dispatch('rm-decide', { kind: 'changes' })" />
                                 <flux:button size="sm" variant="primary" icon="check" x-on:click="$dispatch('rm-decide', { kind: 'approve' })">Approve</flux:button>
                             @endif
                         </div>
