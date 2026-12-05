@@ -442,6 +442,9 @@
                                     :disabled="busy" @click="startDecision('approved')">Approve</button>
                                 <button type="button" class="inline-flex h-8 items-center rounded-full bg-chip px-3 text-sm font-medium text-zinc-800 transition hover:bg-chip-hover disabled:opacity-50"
                                     :disabled="busy" @click="startDecision('changes_requested')">Changes</button>
+                                {{-- The handoff beside the decision, as at the foot of the web's marks drawer. --}}
+                                <button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+                                    x-show="openMarkCount() > 0" :disabled="briefBusy" @click="copyBrief()">Copy as prompt</button>
                             </div>
                         </template>
                         {{-- The web's few seconds to take a decision back, here too. --}}
@@ -457,6 +460,7 @@
                         <button type="button" class="inline-flex h-8 items-center rounded-md px-3 text-sm font-medium text-zinc-500 transition hover:text-zinc-800"
                             @click="openFullReview()">Open full review</button>
                     </div>
+                    <p class="mt-2 text-xs text-muted-foreground" role="status" x-show="briefStatus && !shareOpen" x-text="briefStatus"></p>
                 </div>
 
                 <div class="mt-4 space-y-3" x-show="!isPending">
@@ -1501,6 +1505,8 @@
                         await navigator.clipboard.writeText(text);
                         this.briefStatus = 'Prompt copied';
                     } catch {
+                        // The text to select lives under Share.
+                        if (!this.shareOpen) this.toggleShare();
                         await this.$nextTick();
                         this.$refs.brief.focus();
                         this.$refs.brief.select();

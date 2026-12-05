@@ -494,9 +494,7 @@ new class extends Component
                 @endif
             </div>
 
-            <flux:button size="sm" variant="ghost" icon="arrow-left" href="{{ $review->reviewUrl() }}" class="shrink-0 !bg-chip hover:!bg-chip-hover max-sm:!h-9">
-                Review
-            </flux:button>
+            <x-review-board-switch :review="$review" active="board" :count="$grouped[\App\Models\Annotation::STATUS_OPEN]->count() + $grouped[\App\Models\Annotation::STATUS_IN_PROGRESS]->count()" />
         </div>
 
         @if ($total > 0)
