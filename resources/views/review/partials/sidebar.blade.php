@@ -17,7 +17,7 @@
              shot still in view. md: a panel from the right. lg: docked beside. --}}
         <div
             id="rm-drawer"
-            class="fixed inset-x-0 bottom-0 z-[46] flex h-[min(78svh,44rem)] w-full flex-col overflow-hidden rounded-t-2xl bg-background shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:absolute md:inset-x-auto md:inset-y-2 md:right-2 md:h-auto md:max-w-[22rem] md:rounded-2xl md:border md:border-border md:shadow-[-16px_0_40px_-24px_rgba(0,0,0,0.35)] md:ring-0 lg:relative lg:z-auto lg:my-2 lg:mr-2 lg:w-[22rem] lg:shrink-0 lg:shadow-none"
+            class="fixed inset-x-0 bottom-0 z-[46] flex h-[min(78svh,44rem)] w-full flex-col overflow-hidden rounded-t-2xl bg-background shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:absolute md:inset-x-auto md:inset-y-2 md:right-2 md:h-auto md:max-w-[22rem] md:rounded-2xl md:border md:border-border md:shadow-[-16px_0_40px_-24px_rgba(0,0,0,0.35)] md:ring-0 lg:relative lg:z-auto lg:my-2 lg:mr-2 lg:w-[22rem] lg:shrink-0 lg:border-0 lg:shadow-lg lg:shadow-black/10 lg:ring-1 lg:ring-black/[0.07]"
             x-show="$store.rmPanel?.open"
             x-cloak
             x-transition:enter="transition duration-200 ease-[cubic-bezier(0.32,0.72,0,1)]"

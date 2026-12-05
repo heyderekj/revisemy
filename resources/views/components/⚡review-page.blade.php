@@ -1688,7 +1688,7 @@ new class extends Component
     @else
     {{-- Canvas first: the shot takes the window. From lg up the owner's marks
          drawer opens docked beside it, so the handoff and decision are in view. --}}
-    <div class="relative flex min-h-0 w-full flex-1 overflow-hidden">
+    <div class="relative flex min-h-0 w-full flex-1 overflow-hidden bg-well">
         {{-- Shared by both panes: @include passes locals down, never back up. --}}
         @php($shot = $this->activeScreenshot)
         @php($suggestionNumbers = $review->suggestionDisplayNumbers())
