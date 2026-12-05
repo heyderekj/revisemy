@@ -103,11 +103,6 @@
                             <flux:heading size="sm">{{ $mode === 'owner' ? 'My marks' : 'Owner marks' }}</flux:heading>
                             <span class="rounded-md bg-chip px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-zinc-600">{{ $pins->count() }}</span>
                         </button>
-                        @if ($mode === 'owner' && $promptCount > 0)
-                            <button type="button" x-on:click="$dispatch('rm-copy-prompt')" class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-chip px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover" title="Copy your open marks as a prompt for any coding agent" data-action="copy-prompt">
-                                <flux:icon.clipboard-document variant="micro" class="size-3.5" /> <span @class(['sr-only' => $awaitingCount > 0])>Copy as prompt</span>
-                            </button>
-                        @endif
                         @if ($awaitingCount > 0)
                             <button type="button" wire:click="verifyAllResolved" class="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-done-soft px-2.5 text-xs font-medium text-done-ink transition-colors hover:bg-emerald-200">
                                 <flux:icon.check variant="micro" class="size-3.5" /> Verify all {{ $awaitingCount }}
@@ -310,4 +305,27 @@
                 </div>
             @endif
         </aside>
+
+        {{-- The foot of the drawer: hand the marks over, then decide. Pinned, so
+             it's where you land after reading the last mark, on any screen. --}}
+        @if ($mode === 'owner' && ($promptCount > 0 || $review->isOpenForFeedback()))
+            <div class="shrink-0 border-t border-border px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3" data-drawer-handoff>
+                <div class="space-y-2.5 rounded-2xl bg-well p-3">
+                    @if ($promptCount > 0)
+                        <p class="text-xs text-pretty text-muted-foreground">Paste {{ $promptCount === 1 ? 'your open mark' : 'your '.$promptCount.' open marks' }} into any coding agent, most important first, with a picture of each spot.</p>
+                        <button type="button" x-on:click="$dispatch('rm-copy-prompt')" data-action="copy-prompt"
+                            class="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key">
+                            <flux:icon.clipboard-document variant="micro" class="size-4" /> Copy as prompt
+                        </button>
+                    @endif
+                    @if ($review->isOpenForFeedback())
+                        <div @class(['flex items-center gap-2', 'border-t border-border pt-2.5' => $promptCount > 0])>
+                            <flux:button variant="ghost" icon="pencil-square" class="!size-10 !shrink-0 !rounded-full !bg-raised !px-0 hover:!bg-chip" aria-label="Add a note for your agent" x-on:click="$dispatch('modal-show', { name: 'review-decision-note' })" />
+                            <flux:button variant="ghost" icon="arrow-uturn-left" class="!h-10 min-w-0 flex-1 !rounded-full !bg-raised hover:!bg-chip" x-on:click="$dispatch('rm-decide', { kind: 'changes' })">Ask for changes</flux:button>
+                            <flux:button variant="primary" icon="check" class="!h-10 min-w-0 flex-1" x-on:click="$dispatch('rm-decide', { kind: 'approve' })">Approve</flux:button>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @endif
         </div>

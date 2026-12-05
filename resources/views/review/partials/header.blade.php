@@ -132,6 +132,9 @@
                 </div>
             </div>
 
+            @if ($mode !== 'guest' && $this->isOwner())
+                <x-review-board-switch :review="$review" active="review" :count="$this->openMarkCount()" />
+            @endif
             @include('review.partials.panel-toggles')
             @if ($mode !== 'guest' && $this->isOwner())
                 <span class="hidden h-5 w-px shrink-0 bg-border md:block" aria-hidden="true"></span>
@@ -157,17 +160,21 @@
                 <div class="flex shrink-0 flex-nowrap items-center justify-end gap-2">
                     @include('review.partials.share')
                     @include('review.partials.prompt-export')
-                    <flux:dropdown position="bottom" align="end">
-                        <flux:button size="sm" variant="ghost" icon="ellipsis-horizontal" class="!size-8 !rounded-full !bg-chip !px-0 hover:!bg-chip-hover" aria-label="More review actions" />
-                        <flux:menu>
-                            <flux:menu.item icon="view-columns" href="{{ $review->boardUrl() }}">Open board</flux:menu.item>
-                            <flux:menu.item icon="clipboard-document" x-on:click="$dispatch('rm-copy-prompt')">Copy as prompt</flux:menu.item>
-                            @if ($review->isOpenForFeedback())
-                                <flux:menu.item icon="arrow-uturn-left" x-on:click="$dispatch('rm-decide', { kind: 'changes' })">Request changes</flux:menu.item>
-                                <flux:menu.item icon="pencil-square" class="hidden md:flex" x-on:click="$dispatch('modal-show', { name: 'review-decision-note' })">Add a note</flux:menu.item>
+                    {{-- The handoff and the decision sit at the foot of the marks drawer.
+                         With the drawer put away (md and up), they wait here instead. --}}
+                    @php($headerPromptCount = \App\Support\MarkBrief::workCount($review))
+                    @if ($headerPromptCount > 0 || $review->isOpenForFeedback())
+                        <div class="hidden items-center gap-2 md:flex" x-show="! $store.rmPanel?.open" x-cloak data-header-decision>
+                            @if ($headerPromptCount > 0)
+                                <flux:button size="sm" variant="ghost" icon="clipboard-document" class="!rounded-full !bg-chip hover:!bg-chip-hover" x-on:click="$dispatch('rm-copy-prompt')">Copy as prompt</flux:button>
                             @endif
-                        </flux:menu>
-                    </flux:dropdown>
+                            @if ($review->isOpenForFeedback())
+                                <flux:button size="sm" variant="ghost" icon="pencil-square" class="!size-8 !rounded-full !bg-chip !px-0 hover:!bg-chip-hover" aria-label="Add a note for your agent" x-on:click="$dispatch('modal-show', { name: 'review-decision-note' })" />
+                                <flux:button size="sm" variant="ghost" icon="arrow-uturn-left" class="!rounded-full !bg-chip hover:!bg-chip-hover" x-on:click="$dispatch('rm-decide', { kind: 'changes' })">Ask for changes</flux:button>
+                                <flux:button size="sm" variant="primary" icon="check" x-on:click="$dispatch('rm-decide', { kind: 'approve' })">Approve</flux:button>
+                            @endif
+                        </div>
+                    @endif
                     @if ($review->isOpenForFeedback())
                         <flux:modal name="review-decision-note" class="w-full max-w-md">
                             <div class="space-y-3">
@@ -176,9 +183,6 @@
                                 <flux:modal.close><flux:button variant="primary">Done</flux:button></flux:modal.close>
                             </div>
                         </flux:modal>
-                        <div class="hidden items-center md:flex">
-                            <flux:button size="sm" variant="primary" icon="check" x-on:click="$dispatch('rm-decide', { kind: 'approve' })">Approve</flux:button>
-                        </div>
                     @endif
                 </div>
             @endif

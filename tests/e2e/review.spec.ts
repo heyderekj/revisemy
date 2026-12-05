@@ -42,13 +42,11 @@ test('a person marks a region and sends it back for changes', async ({ page }) =
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins[0]?.suggested_copy).toBe('A shorter headline');
 
 
-    await page.getByRole('button', { name: 'More review actions' }).click();
-    await page.getByRole('menuitem', { name: 'Add a note' }).click();
+    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Add a note for your agent' }).click();
     await page.getByRole('textbox', { name: 'Decision note' }).fill('Keep the navigation visible.');
     await page.getByRole('button', { name: 'Done', exact: true }).click();
 
-    await page.getByRole('button', { name: 'More review actions' }).click();
-    await page.getByRole('menuitem', { name: 'Request changes' }).click();
+    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Ask for changes' }).click();
     await expect(page.getByText(/Sending changes to the agent in \d+s/)).toBeVisible();
     await page.getByRole('button', { name: 'Send now' }).click();
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).status).toBe('changes_requested');
@@ -170,7 +168,7 @@ test('the decision bar sits under the thumb on a phone @phone', async ({ page })
     await page.goto(path(review.review_url));
 
     await expect(page.getByRole('button', { name: 'Approve' }).last()).toBeInViewport();
-    await expect(page.getByRole('button', { name: 'More review actions' })).toBeInViewport();
+    await expect(page.getByRole('navigation', { name: 'Review views' })).toBeInViewport();
 });
 
 test('a public submission shares a working guest link and guests can react', async ({ page, browser, context }) => {

@@ -4,6 +4,7 @@
 @php($dockMarks = $this->activeMarks->count())
 @php($dockHints = ($mode === 'owner' ? $this->openSecondOpinion->count() : 0) + $this->openGuestSuggestions->count())
 @php($dockDecides = $this->isOwner() && $review->isOpenForFeedback())
+@php($dockPrompt = $mode === 'owner' ? \App\Support\MarkBrief::workCount($review) : 0)
 <div
     data-phone-dock
     class="material-chrome shrink-0 border-t border-border px-3 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
@@ -133,6 +134,14 @@
             <span class="tabular-nums text-zinc-500" x-bind:class="$store.rmPanel?.open && '!text-background/70'">{{ $dockMarks + $dockHints }}</span>
         </button>
     </div>
+
+    @if ($dockPrompt > 0)
+        {{-- The handoff, under the thumb: the open marks as one prompt. --}}
+        <button type="button" x-on:click="$dispatch('rm-copy-prompt')" data-action="copy-prompt"
+            class="mt-2 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-medium text-background transition-opacity hover:opacity-90">
+            <flux:icon.clipboard-document variant="micro" class="size-4" /> Copy as prompt
+        </button>
+    @endif
 
     @if ($dockDecides)
         {{-- The decision. The note stays folded until it's wanted. --}}
