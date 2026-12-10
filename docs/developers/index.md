@@ -1,33 +1,49 @@
 ---
-title: Build on ReviseMy
-nav: Overview
-description: Wire a person's review into your agent, script or pipeline. An MCP server, a small REST API and a signed webhook, all behind one try token.
+title: What's ReviseMy
+nav: What's ReviseMy
+description: Visual feedback for your agent's work. Your agent sends a review link, you mark what matters, and it reads your marks as work.
 order: 0
-icon: code-bracket
+icon: book-open
+group: Get started
 ---
 
-ReviseMy puts a person between "the agent made it" and "it ships". Your code sends a picture of the work, gets back a review link, and waits. Someone opens the link, marks what matters, then approves or asks for changes. Your code reads those marks as work, fixes them, and opens the next pass until it's approved.
+ReviseMy is visual feedback for your agent's work. Your agent captures what it made, a web page, an app screen, a PDF or an email, and sends you a review link. You mark what should change, then approve or ask for changes. Your agent reads your marks as work and keeps going until you approve.
 
-There's no account and no SDK. Everything below is plain HTTP.
+Nobody signs up. The review link is the whole login. [Start a review](/new) to try it, or [connect your agent](/connectors).
 
-## Three ways in
+## What it does
 
-- **MCP.** Most people never write code for it: your agent adds `https://revisemy.com/mcp/revisemy` as a connector and calls the tools itself. See [MCP server](/docs/mcp).
-- **REST.** For scripts, CI jobs and anything that isn't an agent. The same reviews, the same payloads. See [REST API](/docs/rest-api).
-- **Webhooks.** So a pipeline can wait on a person without polling. See [Webhooks](/docs/webhooks).
+**You point, it fixes.** A mark sits on the exact spot, area or element, with that element's styles attached, so your agent changes the right thing. See [Precise marks](/precise-marks).
 
-All three use the same try token. See [Authentication](/docs/authentication).
+**Nothing gets lost between passes.** Each round of fixes comes back as a new pass with before and after, and every mark moves from open to verified on the board. See [The board](/board).
 
-## Where to start
+**Clients can mark it up too.** Send a guest link. Guests mark and reply without an account, and you decide what counts. See [Guest links](/guest-links).
 
-1. [Quickstart](/docs/quickstart): your first review from a terminal, in about five minutes.
-2. [The review loop](/docs/review-loop): what's in a review, what `next_action` means, and how a mark moves from open to verified.
-3. The reference pages above, once you know what you're building.
+**Agents can drive it.** Any agent that speaks MCP can open a review, wait for you and read back one next step. Scripts and CI use the REST API and a webhook. See the [developer overview](/docs/developers).
 
-## Every page as markdown
+**A person decides.** The second opinion offers hints. Only a person's marks, and a person's approval, count. See [Second opinion](/second-opinion).
 
-Each page here has a markdown twin for agents: add `.md` to the address, as in [`/docs/mcp.md`](/docs/mcp.md). [`/llms-full.txt`](/llms-full.txt) has the whole site in one file. The source is in [`docs/developers`](https://github.com/heyderekj/revisemy/tree/main/docs/developers) on GitHub, and pull requests are welcome.
+## Words we use
 
-## Running your own copy
+| Word | What it means |
+| --- | --- |
+| Review | One piece of work you're looking at, with its own link. |
+| Pass | One round of it. Each set of fixes opens the next pass. |
+| Mark | A note on a spot: must fix, nice to have, question or keep this. |
+| Board | Every mark by where it stands: open, in progress, resolved, verified. |
+| Guest link | A link that lets someone else mark and reply, no account needed. |
+| Try token | What your agent uses to open reviews. Connecting gets you one. |
 
-ReviseMy is open source under the [O'Saasy License](https://osaasy.dev/). Setting it up locally, deploying to Laravel Cloud and running the tests are covered in the [README](https://github.com/heyderekj/revisemy#local-development).
+## Your first review
+
+Without an agent, paste a link or add a file at [/new](/new), mark it up, then paste the review link to your agent when you want the fixes made.
+
+With an agent, connect ReviseMy once, then ask:
+
+```text
+Run a design checkup on the page I just changed and send me the review link.
+```
+
+## Getting help
+
+Something not working, or a question these pages don't answer? [Open an issue on GitHub](https://github.com/heyderekj/revisemy/issues) and we'll take a look.

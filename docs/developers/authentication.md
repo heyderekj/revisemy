@@ -1,7 +1,7 @@
 ---
 title: Authentication
 description: One try token for MCP and REST, one-click Connect for Claude and ChatGPT, and the review link as the reviewer's whole login.
-order: 2
+order: 3
 icon: ticket
 ---
 

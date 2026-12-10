@@ -26,7 +26,7 @@ final class MarketingPages
         }
 
         foreach (DeveloperDocs::pages() as $doc) {
-            $pages[] = ['href' => $doc['path'], 'label' => $doc['slug'] === 'index' ? 'Developer docs' : $doc['title'], 'line' => $doc['description'], 'icon' => $doc['icon']];
+            $pages[] = ['href' => $doc['path'], 'label' => $doc['slug'] === 'index' ? 'Docs' : $doc['title'], 'line' => $doc['description'], 'icon' => $doc['icon']];
         }
 
         $pages[] = ['href' => '/skills', 'label' => 'Skills', 'line' => 'Packs that teach your agent to review and fix websites, apps, email and slides.', 'icon' => 'squares-2x2'];

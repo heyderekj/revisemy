@@ -1,7 +1,7 @@
 ---
 title: Quickstart
 description: Your first review from a terminal. Get a try token, send a screenshot, mark it, and read back what to do next.
-order: 1
+order: 2
 icon: rocket-launch
 ---
 

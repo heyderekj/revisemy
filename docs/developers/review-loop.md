@@ -1,7 +1,7 @@
 ---
 title: The review loop
 description: What a review holds, what next_action tells your agent, how a mark moves from open to verified, and how passes stack up.
-order: 4
+order: 5
 icon: arrow-path
 ---
 

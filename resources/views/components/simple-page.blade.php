@@ -16,8 +16,6 @@
     @if ($shell)
         <x-site-shell>
             <x-home-section first>
-                {{-- Desktop: room for the shell's sticky Connect button. --}}
-                <div class="hidden h-8 lg:block" aria-hidden="true"></div>
                 <div class="lg:mt-6">
                     @include('components.simple-page-body')
                 </div>
