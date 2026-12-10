@@ -1,33 +1,63 @@
-{{-- Ways to get a site-made review to an agent: open one with the prompt
-     filled in (config/hosts.php `open`), or copy it. Opening copies too, so
-     a chat that ignores the prefill still takes a paste. After either, the
-     page checks every few seconds until an agent opens the link
-     (ReviewService::findOrAdopt), so the panel turns over without a reload. --}}
+{{-- One way to get a review's marks into any AI chat. Copy prompt is the
+     whole brief (App\Support\MarkBrief): every open mark, its element and a
+     picture, plus the review link, so it works whether or not ReviseMy is
+     connected. Open in … starts a chat with a short prompt filled in
+     (config/hosts.php `open`) and copies the brief too, for a chat that
+     ignores the prefill. A connected agent gets the review link, so it takes
+     the review over MCP; any other gets the brief's own link (prompt.md),
+     which a chat that reads links opens. While no agent has the review, the
+     page checks every few seconds until one opens the link
+     (ReviewService::findOrAdopt), so the sheet turns over without a reload. --}}
 @props(['review'])
 
 @php
-    $prompt = 'Open my ReviseMy review '.$review->reviewUrl().' and work through my marks.';
+    $connected = $review->workspace?->assistantNames() ?? [];
+    $hasWork = \App\Support\MarkBrief::workCount($review) > 0;
+    $linkPrompt = $connected === [] && $hasWork
+        ? 'Read my design review at '.route('reviews.prompt', ['token' => $review->token]).' and work through the marks in it.'
+        : 'Open my ReviseMy review '.$review->reviewUrl().' and work through my marks.';
     $hosts = collect(config('hosts.connect'))
         ->filter(fn (array $host) => isset($host['open']))
-        ->map(fn (array $host) => ['name' => $host['name'], 'icon' => $host['icon'] ?? null, 'url' => str_replace('{prompt}', rawurlencode($prompt), $host['open'])]);
-    $connected = $review->workspace?->assistantNames() ?? [];
+        ->map(fn (array $host) => ['name' => $host['name'], 'url' => str_replace('{prompt}', rawurlencode($linkPrompt), $host['open'])]);
     // The one this browser already connected goes first; Claude otherwise.
     $first = $hosts->first(fn (array $host) => in_array($host['name'], $connected, true)) ?? $hosts->first();
-    $others = $hosts->reject(fn (array $host) => $host['name'] === $first['name'])->values();
+    $others = $first ? $hosts->reject(fn (array $host) => $host['name'] === $first['name'])->values() : collect();
 @endphp
 
 <div
     x-data="{
-        prompt: @js($prompt),
+        hasWork: @js($hasWork),
+        linkPrompt: @js($linkPrompt),
+        brief: '',
+        state: 'idle',
         copied: false,
-        async copy() {
+        status: '',
+        async load() {
+            if (! this.hasWork) {
+                this.brief = this.linkPrompt;
+                this.state = 'ready';
+                return;
+            }
+            this.state = 'loading';
             try {
-                await navigator.clipboard.writeText(this.prompt);
+                this.brief = await $wire.markBrief();
+                this.state = 'ready';
+            } catch (e) {
+                this.state = 'failed';
+            }
+        },
+        async copy() {
+            if (this.state !== 'ready') await this.load();
+            if (this.state !== 'ready') return;
+            try {
+                await navigator.clipboard.writeText(this.brief);
                 this.copied = true;
+                this.status = 'Prompt copied';
                 setTimeout(() => this.copied = false, 1800);
             } catch {
-                this.$refs.linkPrompt.focus();
-                this.$refs.linkPrompt.select();
+                this.$refs.details.open = true;
+                this.$nextTick(() => { this.$refs.brief.focus(); this.$refs.brief.select(); });
+                this.status = 'Copy the selected text, then paste it into your agent.';
             }
             this.watch();
         },
@@ -45,39 +75,59 @@
             }, 4000);
         },
     }"
+    x-on:rm-handoff-open.window="copied = false; status = ''; load()"
     {{ $attributes }}
 >
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <button type="button" x-on:click="copy()" x-bind:disabled="state === 'loading'"
+            class="btn-lit inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-60 sm:h-9">
+            <flux:icon.clipboard-document variant="micro" class="size-4" x-show="! copied" />
+            <flux:icon.check variant="micro" class="size-4" x-show="copied" x-cloak />
+            <span x-text="copied ? 'Copied' : 'Copy prompt'">Copy prompt</span>
+        </button>
         @if ($first)
-            <a href="{{ $first['url'] }}" target="_blank" rel="noopener" x-on:click="copy()" class="btn-lit inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium">
+            <a href="{{ $first['url'] }}" target="_blank" rel="noopener" x-on:click="copy()"
+                class="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-chip px-4 text-sm font-medium text-zinc-700 transition-colors hover:bg-chip-hover sm:h-9">
                 Open in {{ $first['name'] }}
                 <flux:icon.arrow-up-right variant="micro" class="size-3.5 opacity-70" />
             </a>
         @endif
-        <button type="button" x-on:click="copy()" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-chip px-3.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-chip-hover">
-            <flux:icon.clipboard-document variant="micro" class="size-4" x-show="! copied" />
-            <flux:icon.check variant="micro" class="size-4 text-done-ink" x-show="copied" x-cloak />
-            <span x-text="copied ? 'Copied' : 'Copy link prompt'">Copy link prompt</span>
-        </button>
     </div>
 
-    @if ($others->isNotEmpty())
-        <p class="mt-2.5 text-xs text-muted-foreground">
+    <p class="mt-2.5 text-xs text-pretty text-muted-foreground">
+        @if ($others->isNotEmpty())
             Or open in
             @foreach ($others as $i => $host)
                 <a href="{{ $host['url'] }}" target="_blank" rel="noopener" x-on:click="copy()" class="link">{{ $host['name'] }}</a>{{ $i < $others->count() - 2 ? ',' : ($i === $others->count() - 2 ? ' or' : '.') }}
             @endforeach
-            Any other agent takes a paste.
+        @endif
+        Any other agent takes a paste.
+    </p>
+    <p class="mt-1 text-xs text-muted-foreground" role="status" x-show="status" x-text="status" x-cloak></p>
+
+    <details x-ref="details" class="group mt-3 border-t border-border pt-3">
+        <summary class="flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+            See the prompt
+            <flux:icon.chevron-down variant="micro" class="size-3.5 transition group-open:rotate-180" />
+        </summary>
+        <p class="mt-2 rounded-xl bg-well px-3 py-4 text-center text-sm text-muted-foreground" x-show="state === 'loading'" x-cloak>Writing it up…</p>
+        <p class="mt-2 rounded-xl bg-problem-soft px-3 py-2.5 text-sm text-problem-ink" x-show="state === 'failed'" x-cloak>
+            Couldn’t write the prompt. <button type="button" class="link" x-on:click="load()">Try again</button>
         </p>
-    @endif
+        <textarea
+            x-ref="brief"
+            x-show="state === 'ready'"
+            x-bind:value="brief"
+            readonly
+            rows="8"
+            aria-label="Prompt for your agent"
+            class="mt-2 block w-full resize-y rounded-xl border border-border bg-well px-3 py-2 font-mono text-base leading-relaxed text-zinc-700 sm:text-xs"
+        >{{ $hasWork ? '' : $linkPrompt }}</textarea>
+    </details>
 
     @if ($connected === [])
-        <p class="mt-2 text-xs text-muted-foreground">Your agent needs ReviseMy connected first. <a href="/connectors" class="link">Connect the one you use</a>, it takes a minute.</p>
+        <p class="mt-3 text-xs text-pretty text-muted-foreground">
+            <a href="/connectors" class="link">Connect ReviseMy</a> to your agent and it can mark each fix done here as it goes, so you only check what changed.
+        </p>
     @endif
-
-    @if (\App\Support\MarkBrief::workCount($review) > 0)
-        <button type="button" class="link mt-3 text-sm" x-on:click="$dispatch('rm-copy-prompt')">Copy marks as prompt</button>
-    @endif
-
-    <textarea x-ref="linkPrompt" aria-label="Review link prompt" readonly rows="2" class="mt-3 block w-full resize-none rounded-xl bg-well px-3 py-2 text-base leading-relaxed text-zinc-600 sm:text-sm">{{ $prompt }}</textarea>
 </div>

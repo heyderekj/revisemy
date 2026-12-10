@@ -142,13 +142,29 @@ class CopyAsPromptTest extends TestCase
         [, $review] = $this->reviewWithMarks();
 
         $owner = Livewire::test('review-page', ['token' => $review->token])
-            ->assertSee('Copy as prompt');
+            ->assertSee('Copy prompt');
         $this->assertStringContainsString('## Must fix (1)', $owner->instance()->markBrief());
 
         Livewire::test('review-page', ['token' => $review->share_token])
-            ->assertDontSee('Copy as prompt')
+            ->assertDontSee('Copy prompt')
             ->call('markBrief')
             ->assertStatus(404);
+    }
+
+    public function test_send_to_your_agent_opens_a_chat_on_the_prompt_when_nothing_is_connected(): void
+    {
+        [, $review] = $this->reviewWithMarks();
+        $review->update(['status' => Review::STATUS_PENDING, 'decision_at' => null]);
+        $prompt = 'Read my design review at '.route('reviews.prompt', ['token' => $review->token]).' and work through the marks in it.';
+
+        Livewire::test('review-page', ['token' => $review->token])
+            ->assertSee('Send to agent')
+            ->assertSee(e('https://claude.ai/new?q='.rawurlencode($prompt)), false);
+    }
+
+    public function test_agents_that_honour_robots_can_open_the_prompt(): void
+    {
+        $this->get('/robots.txt')->assertOk()->assertSee("Disallow: /r/\n", false)->assertSee('Allow: /r/*/prompt.md', false);
     }
 
     public function test_the_inline_review_reads_it_through_an_app_only_tool(): void

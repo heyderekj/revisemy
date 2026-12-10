@@ -46,7 +46,7 @@ test('a person marks a region and sends it back for changes', async ({ page }) =
     await page.getByRole('textbox', { name: 'Decision note' }).fill('Keep the navigation visible.');
     await page.getByRole('button', { name: 'Done', exact: true }).click();
 
-    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Ask for changes' }).click();
+    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Send to agent' }).click();
     await expect(page.getByText(/Sending changes to the agent in \d+s/)).toBeVisible();
     await page.getByRole('button', { name: 'Send now' }).click();
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).status).toBe('changes_requested');
@@ -91,6 +91,10 @@ test('the review answers to the keyboard', async ({ page }) => {
     await page.goto(path(review.review_url));
     await outline(page);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
+    // The note takes the keys as soon as it opens, so typing never decides the review.
+    await expect(note.getByPlaceholder(/Be specific/)).toBeFocused();
+    await page.keyboard.type('a');
+    await expect(page.getByText(/Approving in \d+s/)).toHaveCount(0);
     await note.getByPlaceholder(/Be specific/).fill('Saved with the keyboard.');
     await note.getByPlaceholder(/Be specific/).press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
     await expect(note).toBeHidden();
@@ -212,15 +216,10 @@ test('a public submission shares a working guest link and guests can react', asy
     await expect(thread.getByText('Try a shorter subtitle.')).toBeVisible();
     await thread.getByRole('button', { name: 'Close mark' }).last().click();
 
-    const handoff = feedback.getByRole('button', { name: 'Hand this to your agent' });
-    await expect(handoff).toBeInViewport();
-    await handoff.click();
-    const handoffDialog = page.getByRole('dialog', { name: 'Hand this to your agent' });
-    await expect(handoffDialog.getByRole('button', { name: 'Copy link prompt' })).toBeVisible();
-    await handoffDialog.getByRole('button', { name: 'Copy marks as prompt' }).click();
-    await expect(handoffDialog).toBeHidden();
-    await expect(page.getByRole('textbox', { name: 'Prompt for your agent' })).toHaveValue(/Give the headline more room/);
-    await page.keyboard.press('Escape');
+    // With a mark open, sending it to an agent leads and Approve steps back.
+    const drawerActions = page.locator('[data-drawer-handoff]');
+    await expect(drawerActions.getByRole('button', { name: 'Send to agent' })).toBeInViewport();
+    await expect(drawerActions.getByRole('button', { name: 'Approve' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     await page.getByRole('button', { name: 'Copy link', exact: true }).click();
@@ -276,6 +275,17 @@ test('a public submission shares a working guest link and guests can react', asy
     } finally {
         await guestContext.close();
     }
+
+    // Sending asks for changes, then hands over one prompt that works in any chat.
+    await page.keyboard.press('Escape');
+    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Send to agent' }).click();
+    await page.getByRole('button', { name: 'Send now' }).click();
+    const handoff = page.getByRole('dialog', { name: 'Changes sent. Now hand them over' });
+    await expect(handoff).toBeVisible();
+    await expect(handoff.getByRole('link', { name: /^Open in Claude/ })).toHaveAttribute('href', /prompt\.md/);
+    await handoff.getByRole('button', { name: 'Copy prompt' }).click();
+    await expect(handoff.getByRole('status').filter({ hasText: 'Prompt copied' })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Give the headline more room');
 });
 
 test('a personal feedback link opens the requested mark and puts the reply on its thread', async ({ page, browser }) => {

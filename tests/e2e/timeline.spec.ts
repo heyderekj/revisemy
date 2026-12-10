@@ -13,7 +13,7 @@ test('a mark keeps a timeline of who did what, for the owner and a guest', async
     await note.getByPlaceholder(/Be specific/).fill('Button label is vague.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
-    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Ask for changes' }).click();
+    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Send to agent' }).click();
     await page.getByRole('button', { name: 'Send now' }).click();
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).status).toBe('changes_requested');
 

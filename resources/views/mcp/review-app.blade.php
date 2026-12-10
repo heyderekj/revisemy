@@ -438,13 +438,18 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <template x-if="!deciding">
                             <div class="contents">
+                                {{-- As on the web: with open marks, sending them leads and Approve steps back. --}}
                                 <button type="button" class="inline-flex h-8 items-center btn-lit rounded-full px-3 text-sm font-medium disabled:opacity-50"
+                                    x-show="openMarkCount() > 0" :disabled="busy" @click="startDecision('changes_requested')"
+                                    title="Ask for changes and hand your marks to your agent">Send to your agent</button>
+                                <button type="button" class="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium disabled:opacity-50"
+                                    :class="openMarkCount() > 0 ? 'bg-chip text-zinc-800 transition hover:bg-chip-hover' : 'btn-lit'"
                                     :disabled="busy" @click="startDecision('approved')">Approve</button>
                                 <button type="button" class="inline-flex h-8 items-center rounded-full bg-chip px-3 text-sm font-medium text-zinc-800 transition hover:bg-chip-hover disabled:opacity-50"
-                                    :disabled="busy" @click="startDecision('changes_requested')">Changes</button>
-                                {{-- The handoff beside the decision, as at the foot of the web's marks drawer. --}}
-                                <button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
-                                    x-show="openMarkCount() > 0" :disabled="briefBusy" @click="copyBrief()">Copy as prompt</button>
+                                    x-show="openMarkCount() === 0" :disabled="busy" @click="startDecision('changes_requested')">Ask for changes</button>
+                                {{-- The prompt for another agent, as in the web's Send to your agent sheet. --}}
+                                <button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-full bg-chip px-3 text-sm font-medium text-zinc-800 transition hover:bg-chip-hover disabled:opacity-50"
+                                    x-show="openMarkCount() > 0" :disabled="briefBusy" @click="copyBrief()">Copy prompt</button>
                             </div>
                         </template>
                         {{-- The web's few seconds to take a decision back, here too. --}}

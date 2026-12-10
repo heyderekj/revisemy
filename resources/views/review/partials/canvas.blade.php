@@ -1201,12 +1201,16 @@
                         if (e?.target?.closest?.('.rm-note-composer')) return;
                         this.place();
                     },
-                    focusNote() {
+                    {{-- Until the note has the keys, typing reaches the page and its
+                         shortcuts (A approves). The panel can still be hidden while it
+                         places, or be morphed by Livewire, so keep trying for a moment. --}}
+                    focusNote(attempts = 0) {
                         if (this.mobile()) return;
-                        this.$nextTick(() => {
-                            this.$refs.note?.focus?.();
-                            const el = this.$refs.note?.querySelector?.('textarea') || this.$refs.note;
-                            el?.focus?.();
+                        requestAnimationFrame(() => {
+                            const el = this.$refs.note?.querySelector?.('textarea');
+                            if (! el || ! document.contains(el)) return;
+                            if (document.activeElement !== el && ! this.$refs.panel?.contains(document.activeElement)) el.focus({ preventScroll: true });
+                            if (document.activeElement !== el && ! this.$refs.panel?.contains(document.activeElement) && attempts < 30) this.focusNote(attempts + 1);
                         });
                     }
                 }"

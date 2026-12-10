@@ -18,7 +18,7 @@
     <p class="text-xs text-muted-foreground" x-show="guestLinkAvailable && payload.guest_access?.until"
         x-text="'Available until ' + guestLinkExpiry()"></p>
     <p class="text-xs text-muted-foreground" role="status" x-show="shareStatus" x-text="shareStatus"></p>
-    {{-- Copy as prompt, as on the web (review.partials.prompt-export): the
+    {{-- Copy as prompt, as in the web's Send to your agent sheet (components/handoff-actions): the
          open marks for another coding agent, from the app-only get_mark_brief. --}}
     <div class="space-y-2 border-t border-border pt-2" x-show="openMarkCount() > 0">
         <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
