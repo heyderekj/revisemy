@@ -26,11 +26,13 @@ class PageCaptureService
      *
      * @return array{shots: list<array{binary: string, meta: array<string, mixed>, elements?: array<string, mixed>|null, html?: string|null}>, dom: string|null}
      */
-    public function capturePage(string $url, ?Review $parent = null): array
+    public function capturePage(string $url, ?Review $parent = null, ?array $sizes = null): array
     {
-        $viewports = $this->viewports();
+        $viewports = $this->viewports($sizes);
         if ($parent && ! $parent->isExpired() && $parent->page_url === $url) {
-            $profiles = $parent->screenshots->pluck('meta.capture_profile')->filter()->values()->all();
+            $profiles = $parent->screenshots->pluck('meta.capture_profile')->filter()
+                ->filter(fn ($profile) => is_array($profile) && self::isSize($profile, $sizes))
+                ->values()->all();
             $viewports = $profiles ?: $viewports;
         }
         $shots = $this->requireDriver()->captureUrl($url, $viewports);
@@ -133,13 +135,36 @@ class PageCaptureService
         }
     }
 
+    /** The sizes an agent can ask for, by the name people use for them. */
+    public const SIZES = ['desktop', 'tablet', 'phone'];
+
+    /**
+     * Whether a viewport is one of the asked-for sizes (all when null). A
+     * viewport's size is its device: desktop, tablet or phone.
+     *
+     * @param  array<string, mixed>  $viewport
+     * @param  list<string>|null  $sizes
+     */
+    public static function isSize(array $viewport, ?array $sizes): bool
+    {
+        if ($sizes === null || $sizes === []) {
+            return true;
+        }
+
+        $device = (string) ($viewport['device'] ?? (($viewport['mobile'] ?? false) ? 'phone' : 'desktop'));
+
+        return in_array($device, $sizes, true);
+    }
+
     /**
      * Configured viewports, each [width, height] plus optional 'dpr',
      * 'mobile' (touch, mobile user agent, isMobile) and 'device' keys.
+     * With $sizes, only those sizes, in the configured order.
      *
+     * @param  list<string>|null  $sizes
      * @return list<array{width: int, height: int, label: string, dpr: int|null, mobile: bool, device: string}>
      */
-    public function viewports(): array
+    public function viewports(?array $sizes = null): array
     {
         $configured = (array) config('revisemy.capture.viewports', [
             'desktop' => [1280, 800, 'dpr' => 2],
@@ -167,7 +192,7 @@ class PageCaptureService
             ]);
         }
 
-        return $viewports;
+        return array_values(array_filter($viewports, fn (array $viewport) => self::isSize($viewport, $sizes)));
     }
 
     protected function requireDriver(): CaptureDriver

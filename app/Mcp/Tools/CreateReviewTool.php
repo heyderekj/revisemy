@@ -75,6 +75,8 @@ class CreateReviewTool extends Tool
             'image_details.*.elements' => 'nullable',
             'image_details.*.state' => 'nullable|string|max:80',
             'capture_url' => 'nullable|boolean',
+            'sizes' => 'nullable|array|min:1|max:3',
+            'sizes.*' => 'string|in:desktop,tablet,phone',
             'pdf' => 'nullable|string',
             'html' => 'nullable|string|max:500000',
         ], [
@@ -181,7 +183,12 @@ class CreateReviewTool extends Tool
                 ->max(5)
                 ->description('Optional, one per image in the same order. dpr: device pixels per CSS px (2 for a retina screenshot). elements: the result of running '.url('/capture/elements.js').' with page.evaluate in the browser that took the screenshot, right after a full-page shot at the top of the page. state: the same name on each pass lets the person compare. For menus, forms and signed-in pages, '.url('/capture/states.mjs').' captures named states from an existing Playwright or Puppeteer page.'),
             'capture_url' => $schema->boolean()
-                ->description('Capture page_url on ReviseMy\'s servers at desktop, tablet and phone sizes, sharp at 2×. Public URLs only. If capture is unavailable or fails, the error names [capture_not_configured] or [capture_provider_failed], and images is the fallback.'.$this->cost('capture_url')),
+                ->description('Capture page_url on ReviseMy\'s servers at desktop, tablet and phone sizes (or those named in sizes), sharp at 2×. Public URLs only. If capture is unavailable or fails, the error names [capture_not_configured] or [capture_provider_failed], and images is the fallback.'.$this->cost('capture_url')),
+            'sizes' => $schema->array()
+                ->items($schema->string()->enum(['desktop', 'tablet', 'phone']))
+                ->min(1)
+                ->max(3)
+                ->description('With capture_url, which sizes to capture: desktop, tablet, phone. All three when left out. Fewer sizes capture faster; a follow-up pass on the same page keeps the sizes it asks for.'),
             'pdf' => $schema->string()
                 ->description('A PDF as an https URL or base64, up to 20 MB and 150 pages. The review opens it as searchable pages the person can mark. type defaults to presentation.'.$this->cost('pdf')),
             'html' => $schema->string()
