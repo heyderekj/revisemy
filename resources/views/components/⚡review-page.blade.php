@@ -1166,6 +1166,52 @@ new class extends Component
         $this->loadReview();
     }
 
+    /** A guest finished: they say so, and the owner sees who and how much they left. */
+    public bool $guestFinished = false;
+
+    public function finishGuestPass(): void
+    {
+        abort_if($this->isOwner() || ! $this->review->allowsGuestAccess(), 404);
+
+        if (! $this->review->isOpenForFeedback()) {
+            return;
+        }
+
+        $this->guestName = FeedbackText::sanitizeName($this->guestName);
+        FeedbackText::throttleGuest($this->review->id);
+        $this->validate(['guestName' => FeedbackText::nameRules()], array_merge(FeedbackText::nameMessages('guestName'), [
+            'guestName.required' => 'Add your name so the owner knows who looked.',
+        ]));
+
+        $this->review->recordGuestFinish($this->guestName);
+        $this->guestFinished = true;
+        Flux::modal('guest-finish')->close();
+        $this->loadReview();
+    }
+
+    /**
+     * Guests who said they were done, newest first, for the owner.
+     *
+     * @return list<array{name: string, at: \Illuminate\Support\Carbon, suggestions: int}>
+     */
+    public function guestFinishes(): array
+    {
+        if (! $this->isOwner()) {
+            return [];
+        }
+
+        return collect($this->review->guest_finishes ?? [])
+            ->filter(fn ($finish) => is_array($finish) && is_string($finish['name'] ?? null))
+            ->map(fn (array $finish) => [
+                'name' => $finish['name'],
+                'at' => \Illuminate\Support\Carbon::parse($finish['at'] ?? now()),
+                'suggestions' => (int) ($finish['suggestions'] ?? 0),
+            ])
+            ->reverse()
+            ->values()
+            ->all();
+    }
+
     /**
      * The open marks as one prompt for any coding agent (MarkBrief), read
      * when the owner opens Copy as prompt rather than on every render.
