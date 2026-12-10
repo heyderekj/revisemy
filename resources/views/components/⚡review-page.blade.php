@@ -1451,15 +1451,15 @@ new class extends Component
             'decisionNote' => ['nullable', 'string', 'max:5000'],
         ]);
 
-        $awaitingAgent = $this->review->isAwaitingAgent();
+        $madeOnSite = $this->review->origin === Review::ORIGIN_WEB;
 
         app(ReviewService::class)->decide($this->review, $status, $this->decisionNote ?: null);
 
         $this->loadReview();
 
-        // Made on the site and no agent has it yet: the changes have nowhere
-        // to go until it's sent, so offer that now.
-        if ($awaitingAgent && $status === Review::STATUS_CHANGES_REQUESTED) {
+        // Made on the site, so no chat is waiting on it: either no agent has
+        // it yet, or the one that does may have finished. Offer the prompt.
+        if ($madeOnSite && $status === Review::STATUS_CHANGES_REQUESTED) {
             $this->dispatch('handoff-ready', asked: true);
         }
     }

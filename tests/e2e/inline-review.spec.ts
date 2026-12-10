@@ -51,7 +51,7 @@ test('the inline review hands the decision back to the chat', async ({ page }) =
 
     // One live copy: the older one folds away and points down the chat.
     await expect(older.getByText('continues further down the chat')).toBeVisible();
-    await expect(newer.getByRole('button', { name: 'Changes' })).toBeVisible();
+    await expect(newer.getByRole('button', { name: 'Send to your agent' })).toBeVisible();
     await expect(newer.getByText('continues further down the chat')).toHaveCount(0);
 
     // What the agent should know arrives without starting a turn.
@@ -61,14 +61,14 @@ test('the inline review hands the decision back to the chat', async ({ page }) =
     expect(context.params.content[0].text).toContain('1 open mark');
 
     // A decision waits with Undo, as on the web; Undo takes it back.
-    await newer.getByRole('button', { name: 'Changes' }).click();
+    await newer.getByRole('button', { name: 'Send to your agent' }).click();
     await expect(newer.getByText(/Sending changes in \d+s/)).toBeVisible();
     await newer.getByRole('button', { name: 'Undo' }).click();
-    await expect(newer.getByRole('button', { name: 'Changes' })).toBeVisible();
+    await expect(newer.getByRole('button', { name: 'Send to your agent' })).toBeVisible();
     expect((await (await api.get(`/api/reviews/${review.id}`)).json()).status).toBe('pending');
 
     // Deciding says so in the chat, once, as the person.
-    await newer.getByRole('button', { name: 'Changes' }).click();
+    await newer.getByRole('button', { name: 'Send to your agent' }).click();
     await newer.getByRole('button', { name: 'Send now' }).click();
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).status).toBe('changes_requested');
     await expect.poll(async () => (await sent('newer', 'ui/message')).length).toBe(1);
@@ -100,7 +100,7 @@ test('a host that never takes the message leaves the person a nudge', async ({ p
     test.slow();
     const { sent, newer } = await openInHost(page, 'Silent host', { silentMessage: true });
 
-    await newer.getByRole('button', { name: 'Changes' }).click();
+    await newer.getByRole('button', { name: 'Send to your agent' }).click();
     await newer.getByRole('button', { name: 'Send now' }).click();
     await expect.poll(async () => (await sent('newer', 'ui/message')).length).toBe(1);
     // The app gives the host eight seconds to answer.

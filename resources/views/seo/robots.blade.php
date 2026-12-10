@@ -1,6 +1,9 @@
 User-agent: *
 Allow: /
 Disallow: /r/
+# A review's prompt is meant for the chat its owner pastes it into, so an
+# agent that honours robots.txt can still open it. It is never indexed.
+Allow: /r/*/prompt.md
 
 # Explicitly allow major AI answer-engine crawlers (in addition to *).
 # These are allowed by default; listed for clarity and future policy control.

@@ -329,21 +329,21 @@ class SubmitReviewTest extends TestCase
 
         $this->get(route('reviews.show', $review->token))
             ->assertOk()
-            ->assertSee('Hand this to your agent')
-            ->assertSee('The first agent to open this link gets the review and its marks.')
+            ->assertSee('Send to your agent')
+            ->assertSee('Paste the prompt into any AI chat.')
             ->assertSee($prompt)
             ->assertSee(e('https://claude.ai/new?q='.rawurlencode($prompt)), false)
             ->assertSee(e('https://chatgpt.com/?q='.rawurlencode($prompt)), false)
             ->assertSee(e('https://cursor.com/link/prompt?text='.rawurlencode($prompt)), false)
-            ->assertSee('Your agent needs ReviseMy connected first.');
+            ->assertSee('to your agent and it can mark each fix done here as it goes');
 
         // A guest never sees it.
-        $this->get('/r/'.$review->share_token)->assertOk()->assertDontSee('Hand this to your agent');
+        $this->get('/r/'.$review->share_token)->assertOk()->assertDontSee('Send to your agent');
 
         $review->update(['handed_off_at' => now()]);
 
         $this->get(route('reviews.show', $review->token))
-            ->assertDontSee('Hand this to your agent')
+            ->assertDontSee('Paste the prompt into any AI chat.')
             ->assertSee('Your agent has this review');
 
         $review->update(['handed_off_to' => 'Claude']);

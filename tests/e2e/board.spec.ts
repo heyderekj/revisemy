@@ -14,7 +14,7 @@ test('what the agent resolved waits on the board until a person verifies it', as
     await note.getByPlaceholder(/Be specific/).fill('Button label is vague.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
-    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Ask for changes' }).click();
+    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Send to agent' }).click();
     await page.getByRole('button', { name: 'Send now' }).click();
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).status).toBe('changes_requested');
 
@@ -47,7 +47,7 @@ test('a mark moves on the board without dragging', async ({ page }) => {
     await note.getByPlaceholder(/Be specific/).fill('Logo is blurry.');
     await note.getByPlaceholder(/Be specific/).press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
     await expect(note).toBeHidden();
-    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Ask for changes' }).click();
+    await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Send to agent' }).click();
     await page.getByRole('button', { name: 'Send now' }).click();
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).status).toBe('changes_requested');
 
