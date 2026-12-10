@@ -500,14 +500,15 @@ new class extends Component
         @if ($total > 0)
             {{-- Keep the review action visible while the column tabs scroll on phones. --}}
             <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 pb-2 sm:px-6 xl:hidden">
-                <div class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Columns">
-                    <div class="flex w-max gap-1 rounded-xl bg-chip p-0.5">
+                {{-- All four columns fit a phone's width, so none hides off the edge. --}}
+                <div class="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Columns">
+                    <div class="grid min-w-max grid-cols-4 gap-0.5 rounded-xl bg-chip p-0.5 sm:w-max">
                         @foreach (\App\Models\Annotation::statusLabels() as $status => $label)
                             <button
                                 type="button"
                                 role="tab"
                                 data-col-tab
-                                class="flex h-9 items-center gap-1.5 rounded-[0.6rem] px-3 text-sm font-medium whitespace-nowrap transition-colors"
+                                class="flex h-9 items-center justify-center gap-1 rounded-[0.6rem] px-2 text-xs font-medium whitespace-nowrap transition-colors sm:gap-1.5 sm:px-3 sm:text-sm"
                                 x-bind:class="inView({{ $loop->index }}) ? 'bg-raised text-zinc-900 shadow-xs ring-1 ring-black/[0.06]' : 'text-zinc-500 hover:text-zinc-900'"
                                 x-bind:aria-selected="inView({{ $loop->index }}).toString()"
                                 x-on:click="goTo({{ $loop->index }})"

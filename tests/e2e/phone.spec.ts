@@ -113,6 +113,27 @@ test('feedback expands beneath the screenshot and minimizes when a mark opens @p
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeInViewport();
 });
 
+test('the open drawer can fill the screen and go back to half @phone', async ({ page }) => {
+    const { review } = await seedReview('Full drawer');
+    await page.goto(path(review.review_url));
+    await shotBox(page);
+
+    await page.getByRole('button', { name: 'Feedback', exact: true }).tap();
+    const drawer = page.locator('#rm-drawer');
+    const half = (await drawer.boundingBox())!.height;
+    // The canvas tools step aside while the drawer is up.
+    await expect(page.locator('[data-zoom-controls]')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Mark', exact: true })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Fill the screen' }).tap();
+    await expect.poll(async () => (await drawer.boundingBox())!.height).toBeGreaterThan(half * 1.5);
+    await page.getByRole('button', { name: 'Show the screenshot' }).tap();
+    await expect.poll(async () => Math.round((await drawer.boundingBox())!.height)).toBe(Math.round(half));
+
+    await page.getByRole('button', { name: 'Feedback', exact: true }).tap();
+    await expect(page.getByRole('button', { name: 'Mark', exact: true })).toBeVisible();
+});
+
 test('the phone shows the shot, not chrome @phone', async ({ page }) => {
     const { review } = await seedReview('Room to see');
     await page.goto(path(review.review_url));

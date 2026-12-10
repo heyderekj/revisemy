@@ -139,6 +139,17 @@ new class extends Component
         $this->token = $token;
         $this->loadReview();
 
+        // A phone opens on the phone-sized capture, when there is one, rather
+        // than a desktop page shrunk to fit. A ?mark= link keeps its own shot.
+        if ($this->openMarkId === null && $this->activeScreenshotIndex === 0 && $this->requestIsFromPhone()) {
+            $phone = $this->review->screenshots->values()
+                ->search(fn (Screenshot $shot) => strtok((string) ($shot->meta['viewport'] ?? ''), '-') === 'mobile');
+
+            if ($phone !== false) {
+                $this->activeScreenshotIndex = $phone;
+            }
+        }
+
         // A ?mark= link opens the mark with its reply box, as a click does.
         if ($this->openMarkId !== null && $this->review->allowsComments() && ($this->isOwner() || $this->review->allowsGuestAccess())) {
             $this->activeCommentMarkId = $this->openMarkId;
@@ -148,6 +159,16 @@ new class extends Component
             $this->showFeedbackRequests = true;
             $this->feedbackMarkId = $this->openMarkId;
         }
+    }
+
+    /** Client hints where the browser sends them, else the user agent's own word for a phone. */
+    protected function requestIsFromPhone(): bool
+    {
+        if (request()->header('Sec-CH-UA-Mobile') === '?1') {
+            return true;
+        }
+
+        return (bool) preg_match('/iPhone|iPod|Android.+Mobile|Windows Phone|Mobile Safari/i', (string) request()->userAgent());
     }
 
     public function hydrate(): void
@@ -1629,9 +1650,15 @@ new class extends Component
             Alpine.store('rmPanel', {
                 {{-- Only the compact panel collapses. On desktop, CSS keeps it docked. --}}
                 open: false,
+                {{-- Phones: the open drawer sits at half height, or fills the screen under the header. --}}
+                full: false,
+                compact() {
+                    return ! window.matchMedia('(min-width: 64rem)').matches;
+                },
                 minimize() {
-                    if (! this.open || window.matchMedia('(min-width: 64rem)').matches) return false;
+                    if (! this.open || ! this.compact()) return false;
                     this.open = false;
+                    this.full = false;
                     return true;
                 },
             });

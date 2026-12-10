@@ -19,6 +19,8 @@
     >
         @if ($quiet)
             @include('review.partials.status-icon')
+            {{-- The word too: an icon alone didn't say where the review stands. --}}
+            <span class="ms-0.5 truncate">{{ $tag['label'] }}</span>
         @else
             <x-signal-tag :tone="$tag['tone']">{{ $tag['label'] }}</x-signal-tag>
             @if ($review->isArchived())

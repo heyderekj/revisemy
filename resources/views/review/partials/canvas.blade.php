@@ -697,7 +697,14 @@
                     @if (($quality['message'] ?? null) || $approximate || $previousShot)
                         <div class="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pt-2 text-xs md:px-6">
                             @if (($quality['message'] ?? null) || $approximate)
-                                <p class="{{ ($quality['message'] ?? null) ? 'text-problem-ink' : 'text-muted-foreground' }}" role="status" x-show="!live">
+                                {{-- A partial capture is a caution, not a failure. On phones it keeps to one line until tapped, so the shot keeps the room. --}}
+                                <p @class([
+                                    'min-w-0 max-md:cursor-pointer',
+                                    'text-problem-ink' => ($quality['status'] ?? null) === 'failed',
+                                    'text-attention-ink' => ($quality['message'] ?? null) && ($quality['status'] ?? null) !== 'failed',
+                                    'text-muted-foreground' => ! ($quality['message'] ?? null),
+                                ]) role="status" x-show="!live"
+                                    x-data="{ more: false }" x-on:click="more = ! more" x-bind:class="! more && 'max-md:line-clamp-1'">
                                     {{ $quality['message'] ?? '' }}
                                     @if ($approximate)
                                         <span>Element positions came from a separate page load. Mark an area directly.</span>
@@ -740,7 +747,8 @@
                     <div x-show="!comparing || live" @class([
                         'relative flex min-h-0 flex-1 flex-col',
                     ])>
-                        <div data-zoom-controls x-show="!live && @js(! $shot->captureFailed())" class="absolute bottom-3 left-3 z-30 flex items-center gap-0.5 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur md:left-1/2 md:-translate-x-1/2">
+                        {{-- Touch: put away while the feedback drawer is up, where it sat on the marks. Fingers pinch to zoom. --}}
+                        <div data-zoom-controls x-show="!live && @js(! $shot->captureFailed()) && ! (coarse && $store.rmPanel.open)" class="absolute bottom-3 left-3 z-30 flex items-center gap-0.5 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur md:left-1/2 md:-translate-x-1/2">
                             <template x-if="elements">
                                 <div class="flex items-center">
                                     <button
@@ -796,7 +804,7 @@
                             <button
                                 type="button"
                                 data-mark-toggle
-                                x-show="coarse && !live && @js(! $shot->captureFailed())"
+                                x-show="coarse && !live && @js(! $shot->captureFailed()) && ! $store.rmPanel.open"
                                 x-cloak
                                 class="absolute right-3 bottom-3 z-30 inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold shadow-md shadow-black/[0.12] transition-colors"
                                 x-bind:class="marking ? 'bg-foreground text-background' : 'bg-key text-accent-contrast'"
