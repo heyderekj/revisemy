@@ -156,8 +156,7 @@ class CopyAsPromptTest extends TestCase
         [, $review] = $this->reviewWithMarks();
         $prompt = 'Read my design review at '.route('reviews.prompt', ['token' => $review->token]).' and work through the marks in it.';
 
-        $this->get(route('reviews.show', $review->token))
-            ->assertOk()
+        Livewire::test('review-page', ['token' => $review->token])
             ->assertSee('Send to agent')
             ->assertSee(e('https://claude.ai/new?q='.rawurlencode($prompt)), false);
     }
