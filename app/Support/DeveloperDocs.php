@@ -29,13 +29,13 @@ final class DeveloperDocs
     /** The address the examples are written against. */
     protected const HOSTED = 'https://revisemy.com';
 
-    /** @var list<array{slug: string, path: string, title: string, nav: string, description: string, order: int, icon: string, file: string}>|null */
+    /** @var list<array{slug: string, path: string, title: string, nav: string, description: string, order: int, icon: string, group: string, file: string}>|null */
     protected static ?array $pages = null;
 
     /**
      * Every doc, index first, in reading order.
      *
-     * @return list<array{slug: string, path: string, title: string, nav: string, description: string, order: int, icon: string, file: string}>
+     * @return list<array{slug: string, path: string, title: string, nav: string, description: string, order: int, icon: string, group: string, file: string}>
      */
     public static function pages(): array
     {
@@ -52,6 +52,7 @@ final class DeveloperDocs
                     'description' => $meta['description'] ?? '',
                     'order' => (int) ($meta['order'] ?? 99),
                     'icon' => $meta['icon'] ?? 'document',
+                    'group' => $meta['group'] ?? 'Agents and developers',
                     'file' => self::DIRECTORY.'/'.$slug.'.md',
                 ];
             })
@@ -61,7 +62,7 @@ final class DeveloperDocs
     }
 
     /**
-     * @return array{slug: string, path: string, title: string, nav: string, description: string, order: int, icon: string, file: string}|null
+     * @return array{slug: string, path: string, title: string, nav: string, description: string, order: int, icon: string, group: string, file: string}|null
      */
     public static function find(string $slug): ?array
     {

@@ -14,34 +14,40 @@ class SiteNavTest extends TestCase
 
     public function test_every_browsable_page_carries_the_site_nav(): void
     {
-        foreach (['/board', '/for', '/for/websites', '/alternatives', '/alternatives/marker-io', '/connectors', '/docs', '/docs/mcp', '/privacy', '/terms', '/reviews'] as $path) {
+        foreach (['/', '/board', '/for', '/for/websites', '/alternatives', '/alternatives/marker-io', '/connectors', '/docs', '/docs/mcp', '/privacy', '/terms', '/reviews'] as $path) {
             $this->get($path)
                 ->assertOk()
                 ->assertSee('aria-label="Site"', false)
-                ->assertSee('href="/#how"', false)
-                ->assertSee('href="/#review-skills"', false)
+                ->assertSee('href="/docs"', false)
+                ->assertSee('href="/#pricing"', false)
                 ->assertSee('href="/connectors"', false);
         }
     }
 
-    public function test_the_homepage_nav_jumps_within_the_page(): void
+    public function test_the_homepage_keeps_its_sections_in_reading_order(): void
     {
         $this->get('/')
             ->assertOk()
-            ->assertSeeText('On this page')
-            ->assertSee('href="#how"', false)
-            ->assertSee('href="#review-skills"', false)
-            ->assertSeeInOrder(['id="how"', 'id="review-skills"', 'id="agents"'], false)
-            ->assertDontSee('href="/#how"', false);
+            ->assertSeeInOrder(['id="how"', 'id="who"', 'id="agents"', 'id="setup"', 'id="pricing"', 'id="faq"', 'id="open-source"'], false);
+    }
+
+    public function test_the_docs_share_one_sidebar_for_everyone(): void
+    {
+        $this->get('/docs/webhooks')
+            ->assertOk()
+            ->assertSee('aria-label="Docs"', false)
+            ->assertSeeInOrder(['Get started', 'Giving feedback', 'For agencies', 'Agents and developers', 'Help'])
+            ->assertSee('href="/guest-links"', false)
+            ->assertSee('href="/docs/developers"', false);
     }
 
     public function test_the_current_section_is_marked(): void
     {
-        $this->get('/for/websites')
-            ->assertSee('href="/for"', false)
+        $this->get('/docs/webhooks')
+            ->assertSee('href="/docs/webhooks"', false)
             ->assertSee('aria-current="page"', false);
 
-        $this->get('/alternatives/marker-io')
+        $this->get('/docs')
             ->assertSee('aria-current="page"', false);
     }
 

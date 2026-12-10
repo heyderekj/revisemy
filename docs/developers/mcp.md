@@ -1,7 +1,7 @@
 ---
 title: MCP server
 description: The address, how clients connect, what they can discover, and every tool your agent can call, generated from the server itself.
-order: 3
+order: 4
 icon: puzzle-piece
 ---
 

@@ -324,6 +324,13 @@
         animation: rm-fade-up 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
     }
 
+    /* Dots in the ink of whatever sits on top, for coloured grounds like the yellow hero. */
+    .rm-dot-ink {
+        background-image: radial-gradient(circle at center, color-mix(in srgb, currentColor 12%, transparent) 1px, transparent 1.4px);
+        background-size: 14px 14px;
+        background-position: 7px 7px;
+    }
+
     /* The stage under <x-review-mock>: a card with a quiet dot grid. */
     .rm-dot-grid {
         background-image: radial-gradient(circle at center, var(--color-border-strong) 1px, transparent 1.2px);

@@ -1,7 +1,7 @@
 ---
 title: REST API
 description: The same reviews over plain HTTP, for scripts and CI. Every endpoint, with a curl example.
-order: 5
+order: 6
 icon: command-line
 ---
 

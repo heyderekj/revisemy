@@ -16,10 +16,8 @@
     :keywords="['design review', 'website feedback', 'mark up a screenshot', 'review a PDF', 'email review', 'AI agent']"
     schema="page"
 >
-    <x-site-shell>
+    <x-site-shell :cta="false">
         <x-home-section first>
-            <div class="hidden h-8 lg:block" aria-hidden="true"></div>
-
             <div class="rm-fade-up max-w-xl lg:mt-6">
                 <h1 class="text-[clamp(2rem,5vw,2.75rem)] font-semibold leading-[1.08] tracking-tight text-zinc-900">Start a review</h1>
                 <p class="mt-5 text-[15px] leading-relaxed text-pretty text-zinc-600 sm:text-base">
