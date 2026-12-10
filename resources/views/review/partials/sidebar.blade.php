@@ -121,6 +121,17 @@
 
         <div x-ref="feedbackList" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 [scroll-padding-block:0.75rem]">
             <section id="feedback-marks" role="tabpanel" aria-labelledby="feedback-tab-marks" tabindex="0" data-panel="marks" x-show="tab === 'marks'">
+                {{-- Guests who said they were done with the guest link. --}}
+                @foreach (array_slice($this->guestFinishes(), 0, 3) as $finish)
+                    <p class="mb-2 flex items-center gap-1.5 rounded-xl bg-well px-2.5 py-2 text-xs text-muted-foreground" data-guest-finish title="{{ $finish['at']->toDayDateTimeString() }}">
+                        <flux:icon.check-circle variant="micro" class="size-4 shrink-0 text-done-ink" />
+                        <span class="min-w-0 flex-1"><span class="font-medium text-foreground">{{ $finish['name'] }}</span> is done · {{ $finish['at']->diffForHumans(short: true) }}</span>
+                        @if ($finish['suggestions'] > 0)
+                            <button type="button" class="link shrink-0 text-xs" x-on:click="selectTab('hints')">{{ $finish['suggestions'] }} {{ Str::plural('suggestion', $finish['suggestions']) }}</button>
+                        @endif
+                    </p>
+                @endforeach
+
                 @if ($awaitingCount > 0)
                     <div class="mb-3 flex items-center gap-2 rounded-xl bg-done-soft p-2.5">
                         <p class="flex-1 text-xs text-done-ink">{{ $awaitingCount }} {{ Str::plural('mark', $awaitingCount) }} ready to verify.</p>
@@ -308,5 +319,7 @@
 
     @if ($mode === 'owner')
         @include('review.partials.review-actions')
+    @else
+        @include('review.partials.guest-actions')
     @endif
 </aside>

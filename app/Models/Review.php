@@ -121,7 +121,33 @@ class Review extends Model
             'handed_off_at' => 'datetime',
             'comments_enabled' => 'boolean',
             'pass' => 'integer',
+            'guest_finishes' => 'array',
         ];
+    }
+
+    /** Guests who said they were done, newest last. Kept short: a review is not a guest book. */
+    public const GUEST_FINISHES_KEPT = 20;
+
+    /**
+     * A guest's "I'm done": their name, when, and how many suggestions they
+     * left on this pass. A second finish from the same name replaces the first.
+     */
+    public function recordGuestFinish(string $name): void
+    {
+        $suggestions = Finding::query()
+            ->whereIn('screenshot_id', $this->screenshots()->select('id'))
+            ->where('source', Finding::SOURCE_GUEST)
+            ->where('author', $name)
+            ->count();
+
+        $finishes = collect($this->guest_finishes ?? [])
+            ->reject(fn (array $finish) => strcasecmp((string) ($finish['name'] ?? ''), $name) === 0)
+            ->push(['name' => $name, 'at' => now()->toIso8601String(), 'suggestions' => $suggestions])
+            ->take(-self::GUEST_FINISHES_KEPT)
+            ->values()
+            ->all();
+
+        $this->forceFill(['guest_finishes' => $finishes])->save();
     }
 
     protected static function booted(): void

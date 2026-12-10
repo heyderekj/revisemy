@@ -159,5 +159,25 @@
                 </div>
             @endif
         </div>
+        {{-- A guest arriving from a link: what this is and what to do, once. --}}
+        @if ($mode === 'guest' && $review->allowsGuestAccess() && $review->isOpenForFeedback())
+            <div
+                x-data="{ shown: (() => { try { return ! localStorage.getItem(@js('rm-guest-welcome-'.$review->public_id)); } catch (e) { return true; } })() }"
+                x-show="shown"
+                x-cloak
+                class="mx-3 mb-2 flex items-start gap-2 rounded-xl bg-raised px-3 py-2 text-sm ring-1 ring-border md:mx-6"
+                data-guest-welcome
+            >
+                <p class="min-w-0 flex-1 text-pretty text-muted-foreground">
+                    <span class="font-medium text-foreground">You’re invited to give feedback.</span>
+                    Point at anything that needs work, then choose I’m done.
+                </p>
+                <button type="button" class="-mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-chip hover:text-foreground"
+                    aria-label="Dismiss"
+                    x-on:click="shown = false; try { localStorage.setItem(@js('rm-guest-welcome-'.$review->public_id), '1') } catch (e) {}">
+                    <flux:icon.x-mark variant="micro" class="size-4" />
+                </button>
+            </div>
+        @endif
     </header>
     @endif
