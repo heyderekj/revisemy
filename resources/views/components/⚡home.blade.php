@@ -18,7 +18,7 @@ new class extends Component
         $plusCredits = (int) config('billing.plans.pro.credits', 150);
         $freeRetention = (int) config('billing.plans.free.review_retention_days', 7);
         $plusRetention = (int) config('billing.plans.pro.review_retention_days', 90);
-        $plusPrice = (int) config('billing.plans.pro.price_usd', 9);
+        $plusPrice = (int) config('billing.plans.pro.price_usd', 10);
         $freeRenews = (bool) config('billing.plans.free.renews', true);
         $pack = collect(config('billing.packs', []))->first();
         $heading = 'text-[clamp(1.625rem,3.2vw,2rem)] font-semibold leading-[1.15] tracking-tight text-zinc-900';

@@ -33,7 +33,7 @@ class FathomEventsTest extends TestCase
     {
         $this->get('/billing/success?checkout_id='.self::CHECKOUT.'&product=plus')
             ->assertOk()
-            ->assertSee("fathom.trackEvent('Plus purchased', { _value: 900 })", false)
+            ->assertSee("fathom.trackEvent('Plus purchased', { _value: 1000 })", false)
             ->assertSee("'rm-fathom:".self::CHECKOUT."'", false);
     }
 
@@ -48,7 +48,7 @@ class FathomEventsTest extends TestCase
     {
         $this->get('/billing/success?checkout_id='.self::CHECKOUT.'&product=plus&value=1&_value=1&amount=1')
             ->assertOk()
-            ->assertSee("fathom.trackEvent('Plus purchased', { _value: 900 })", false)
+            ->assertSee("fathom.trackEvent('Plus purchased', { _value: 1000 })", false)
             ->assertDontSee('_value: 1 ', false);
     }
 

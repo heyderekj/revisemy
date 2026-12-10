@@ -127,11 +127,11 @@
                             [
                                 '@type' => 'Offer',
                                 'name' => 'Plus',
-                                'price' => (string) (int) config('billing.plans.pro.price_usd', 9),
+                                'price' => (string) (int) config('billing.plans.pro.price_usd', 10),
                                 'priceCurrency' => 'USD',
                                 'priceSpecification' => [
                                     '@type' => 'UnitPriceSpecification',
-                                    'price' => (string) (int) config('billing.plans.pro.price_usd', 9),
+                                    'price' => (string) (int) config('billing.plans.pro.price_usd', 10),
                                     'priceCurrency' => 'USD',
                                     'billingDuration' => 'P1M',
                                 ],
