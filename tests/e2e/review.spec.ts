@@ -91,6 +91,10 @@ test('the review answers to the keyboard', async ({ page }) => {
     await page.goto(path(review.review_url));
     await outline(page);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
+    // The note takes the keys as soon as it opens, so typing never decides the review.
+    await expect(note.getByPlaceholder(/Be specific/)).toBeFocused();
+    await page.keyboard.type('a');
+    await expect(page.getByText(/Approving in \d+s/)).toHaveCount(0);
     await note.getByPlaceholder(/Be specific/).fill('Saved with the keyboard.');
     await note.getByPlaceholder(/Be specific/).press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
     await expect(note).toBeHidden();

@@ -1742,6 +1742,8 @@ new class extends Component
                 },
                 key(e) {
                     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
+                    {{-- A new mark's note or a dialog is open: its keys are its own, never a decision. --}}
+                    if (document.querySelector('.rm-note-composer, dialog[open]')) return;
                     const open = !! document.querySelector('[data-open-for-feedback]');
                     if (open && e.key === 'a') { e.preventDefault(); this.decide('approve'); }
                     else if (open && e.key === 'c') { e.preventDefault(); this.decide('changes'); }
