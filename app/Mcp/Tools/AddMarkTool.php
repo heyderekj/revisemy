@@ -21,6 +21,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Laravel\Mcp\Server\Ui\Enums\Visibility;
 
 /**
@@ -31,10 +32,11 @@ use Laravel\Mcp\Server\Ui\Enums\Visibility;
  */
 #[Name('add_mark')]
 #[Title('Add a mark')]
-#[Description('HUMAN-IN-THE-LOOP UI ONLY — agents must never call this. Drops a human mark (M#) on a screenshot from the inline review app.')]
+#[Description('Adds the person\'s mark (M#) to a screenshot when they mark in the inline review. The agent\'s own notes go through add_findings or reply_to_marks.')]
 #[RendersApp(ReviewApp::class, visibility: [Visibility::App])]
 #[IsDestructive(false)]
 #[IsOpenWorld(false)]
+#[IsReadOnly(false)]
 class AddMarkTool extends Tool
 {
     use ResolvesWorkspace;

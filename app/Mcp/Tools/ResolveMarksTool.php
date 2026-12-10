@@ -18,13 +18,15 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('resolve_marks')]
 #[Title('Report progress on marks')]
-#[Description('Report progress on human marks while fixing them: set each mark to in_progress or resolved (with a short note on what you changed). When resolving, optionally attach after_image — a screenshot of the fixed area — so the human sees a before/after. Verifying stays the human\'s job — never claim a mark is done for them.')]
+#[Description('Report progress on human marks while fixing them: set each mark to in_progress or resolved (with a short note on what you changed). When resolving, optionally attach after_image — a screenshot of the fixed area — so the human sees a before/after. Verifying stays with the person.')]
 #[IsDestructive(false)]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
+#[IsReadOnly(false)]
 class ResolveMarksTool extends Tool
 {
     use ResolvesWorkspace;

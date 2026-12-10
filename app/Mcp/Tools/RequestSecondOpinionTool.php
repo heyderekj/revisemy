@@ -16,13 +16,15 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('request_second_opinion')]
 #[Title('Ask for a second opinion')]
-#[Description('Re-queue the Cloud second-opinion job (free checklist + optional OpenAI vision) for a review. Findings are suggestions only and never change review status.')]
+#[Description('Runs the second opinion on a review again: the free checklist, plus a vision pass when the server has a vision model set up. Findings are suggestions and never change the review\'s status.')]
 #[IsDestructive(false)]
 #[IsIdempotent]
 #[IsOpenWorld]
+#[IsReadOnly(false)]
 class RequestSecondOpinionTool extends Tool
 {
     use ResolvesWorkspace;

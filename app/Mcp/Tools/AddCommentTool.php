@@ -21,6 +21,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Laravel\Mcp\Server\Ui\Enums\Visibility;
 
 /**
@@ -30,10 +31,11 @@ use Laravel\Mcp\Server\Ui\Enums\Visibility;
  */
 #[Name('add_comment')]
 #[Title('Comment on a mark')]
-#[Description('HUMAN-IN-THE-LOOP UI ONLY — agents must never call this; use reply_to_marks. Posts the owner\'s comment on a mark from the inline review app.')]
+#[Description('Posts the person\'s comment on a mark from the inline review. The agent\'s replies go through reply_to_marks.')]
 #[RendersApp(ReviewApp::class, visibility: [Visibility::App])]
 #[IsDestructive(false)]
 #[IsOpenWorld(false)]
+#[IsReadOnly(false)]
 class AddCommentTool extends Tool
 {
     use ResolvesWorkspace;

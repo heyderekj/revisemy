@@ -19,15 +19,17 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Laravel\Mcp\Server\Ui\Enums\Visibility;
 
 #[Name('set_comment_reaction')]
 #[Title('React to a comment')]
-#[Description('HUMAN-IN-THE-LOOP UI ONLY — agents must never call this. Sets or removes the owner’s reaction to a comment from the inline review.')]
+#[Description('Sets or removes the person’s reaction to a comment from the inline review.')]
 #[RendersApp(ReviewApp::class, visibility: [Visibility::App])]
 #[IsDestructive(false)]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
+#[IsReadOnly(false)]
 class SetCommentReactionTool extends Tool
 {
     use ResolvesWorkspace;

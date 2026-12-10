@@ -15,12 +15,14 @@ use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('add_findings')]
 #[Title('Add hints')]
 #[Description('Act as a design-reviewer subagent: push suggestion/a11y/polish findings into an open review for the human to see alongside their marks. Never use must-fix — human marks stay authoritative.')]
 #[IsDestructive(false)]
 #[IsOpenWorld(false)]
+#[IsReadOnly(false)]
 class AddFindingsTool extends Tool
 {
     use ResolvesWorkspace;

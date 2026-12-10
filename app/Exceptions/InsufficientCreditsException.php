@@ -3,9 +3,11 @@
 namespace App\Exceptions;
 
 use App\Models\Workspace;
+use App\Services\CreditsService;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class InsufficientCreditsException extends Exception
 {
@@ -43,6 +45,40 @@ class InsufficientCreditsException extends Exception
             $this->remaining,
             $grant,
         );
+    }
+
+    /**
+     * For hosts that keep billing out of apps (App\Support\McpHost): no
+     * plans, prices or checkout, only when reviews come back.
+     */
+    public function refillMessage(): string
+    {
+        $ends = app(CreditsService::class)->summary($this->workspace)['credits_period_ends_at'] ?? null;
+        $when = $ends ? 'on '.Carbon::parse($ends)->format('F j') : 'next month';
+
+        return sprintf(
+            '[insufficient_credits] This workspace has used its reviews for now (this one needs %d credit%s, %d left). They refill %s.',
+            $this->required,
+            $this->required === 1 ? '' : 's',
+            $this->remaining,
+            $when,
+        );
+    }
+
+    /**
+     * Without the upgrade hint, for the same hosts as refillMessage().
+     *
+     * @return array<string, mixed>
+     */
+    public function refillPayload(): array
+    {
+        return [
+            'error' => 'insufficient_credits',
+            'message' => $this->refillMessage(),
+            'required' => $this->required,
+            'credits_remaining' => $this->remaining,
+            'next_action' => 'wait_for_refill',
+        ];
     }
 
     /**

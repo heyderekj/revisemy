@@ -15,13 +15,15 @@ use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use RuntimeException;
 
 #[Name('create_checkout')]
 #[Title('Buy credits or Plus')]
-#[Description('Start a checkout link for the human: product "plus" (default — Plus subscription, monthly credits) or "credits_100" (one-time 100-credit pack for $10 that never expires; works on Try or Plus). If the workspace is already on Plus, use credits_100. Immediately paste share_markdown / checkout_url into chat (never only say “finish payment in the browser”).')]
+#[Description('Start a checkout link for the human: product "plus" (default — Plus subscription, monthly credits) or "credits_100" (one-time 100-credit pack for $10 that never expires; works on Try or Plus). If the workspace is already on Plus, use credits_100. Returns checkout_url and share_markdown, a link for the person to open and pay.')]
 #[IsDestructive(false)]
 #[IsOpenWorld]
+#[IsReadOnly(false)]
 class CreateCheckoutTool extends Tool
 {
     use ResolvesWorkspace;

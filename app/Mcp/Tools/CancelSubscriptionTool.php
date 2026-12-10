@@ -14,6 +14,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use RuntimeException;
 
 #[Name('cancel_subscription')]
@@ -21,6 +22,7 @@ use RuntimeException;
 #[Description('Cancel Plus for this workspace (stops renewal; keeps Plus until the current period ends, then Try with leftover credits only — no new grant). Requires confirm:true after the human asks to cancel. Purchased pack credits are kept. For payment-method or receipt changes, use create_portal instead.')]
 #[IsDestructive]
 #[IsOpenWorld]
+#[IsReadOnly(false)]
 class CancelSubscriptionTool extends Tool
 {
     use ResolvesWorkspace;
@@ -71,7 +73,7 @@ class CancelSubscriptionTool extends Tool
     {
         return [
             'confirm' => $schema->boolean()
-                ->description('Must be true. Only set after the human explicitly asks to cancel Plus.'),
+                ->description('Must be true: confirms the person asked to cancel Plus.'),
         ];
     }
 }

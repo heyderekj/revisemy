@@ -12,6 +12,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
@@ -20,6 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('List recent design reviews for this try token only, newest first (20). Returns pass #, status, next_action, archived, and outstanding / awaiting-verification counts — not full work packets. Archived reviews are left out unless include_archived is true; status narrows to one status. Call get_review for pins.')]
 #[IsReadOnly]
 #[IsOpenWorld(false)]
+#[IsDestructive(false)]
 class ListReviewsTool extends Tool
 {
     use ResolvesWorkspace;

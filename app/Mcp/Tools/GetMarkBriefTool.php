@@ -15,6 +15,8 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\RendersApp;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Laravel\Mcp\Server\Ui\Enums\Visibility;
 
@@ -25,9 +27,11 @@ use Laravel\Mcp\Server\Ui\Enums\Visibility;
  */
 #[Name('get_mark_brief')]
 #[Title('Copy marks as a prompt')]
-#[Description('HUMAN-IN-THE-LOOP UI ONLY — agents never need this; get_review already carries every mark. Returns the open marks as one prompt the human can paste into another coding agent.')]
+#[Description('Returns the open marks as one prompt the person can paste into another coding agent, for the inline review\'s Share menu. get_review already carries every mark.')]
 #[RendersApp(ReviewApp::class, visibility: [Visibility::App])]
 #[IsReadOnly]
+#[IsDestructive(false)]
+#[IsOpenWorld(false)]
 class GetMarkBriefTool extends Tool
 {
     use ResolvesWorkspace;

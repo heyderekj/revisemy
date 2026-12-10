@@ -16,6 +16,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
@@ -24,6 +25,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('Get relevant guidance before reviewing UI copy, typography, motion, or design variants. Infer the focus from the task, or pass a skill name if the user named one. Omit both to list available skills.')]
 #[IsReadOnly]
 #[IsOpenWorld]
+#[IsDestructive(false)]
 class GetReviewSkillTool extends Tool
 {
     public const ROUTING_GUIDANCE = 'For a review focused on wording or recovery messages, text rendering, motion, or comparing variants, call get_review_skill before choosing what evidence to gather. Infer focus as copy, typography, motion, or variants from the task. If the user names a skill, pass its name instead. Skip this call when there is no relevant focus. Use the guidance for the requested review and post only observed findings.';
