@@ -56,29 +56,46 @@
         },
     }"
     x-on:keydown.escape="if ($store.rmPanel.minimize()) { $event.stopPropagation(); $refs.feedbackToggle.focus(); }"
+    x-bind:style="$store.rmPanel.full && $store.rmPanel.open && $store.rmPanel.compact() ? 'max-height: 100%' : ''"
 >
     <h2 id="review-feedback-title" class="sr-only lg:not-sr-only lg:px-4 lg:pb-2 lg:pt-3 lg:text-base lg:font-semibold">Feedback</h2>
 
-    <button
-        type="button"
-        x-ref="feedbackToggle"
-        class="mx-auto flex min-h-11 w-full max-w-2xl shrink-0 items-center gap-2 px-4 py-1.5 text-left text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key lg:hidden"
-        aria-label="Feedback"
-        aria-expanded="false"
-        aria-controls="rm-drawer"
-        x-bind:aria-expanded="$store.rmPanel.open.toString()"
-        x-on:click="$store.rmPanel.open = ! $store.rmPanel.open"
-    >
-        <flux:icon.chat-bubble-left-right variant="micro" class="size-4 text-muted-foreground" />
-        Feedback
-        <span class="rounded-full bg-chip px-1.5 text-xs font-medium tabular-nums text-muted-foreground">{{ $rows->count() + $hintCount }}</span>
-        <flux:icon.chevron-up variant="micro" class="ml-auto size-4 text-muted-foreground" x-bind:class="$store.rmPanel.open && 'rotate-180'" />
-    </button>
+    <div class="mx-auto flex w-full max-w-2xl shrink-0 items-center lg:hidden">
+        <button
+            type="button"
+            x-ref="feedbackToggle"
+            class="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-4 py-1.5 text-left text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key lg:hidden"
+            aria-label="Feedback"
+            aria-expanded="false"
+            aria-controls="rm-drawer"
+            x-bind:aria-expanded="$store.rmPanel.open.toString()"
+            x-on:click="$store.rmPanel.open = ! $store.rmPanel.open; if (! $store.rmPanel.open) $store.rmPanel.full = false"
+        >
+            <flux:icon.chat-bubble-left-right variant="micro" class="size-4 text-muted-foreground" />
+            Feedback
+            {{-- People's marks and suggestions; the second opinion's hints wait on their own tab. --}}
+            <span class="rounded-full bg-chip px-1.5 text-xs font-medium tabular-nums text-muted-foreground">{{ $openRows->count() + $guestCount }}</span>
+            <flux:icon.chevron-up variant="micro" class="ml-auto size-4 text-muted-foreground" x-bind:class="$store.rmPanel.open && 'rotate-180'" />
+        </button>
+        <button
+            type="button"
+            x-show="$store.rmPanel.open"
+            x-cloak
+            class="mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key"
+            x-on:click="$store.rmPanel.full = ! $store.rmPanel.full"
+            x-bind:aria-label="$store.rmPanel.full ? 'Show the screenshot' : 'Fill the screen'"
+            aria-label="Fill the screen"
+        >
+            <flux:icon.arrows-pointing-out variant="micro" class="size-4" x-show="! $store.rmPanel.full" />
+            <flux:icon.arrows-pointing-in variant="micro" class="size-4" x-show="$store.rmPanel.full" x-cloak />
+        </button>
+    </div>
 
     <div
         id="rm-drawer"
         class="mx-auto flex h-[min(37svh,23rem)] min-h-0 w-full max-w-2xl flex-col max-lg:hidden lg:h-auto lg:max-w-none lg:flex-1"
         x-bind:class="{ 'max-lg:hidden': ! $store.rmPanel.open }"
+        x-bind:style="$store.rmPanel.full && $store.rmPanel.compact() ? 'height: 100svh' : ''"
     >
         <div class="flex shrink-0 border-b border-border px-4" role="tablist" aria-label="Feedback type" x-on:keydown="tabKeys($event)">
             @foreach (['marks' => [$mode === 'owner' ? 'My marks' : 'Owner marks', $rows->count()], 'hints' => [$mode === 'owner' ? 'Hints' : 'Suggestions', $hintCount], 'brief' => ['Brief', null]] as $name => [$label, $count])

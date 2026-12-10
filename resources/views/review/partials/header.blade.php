@@ -89,7 +89,8 @@
                             ])
                         >
                             <flux:icon.clock variant="micro" class="size-3.5" />
-                            <span>{{ $this->isOwner() ? 'Open until' : 'Guest access until' }} {{ $localDeadline->format('M j') }}</span>
+                            {{-- Phones keep just the date, so the status has room for its word. --}}
+                            <span><span class="max-sm:sr-only">{{ $this->isOwner() ? 'Open until' : 'Guest access until' }} </span>{{ $localDeadline->format('M j') }}</span>
                         </time>
                     @endif
                     @if ($this->isOwner())
@@ -105,8 +106,9 @@
                     @endif
                     {{-- The source, and for a live page the way back to it. --}}
                     @if ($siteUrl)
+                        {{-- Phones drop it when the title already names the site, so the status keeps its words. --}}
                         <a href="{{ $siteUrl }}" target="_blank" rel="noopener noreferrer"
-                            class="group inline-flex min-w-0 items-center gap-0.5 rounded transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-key"
+                            class="group {{ strcasecmp(trim($review->title), $domain) === 0 ? 'max-sm:hidden' : '' }} inline-flex min-w-0 items-center gap-0.5 rounded transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-key"
                             aria-label="Open live site: {{ $domain }}" title="Open {{ $review->page_url }}">
                             <span class="truncate">{{ $domain }}</span>
                             <flux:icon.arrow-up-right variant="micro" class="size-3 shrink-0 opacity-60 group-hover:opacity-100" />
