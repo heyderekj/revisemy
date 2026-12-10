@@ -1201,12 +1201,16 @@
                         if (e?.target?.closest?.('.rm-note-composer')) return;
                         this.place();
                     },
-                    focusNote() {
+                    {{-- Until the note has the keys, typing reaches the page and its
+                         shortcuts (A approves). The panel can still be hidden while it
+                         places, or be morphed by Livewire, so keep trying for a moment. --}}
+                    focusNote(attempts = 0) {
                         if (this.mobile()) return;
-                        this.$nextTick(() => {
-                            this.$refs.note?.focus?.();
-                            const el = this.$refs.note?.querySelector?.('textarea') || this.$refs.note;
-                            el?.focus?.();
+                        requestAnimationFrame(() => {
+                            const el = this.$refs.note?.querySelector?.('textarea');
+                            if (! el || ! document.contains(el)) return;
+                            if (document.activeElement !== el && ! this.$refs.panel?.contains(document.activeElement)) el.focus({ preventScroll: true });
+                            if (document.activeElement !== el && ! this.$refs.panel?.contains(document.activeElement) && attempts < 30) this.focusNote(attempts + 1);
                         });
                     }
                 }"
@@ -1281,7 +1285,6 @@
                             <div class="overflow-hidden rounded-xl border border-input bg-background focus-within:ring-2 focus-within:ring-key/40">
                                 <x-element-reference-chips :references="$draftBodyReferences" action="toggleDraftElementReference" class="px-2 pt-2" />
                                 <textarea wire:model="draftBody" rows="3" aria-label="Mark note" placeholder="Be specific — what feels off, and what would be better?"
-                                    x-init="if (! window.matchMedia('(pointer: coarse)').matches) $nextTick(() => $el.focus({ preventScroll: true }))"
                                     class="block w-full resize-y border-0 bg-transparent px-3 py-2 text-base text-zinc-800 outline-none placeholder:text-zinc-500 sm:text-sm"
                                     @if ($mode === 'owner')
                                         x-on:input="if (! manualType) $wire.draftSeverity = window.rmSuggestMarkType($event.target.value)"
