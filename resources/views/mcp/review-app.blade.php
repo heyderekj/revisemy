@@ -1141,6 +1141,13 @@
 
             shotLabel(shot, i) {
                 if (shot.label) return shot.label;
+                // Same as Screenshot::railLabel(): one of several pages reads "/pricing · Desktop".
+                const pageLabel = shot.meta && shot.meta.page_label;
+                if (pageLabel) {
+                    const rest = { ...shot, meta: { ...shot.meta, page_label: null } };
+                    const size = this.shotLabel(rest, i);
+                    return size.startsWith('Shot ') ? pageLabel : pageLabel + ' · ' + size;
+                }
                 const v = shot.meta && shot.meta.viewport;
                 const page = shot.meta && shot.meta.page;
                 if (page) return 'Page ' + page;

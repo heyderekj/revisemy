@@ -386,6 +386,23 @@ class Review extends Model
             ->first();
     }
 
+    /**
+     * The pages this pass captured with page_urls, in order. Empty for a
+     * single page, an upload or any other source.
+     *
+     * @return list<string>
+     */
+    public function capturedPageUrls(): array
+    {
+        return $this->screenshots
+            ->sortBy('sort_order')
+            ->map(fn (Screenshot $shot) => $shot->meta['page_url'] ?? null)
+            ->filter(fn ($url) => is_string($url) && $url !== '')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function reviewUrl(): string
     {
         return url('/r/'.$this->token);

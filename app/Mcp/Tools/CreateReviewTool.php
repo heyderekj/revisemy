@@ -26,7 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('create_review')]
 #[Title('Make a review')]
-#[Description('Use when the person wants something visual (a web page, app screen, email or slide deck) checked, proofed, marked up or signed off before it ships, or after UI changes. Not for code or pull request review. Sends it to the person to mark up, then approve or send back. Takes exactly one source: capture_url with page_url (a public website), html (an email), pdf (slides) or images (local UI as data URLs). Returns a review_url for the person. With parent_id, it opens the next pass after they asked for changes. In hosts that support MCP Apps the review also renders inline. A website capture takes 20 to 60 seconds.')]
+#[Description('Use when the person wants something visual (a web page, app screen, email or slide deck) checked, proofed, marked up or signed off before it ships, or after UI changes. Not for code or pull request review. Sends it to the person to mark up, then approve or send back. Takes exactly one source: capture_url with page_url (a public website, or page_urls for up to 5 of its pages), html (an email), pdf (slides) or images (local UI as data URLs). Returns a review_url for the person. With parent_id, it opens the next pass after they asked for changes. In hosts that support MCP Apps the review also renders inline. A website capture takes 20 to 60 seconds.')]
 #[RendersApp(ReviewApp::class)]
 #[IsDestructive(false)]
 #[IsOpenWorld]
@@ -75,6 +75,8 @@ class CreateReviewTool extends Tool
             'image_details.*.elements' => 'nullable',
             'image_details.*.state' => 'nullable|string|max:80',
             'capture_url' => 'nullable|boolean',
+            'page_urls' => 'nullable|array|min:1|max:'.ReviewService::MAX_PAGES,
+            'page_urls.*' => 'string|max:2048',
             'sizes' => 'nullable|array|min:1|max:3',
             'sizes.*' => 'string|in:desktop,tablet,phone',
             'pdf' => 'nullable|string',
@@ -159,6 +161,12 @@ class CreateReviewTool extends Tool
         return ' Costs '.$credits.' '.($credits === 1 ? 'credit' : 'credits').'.';
     }
 
+    /** The capture's cost is per page, said only where costs are. */
+    protected function perPage(): string
+    {
+        return McpHost::hidesBilling() ? '' : ' Costs '.(int) config('billing.costs.capture_url', 5).' credits per page.';
+    }
+
     /**
      * @return array<string, JsonSchema>
      */
@@ -184,6 +192,11 @@ class CreateReviewTool extends Tool
                 ->description('Optional, one per image in the same order. dpr: device pixels per CSS px (2 for a retina screenshot). elements: the result of running '.url('/capture/elements.js').' with page.evaluate in the browser that took the screenshot, right after a full-page shot at the top of the page. state: the same name on each pass lets the person compare. For menus, forms and signed-in pages, '.url('/capture/states.mjs').' captures named states from an existing Playwright or Puppeteer page.'),
             'capture_url' => $schema->boolean()
                 ->description('Capture page_url on ReviseMy\'s servers at desktop, tablet and phone sizes (or those named in sizes), sharp at 2×. Public URLs only. If capture is unavailable or fails, the error names [capture_not_configured] or [capture_provider_failed], and images is the fallback.'.$this->cost('capture_url')),
+            'page_urls' => $schema->array()
+                ->items($schema->string())
+                ->min(1)
+                ->max(ReviewService::MAX_PAGES)
+                ->description('With capture_url, up to '.ReviewService::MAX_PAGES.' pages of a site to capture into one review, in order, such as a whole sign-up flow. Takes the place of page_url. Each page is its own capture, so a review of several pages takes longer: pick sizes to keep it quick. A follow-up pass with neither page_url nor page_urls recaptures the same pages.'.$this->perPage()),
             'sizes' => $schema->array()
                 ->items($schema->string()->enum(['desktop', 'tablet', 'phone']))
                 ->min(1)

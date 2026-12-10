@@ -293,7 +293,12 @@ class Screenshot extends Model
             return json_encode(['state', mb_strtolower($state), (int) ($this->meta['css_width'] ?? round($this->cssSize()['w']))]);
         }
 
-        return is_string($viewport) ? 'viewport:'.$viewport : null;
+        if (! is_string($viewport)) {
+            return null;
+        }
+
+        // Several pages in one review: the same size of the same page.
+        return is_string($page = $this->meta['page_url'] ?? null) ? 'viewport:'.$viewport.'@'.$page : 'viewport:'.$viewport;
     }
 
     public function comparisonWarning(self $previous): ?string
@@ -360,9 +365,33 @@ class Screenshot extends Model
      * Short label for the thumbnail rail, derived from capture metadata:
      * viewport for URL/HTML captures, page number for PDFs, else the index.
      */
+    /**
+     * How a page reads among several captured for one review: its path, or
+     * Home for the site's root. "/pricing", "Home".
+     */
+    public static function pageLabelFor(string $url): string
+    {
+        $path = rtrim((string) parse_url($url, PHP_URL_PATH), '/');
+
+        return $path === '' ? 'Home' : Str::limit($path, 40);
+    }
+
     public function railLabel(int $index): string
     {
-        $meta = $this->meta ?? [];
+        return self::labelFromMeta($this->meta ?? [], $index);
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    protected static function labelFromMeta(array $meta, int $index): string
+    {
+        // One of several pages in a review: "/pricing · Desktop".
+        if (is_string($page = $meta['page_label'] ?? null) && $page !== '') {
+            $size = self::labelFromMeta(Arr::except($meta, ['page_label']), $index);
+
+            return str_starts_with($size, 'Shot ') ? $page : $page.' · '.$size;
+        }
 
         if (is_string($meta['state'] ?? null)) {
             return $meta['state'];

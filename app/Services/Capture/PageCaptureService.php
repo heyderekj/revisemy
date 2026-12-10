@@ -29,9 +29,14 @@ class PageCaptureService
     public function capturePage(string $url, ?Review $parent = null, ?array $sizes = null): array
     {
         $viewports = $this->viewports($sizes);
-        if ($parent && ! $parent->isExpired() && $parent->page_url === $url) {
-            $profiles = $parent->screenshots->pluck('meta.capture_profile')->filter()
+        if ($parent && ! $parent->isExpired()) {
+            // The last pass's shots of this same page: one page_url, or the
+            // page each shot names when it captured several.
+            $profiles = $parent->screenshots
+                ->filter(fn ($shot) => ($shot->meta['page_url'] ?? $parent->page_url) === $url)
+                ->pluck('meta.capture_profile')
                 ->filter(fn ($profile) => is_array($profile) && self::isSize($profile, $sizes))
+                ->unique('label')
                 ->values()->all();
             $viewports = $profiles ?: $viewports;
         }

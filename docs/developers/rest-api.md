@@ -54,6 +54,7 @@ curl -s -X POST https://revisemy.com/api/reviews \
 | `images` | 1 to 5 screenshots: https image URLs, data URLs or base64 |
 | `image_details` | Optional, one per image in the same order: `dpr` (device pixels per CSS px, 0.5 to 4), `elements` (the shot's element map), and `state` (a name up to 80 characters). See [Element maps](#element-maps). |
 | `capture_url` + `page_url` | `true` and a public URL: ReviseMy captures desktop, tablet and phone |
+| `page_urls` | Optional with `capture_url`: up to 5 public URLs of one site, captured into one review in order. Each page is a capture of its own and costs the same as one. A follow-up pass with neither `page_url` nor `page_urls` recaptures the same pages. |
 | `sizes` | Optional with `capture_url`: any of `desktop`, `tablet`, `phone`. Only those sizes are captured, which is faster. All three when left out. |
 | `pdf` | An HTTPS URL or base64. Up to 20 MB and 150 pages. The original is retained and page images render on demand. |
 | `html` | An email's HTML, rendered at mail-client width |
