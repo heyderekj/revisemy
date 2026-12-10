@@ -30,7 +30,7 @@ new class extends Component
             <div class="grid gap-8 @min-[52rem]/hero:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[52rem]/hero:items-end">
                 <h1 id="rm-hero-heading" class="rm-fade-up text-[clamp(2.75rem,7.5vw,4.75rem)] font-bold leading-[0.98] tracking-[-0.035em]">
                     Mark it up.<br>
-                    Your agent fixes it.
+                    Your agent fixes.
                 </h1>
                 <div class="rm-fade-up-delay min-w-0">
                     <p class="max-w-md text-[17px] leading-relaxed text-pretty">
