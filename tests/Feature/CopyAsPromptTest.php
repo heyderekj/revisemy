@@ -154,6 +154,7 @@ class CopyAsPromptTest extends TestCase
     public function test_send_to_your_agent_opens_a_chat_on_the_prompt_when_nothing_is_connected(): void
     {
         [, $review] = $this->reviewWithMarks();
+        $review->update(['status' => Review::STATUS_PENDING, 'decision_at' => null]);
         $prompt = 'Read my design review at '.route('reviews.prompt', ['token' => $review->token]).' and work through the marks in it.';
 
         Livewire::test('review-page', ['token' => $review->token])
