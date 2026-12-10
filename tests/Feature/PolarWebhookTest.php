@@ -69,7 +69,7 @@ class PolarWebhookTest extends TestCase
             'product_id' => $productId,
             'subscription_id' => $productId === 'prod_plus' ? 'sub_1' : null,
             'customer_id' => 'cus_1',
-            'total_amount' => $productId === 'prod_plus' ? 900 : 500,
+            'total_amount' => $productId === 'prod_plus' ? 1000 : 500,
             'customer' => ['id' => 'cus_1', 'external_id' => $this->workspace->public_id, 'email' => 'buyer@example.com'],
             'metadata' => ['workspace_public_id' => $this->workspace->public_id],
             ...$extra,

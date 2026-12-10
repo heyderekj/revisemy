@@ -67,7 +67,7 @@ class BillingService
             return [
                 'product' => $product,
                 'plan' => Workspace::PLAN_PRO,
-                'price_usd' => (int) config('billing.plans.pro.price_usd', 9),
+                'price_usd' => (int) config('billing.plans.pro.price_usd', 10),
                 'credits_grant' => (int) config('billing.plans.pro.credits', 150),
                 'recurring' => 'monthly',
             ];
@@ -180,7 +180,7 @@ class BillingService
         if ($product === self::PRODUCT_PLUS) {
             return [
                 'name' => 'Plus purchased',
-                'value' => (int) config('billing.plans.pro.price_usd', 9) * 100,
+                'value' => (int) config('billing.plans.pro.price_usd', 10) * 100,
                 'once' => $checkoutId,
             ];
         }

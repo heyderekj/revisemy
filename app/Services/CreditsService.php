@@ -287,7 +287,7 @@ class CreditsService
             'credits_period_ends_at' => $periodEnds?->toIso8601String(),
             'burn_table' => $this->burnTable(),
             'review_retention_days' => $workspace->reviewRetentionDays(),
-            'pro_price_usd' => (int) config('billing.plans.pro.price_usd', 9),
+            'pro_price_usd' => (int) config('billing.plans.pro.price_usd', 10),
             'pro_credits' => (int) config('billing.plans.pro.credits', 150),
             'packs' => $this->packs(),
         ];

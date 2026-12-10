@@ -568,7 +568,7 @@ class BillingCreditsTest extends TestCase
 
         $this->get('/upgrade')
             ->assertOk()
-            ->assertSee('$9', false)
+            ->assertSee('$10', false)
             ->assertSee('Credit pack')
             ->assertSee('credits_100')
             ->assertSee('Polar');
@@ -579,7 +579,7 @@ class BillingCreditsTest extends TestCase
         $this->configurePolar();
 
         ReviseMyServer::prompt(DesignCheckupLoop::class, [])
-            ->assertSee(['create_checkout', 'credits_100', 'Plus ($9/mo, 150 credits/mo)']);
+            ->assertSee(['create_checkout', 'credits_100', 'Plus ($10/mo, 150 credits/mo)']);
     }
 
     public function test_checkup_prompt_says_checkout_is_off_when_paused(): void

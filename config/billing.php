@@ -39,7 +39,7 @@ return [
             'renews' => true,
             'review_retention_days' => (int) env('REVISEMY_PRO_RETENTION_DAYS', 90),
             'token_days' => (int) env('REVISEMY_PRO_TOKEN_DAYS', 365),
-            'price_usd' => 9,
+            'price_usd' => 10,
         ],
     ],
 
