@@ -24,6 +24,9 @@ use Throwable;
 
 class ReviewService
 {
+    /** Pages one review can capture with page_urls. */
+    public const MAX_PAGES = 5;
+
     public function __construct(
         protected ScreenshotStorage $screenshots,
         protected SecondOpinionService $opinions,
@@ -85,6 +88,45 @@ class ReviewService
             ]);
         }
 
+        // Several pages of a site in one review: page_urls, up to MAX_PAGES.
+        // A follow-up pass with neither page_url nor page_urls recaptures
+        // every page the last pass had.
+        $pageUrls = array_values(array_unique(array_filter(array_map(
+            fn ($url) => is_string($url) ? trim($url) : '',
+            (array) ($data['page_urls'] ?? []),
+        ))));
+
+        if ($pageUrls !== [] && ! isset($sources['capture_url'])) {
+            throw ValidationException::withMessages([
+                'page_urls' => 'page_urls lists the pages capture_url captures. With images, send each page as an image.',
+            ]);
+        }
+
+        if ($pageUrls === [] && isset($sources['capture_url']) && empty($data['page_url']) && $parent) {
+            $pageUrls = $parent->capturedPageUrls();
+        }
+
+        if (count($pageUrls) > self::MAX_PAGES) {
+            throw ValidationException::withMessages([
+                'page_urls' => 'A review captures up to '.self::MAX_PAGES.' pages. Split the rest into another review.',
+            ]);
+        }
+
+        foreach ($pageUrls as $url) {
+            if (! filter_var($url, FILTER_VALIDATE_URL)) {
+                throw ValidationException::withMessages([
+                    'page_urls' => 'Each of page_urls needs to be a full public address, like https://example.com/pricing.',
+                ]);
+            }
+        }
+
+        if (count($pageUrls) > 1) {
+            $pageUrl = $pageUrls[0];
+        } else {
+            $pageUrl = $pageUrls[0] ?? $pageUrl;
+            $pageUrls = [];
+        }
+
         if (isset($sources['capture_url']) && ($pageUrl === '' || ! filter_var($pageUrl, FILTER_VALIDATE_URL))) {
             throw ValidationException::withMessages([
                 'page_url' => 'capture_url needs a valid page_url to render.',
@@ -109,7 +151,7 @@ class ReviewService
             );
         }
 
-        $cost = $this->credits->costForSources($sources);
+        $cost = $this->credits->costForSources($sources) * max(1, count($pageUrls));
         $debited = $this->credits->debit($workspace, $cost);
 
         // A capture can run past PHP's time limit, and a fatal error skips
@@ -123,7 +165,7 @@ class ReviewService
         });
 
         if (! isset($sources['images'])) {
-            $this->allowTimeFor($sources, $sizes);
+            $this->allowTimeFor($sources, $sizes, max(1, count($pageUrls)));
         }
 
         $type = $data['type'] ?? null;
@@ -132,7 +174,12 @@ class ReviewService
         $captureMs = null;
 
         try {
-            if (isset($sources['capture_url'])) {
+            if (isset($sources['capture_url']) && $pageUrls !== []) {
+                $started = microtime(true);
+                ['shots' => $images, 'dom' => $domHtml] = $this->capturePages($pageUrls, $parent, $sizes);
+                $captureMs = (int) round((microtime(true) - $started) * 1000);
+                $type ??= Review::TYPE_WEBSITE;
+            } elseif (isset($sources['capture_url'])) {
                 ToolProgress::report('Opening '.(parse_url($pageUrl, PHP_URL_HOST) ?: $pageUrl).' to capture it', 'open');
                 $started = microtime(true);
                 ['shots' => $images, 'dom' => $domHtml] = $this->capture->capturePage($pageUrl, $parent, $sizes);
@@ -214,6 +261,53 @@ class ReviewService
     }
 
     /**
+     * Capture several pages of a site, one after another, each at the asked
+     * sizes. Every shot is tagged with its page, so the board can name it
+     * and the next pass can compare like with like. A page that can't be
+     * captured becomes a failed shot of its own; only when every page fails
+     * does the whole capture fail, as a single page would.
+     *
+     * @param  list<string>  $urls
+     * @param  list<string>|null  $sizes
+     * @return array{shots: list<array<string, mixed>>, dom: string|null}
+     */
+    protected function capturePages(array $urls, ?Review $parent, ?array $sizes): array
+    {
+        $shots = [];
+        $dom = null;
+        $failed = null;
+
+        foreach ($urls as $index => $url) {
+            $page = Screenshot::pageLabelFor($url);
+            ToolProgress::report('Capturing page '.($index + 1).' of '.count($urls).': '.$page, 'open:page:'.($index + 1));
+
+            try {
+                $captured = $this->capture->capturePage($url, $parent, $sizes);
+            } catch (ValidationException $e) {
+                if (! $this->captureCanFallOpen($e)) {
+                    throw $e;
+                }
+
+                $failed = $e;
+                $captured = ['shots' => [CaptureQuality::failedShot(['page_url' => $url], collect($e->errors())->flatten()->first() ?? 'Capture failed.')], 'dom' => null];
+            }
+
+            $dom ??= $captured['dom'];
+
+            foreach ($captured['shots'] as $shot) {
+                $shot['meta'] = [...($shot['meta'] ?? []), 'page_url' => $url, 'page_label' => $page];
+                $shots[] = $shot;
+            }
+        }
+
+        if ($failed && collect($shots)->every(fn (array $shot) => ($shot['meta']['origin'] ?? null) === 'capture_failed')) {
+            throw $failed;
+        }
+
+        return ['shots' => $shots, 'dom' => $dom];
+    }
+
+    /**
      * Raise PHP's time limit to what this source can take: every viewport's
      * capture session one after another, plus the DOM load and saving. The
      * sessions usually run side by side, but a plan that turns the extra
@@ -223,7 +317,7 @@ class ReviewService
      * @param  array<string, bool>  $sources
      * @param  list<string>|null  $sizes
      */
-    protected function allowTimeFor(array $sources, ?array $sizes = null): void
+    protected function allowTimeFor(array $sources, ?array $sizes = null, int $pages = 1): void
     {
         $limit = (int) ini_get('max_execution_time');
 
@@ -232,7 +326,7 @@ class ReviewService
         }
 
         $perLoad = app(HostedCaptureDriver::class)->functionBudget(sweep: true, collect: true)['httpTimeout'];
-        $loads = isset($sources['capture_url']) ? count($this->capture->viewports($sizes)) + 1 : 1;
+        $loads = isset($sources['capture_url']) ? (count($this->capture->viewports($sizes)) + 1) * $pages : 1;
         $needed = $perLoad * $loads + 60;
 
         if ($needed > $limit) {

@@ -63,6 +63,8 @@ class ReviewController extends Controller
             'image_details.*.elements' => ['nullable'],
             'image_details.*.state' => ['nullable', 'string', 'max:80'],
             'capture_url' => ['nullable', 'boolean'],
+            'page_urls' => ['nullable', 'array', 'min:1', 'max:'.ReviewService::MAX_PAGES],
+            'page_urls.*' => ['string', 'max:2048'],
             'sizes' => ['nullable', 'array', 'min:1', 'max:3'],
             'sizes.*' => ['string', 'in:desktop,tablet,phone'],
             'pdf' => ['nullable', 'string'],

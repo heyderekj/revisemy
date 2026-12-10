@@ -86,6 +86,65 @@ class CaptureIngestionTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_page_urls_capture_several_pages_into_one_review(): void
+    {
+        $token = $this->setUpEnv();
+
+        Http::fake([
+            'capture.test/function*' => Http::response($this->functionResult()),
+            'capture.test/*' => Http::response('unexpected', 500),
+        ]);
+
+        $response = $this->withToken($token)->postJson('/api/reviews', [
+            'title' => 'Sign-up flow',
+            'page_urls' => ['https://example.com/', 'https://example.com/pricing'],
+            'capture_url' => true,
+            'sizes' => ['desktop', 'phone'],
+        ])->assertCreated();
+
+        $shots = $response->json('screenshots');
+        $this->assertSame(['Home · Desktop', 'Home · Mobile', '/pricing · Desktop', '/pricing · Mobile'], array_column($shots, 'label'));
+        $this->assertSame('https://example.com/pricing', $shots[2]['meta']['page_url']);
+        $response->assertJsonPath('page_url', 'https://example.com/');
+        Http::assertSentCount(4);
+
+        // Each page is a capture of its own.
+        $review = Review::query()->sole();
+        $this->assertSame((int) config('billing.plans.free.credits') - 2 * (int) config('billing.costs.capture_url'), $review->workspace->fresh()->totalCredits());
+
+        // The next pass recaptures the same pages, and compares like with like.
+        $review->forceFill(['status' => Review::STATUS_CHANGES_REQUESTED])->save();
+        $next = $this->withToken($token)->postJson('/api/reviews', [
+            'title' => 'Sign-up flow',
+            'parent_id' => $review->public_id,
+            'capture_url' => true,
+            'sizes' => ['desktop'],
+        ])->assertCreated()->json('screenshots');
+
+        $this->assertSame(['Home · Desktop', '/pricing · Desktop'], array_column($next, 'label'));
+        $this->assertSame($shots[2]['url'], $next[1]['comparison']['url'] ?? null);
+    }
+
+    public function test_page_urls_need_capture_url_and_stay_within_the_limit(): void
+    {
+        $token = $this->setUpEnv();
+        Http::fake();
+
+        $this->withToken($token)->postJson('/api/reviews', [
+            'title' => 'Too many',
+            'capture_url' => true,
+            'page_urls' => array_map(fn (int $i) => 'https://example.com/'.$i, range(1, 6)),
+        ])->assertUnprocessable()->assertJsonValidationErrors('page_urls');
+
+        $this->withToken($token)->postJson('/api/reviews', [
+            'title' => 'Images',
+            'images' => [$this->tinyPngDataUrl()],
+            'page_urls' => ['https://example.com/a', 'https://example.com/b'],
+        ])->assertUnprocessable()->assertJsonValidationErrors('page_urls');
+
+        $this->assertSame(0, Review::query()->count());
+    }
+
     public function test_sizes_need_capture_url_and_known_names(): void
     {
         $token = $this->setUpEnv();
