@@ -3,6 +3,7 @@
 namespace App\Mcp\Prompts;
 
 use App\Mcp\Tools\GetReviewSkillTool;
+use App\Support\McpHost;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
@@ -78,6 +79,10 @@ PROMPT);
      */
     protected function outOfCreditsStep(): string
     {
+        if (McpHost::hidesBilling()) {
+            return 'If `create_review` returns `[insufficient_credits]`, its message says when reviews refill: tell the human.';
+        }
+
         if (! config('billing.pricing_enabled')) {
             return 'If `create_review` returns `[insufficient_credits]`, call `get_billing` and tell the human when the monthly credits refill. Paid checkout is off on this server — do not ask them to pay or invent a payment link.';
         }

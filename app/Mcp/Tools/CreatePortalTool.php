@@ -13,15 +13,17 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use RuntimeException;
 
 #[Name('create_portal')]
 #[Title('Manage billing')]
-#[Description('Open the billing manage page so the human can view receipts, update their payment method, buy a credit pack, or cancel Plus (billing runs through Polar). Returns portal_url — immediately paste it into chat as the markdown share block (never only say “open the billing page”).')]
+#[Description('Opens a billing page where the person can see receipts, change their payment method, buy a credit pack or cancel Plus (billing runs through Polar). Returns portal_url and a markdown link for the person to open.')]
 #[IsReadOnly]
 #[IsOpenWorld]
+#[IsDestructive(false)]
 class CreatePortalTool extends Tool
 {
     use ResolvesWorkspace;

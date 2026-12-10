@@ -7,6 +7,7 @@ use App\Mcp\Concerns\ResolvesWorkspace;
 use App\Mcp\Resources\ReviewApp;
 use App\Services\ReviewService;
 use App\Support\BrandAssets;
+use App\Support\McpHost;
 use App\Support\ToolProgress;
 use Generator;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -21,13 +22,15 @@ use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('create_review')]
 #[Title('Make a review')]
-#[Description('Use when the person wants something visual (a page, screen, email or deck) checked, proofed, marked up or signed off before it ships, or after you change UI. Not for code or PR review. Start or continue a design checkup loop: provide exactly one source — capture_url+page_url (public website), html (email), pdf (slides), or images (local UI as data URLs) — and get a review URL for the human. Pass parent_id after changes_requested to open the next pass with a fresh source. Call add_findings before sharing if you want a subagent critique. In MCP Apps hosts the review renders inline so the human can start marking right away. A website capture takes 20 to 60 seconds: tell the human you are capturing the page before you call this.')]
+#[Description('Use when the person wants something visual (a web page, app screen, email or slide deck) checked, proofed, marked up or signed off before it ships, or after UI changes. Not for code or pull request review. Sends it to the person to mark up, then approve or send back. Takes exactly one source: capture_url with page_url (a public website), html (an email), pdf (slides) or images (local UI as data URLs). Returns a review_url for the person. With parent_id, it opens the next pass after they asked for changes. In hosts that support MCP Apps the review also renders inline. A website capture takes 20 to 60 seconds.')]
 #[RendersApp(ReviewApp::class)]
 #[IsDestructive(false)]
 #[IsOpenWorld]
+#[IsReadOnly(false)]
 class CreateReviewTool extends Tool
 {
     use ResolvesWorkspace;
@@ -72,6 +75,8 @@ class CreateReviewTool extends Tool
             'image_details.*.elements' => 'nullable',
             'image_details.*.state' => 'nullable|string|max:80',
             'capture_url' => 'nullable|boolean',
+            'sizes' => 'nullable|array|min:1|max:3',
+            'sizes.*' => 'string|in:desktop,tablet,phone',
             'pdf' => 'nullable|string',
             'html' => 'nullable|string|max:500000',
         ], [
@@ -81,8 +86,9 @@ class CreateReviewTool extends Tool
         try {
             $review = $this->reviews->createFromRequest($workspace, $data);
         } catch (InsufficientCreditsException $e) {
-            return Response::make(Response::error($e->getMessage()))
-                ->withStructuredContent($e->payload());
+            return McpHost::hidesBilling()
+                ? Response::make(Response::error($e->refillMessage()))->withStructuredContent($e->refillPayload())
+                : Response::make(Response::error($e->getMessage()))->withStructuredContent($e->payload());
         } catch (ValidationException $e) {
             return Response::error(collect($e->errors())->flatten()->first() ?? 'Could not create the review.');
         }
@@ -138,12 +144,19 @@ class CreateReviewTool extends Tool
         return $notes === [] ? '' : implode("\n", $notes)."\n\n";
     }
 
-    /** A source's cost from config/billing.php, as the schema says it. */
+    /**
+     * A source's cost from config/billing.php, as the schema says it. Empty
+     * on hosts that keep billing out of apps (McpHost).
+     */
     protected function cost(string $source): string
     {
+        if (McpHost::hidesBilling()) {
+            return '';
+        }
+
         $credits = (int) config("billing.costs.{$source}", 1);
 
-        return $credits.' '.($credits === 1 ? 'credit' : 'credits');
+        return ' Costs '.$credits.' '.($credits === 1 ? 'credit' : 'credits').'.';
     }
 
     /**
@@ -152,29 +165,34 @@ class CreateReviewTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'title' => $schema->string()->description('Short title for this checkup pass')->required(),
-            'context' => $schema->string()->description('What should the human look at on this pass? Set a new focus for each pass — do not reuse the previous pass’s notes blindly.'),
+            'title' => $schema->string()->description('Short title for this pass.')->required(),
+            'context' => $schema->string()->description('What the person should look at on this pass. Each pass has its own focus, so write it fresh rather than repeating the last one.'),
             'type' => $schema->string()
                 ->enum(['ui', 'website', 'presentation', 'email'])
-                ->description('What kind of content this is — ui (default), website, slide (`presentation`), or email. Drives the second-opinion lens: emails get CTA/dark-mode/client checks, slides get slide-density checks, websites get above-the-fold/responsive checks. Follow-up passes inherit the parent type.'),
-            'page_url' => $schema->string()->description('Live page URL. Required with capture_url:true for server-side website capture (desktop, mobile and tablet) — on a follow-up pass it defaults to the parent review page_url. Metadata only when using images/html/pdf — does not trigger capture on its own.'),
-            'webhook_url' => $schema->string()->description('Optional https URL POSTed when the human decides (event review.decided, HMAC-signed with the review token) — lets pipelines gate on approval instead of polling. Follow-up passes inherit it.'),
-            'parent_id' => $schema->string()->description('Previous review id when opening the next pass after changes_requested'),
+                ->description('What kind of content this is: ui (default), website, presentation (slides) or email. Sets the second-opinion lens: emails get CTA, dark-mode and client checks, slides get density checks, websites get above-the-fold and responsive checks. A follow-up pass inherits the parent\'s type.'),
+            'page_url' => $schema->string()->description('The live page\'s URL. With capture_url true, ReviseMy captures it at desktop, tablet and phone sizes; a follow-up pass defaults to the parent\'s page_url. With images, html or pdf it is only a label and captures nothing.'),
+            'webhook_url' => $schema->string()->description('Optional https URL that receives a POST when the person decides (event review.decided, HMAC-signed with the review token), so a pipeline can wait on approval. A follow-up pass inherits it.'),
+            'parent_id' => $schema->string()->description('The previous pass\'s review id, to open the next pass after changes were requested.'),
             'images' => $schema->array()
-                ->items($schema->string()->description('Screenshot as https image URL, data URL, or base64 — not a page URL'))
+                ->items($schema->string()->description('A screenshot as an https image URL, a data URL or base64. Not a page URL.'))
                 ->min(1)
                 ->max(5)
-                ->description('Local or app UI: 1–5 screenshots as data URLs or base64 (costs '.$this->cost('images').'). Prefer this for localhost — do not send http://localhost to remote capture. For public websites use capture_url. Provide exactly one source: images, capture_url, pdf, or html.'),
+                ->description('1 to 5 screenshots of local or in-app UI, as data URLs or base64. The source for anything on localhost, which remote capture can\'t reach.'.$this->cost('images')),
             'image_details' => $schema->array()
-                ->items($schema->object()->description('{dpr, elements, state} for the image at the same position. State is an optional label such as Mobile menu open.'))
+                ->items($schema->object()->description('{dpr, elements, state} for the image at the same position. state is an optional label such as Mobile menu open.'))
                 ->max(5)
-                ->description('Optional, one per image in the same order. dpr: device pixels per CSS px (2 for a retina screenshot). elements: run '.url('/capture/elements.js').' with page.evaluate in the browser you screenshot, right after a full-page shot at the top of the page. state: use the same name on each pass to compare. For menus, forms and signed-in pages, '.url('/capture/states.mjs').' can capture named states from an existing Playwright or Puppeteer page.'),
+                ->description('Optional, one per image in the same order. dpr: device pixels per CSS px (2 for a retina screenshot). elements: the result of running '.url('/capture/elements.js').' with page.evaluate in the browser that took the screenshot, right after a full-page shot at the top of the page. state: the same name on each pass lets the person compare. For menus, forms and signed-in pages, '.url('/capture/states.mjs').' captures named states from an existing Playwright or Puppeteer page.'),
             'capture_url' => $schema->boolean()
-                ->description('Capture page_url server-side (desktop, mobile and tablet, sharp at 2×; costs '.$this->cost('capture_url').'). Public URLs only — for localhost use images data URLs. Requires REVISEMY_CAPTURE_DRIVER=hosted|browsershot. On [capture_not_configured] or [capture_provider_failed], immediately retry once with images. On [insufficient_credits], call get_billing (monthly refill); create_checkout only if pricing is enabled.'),
+                ->description('Capture page_url on ReviseMy\'s servers at desktop, tablet and phone sizes (or those named in sizes), sharp at 2×. Public URLs only. If capture is unavailable or fails, the error names [capture_not_configured] or [capture_provider_failed], and images is the fallback.'.$this->cost('capture_url')),
+            'sizes' => $schema->array()
+                ->items($schema->string()->enum(['desktop', 'tablet', 'phone']))
+                ->min(1)
+                ->max(3)
+                ->description('With capture_url, which sizes to capture: desktop, tablet, phone. All three when left out. Fewer sizes capture faster; a follow-up pass on the same page keeps the sizes it asks for.'),
             'pdf' => $schema->string()
-                ->description('A PDF as https URL or base64, up to 20 MB and 150 pages. The review link opens a searchable PDF with text selection and annotations. Type defaults to presentation; costs '.$this->cost('pdf').'.'),
+                ->description('A PDF as an https URL or base64, up to 20 MB and 150 pages. The review opens it as searchable pages the person can mark. type defaults to presentation.'.$this->cost('pdf')),
             'html' => $schema->string()
-                ->description('Raw HTML of an email — rendered at ~600px like a mail client (type defaults to email; costs '.$this->cost('html').'). Requires REVISEMY_CAPTURE_DRIVER. On [capture_not_configured] or [capture_provider_failed], fall back to images with data URLs.'),
+                ->description('The raw HTML of an email, rendered about 600px wide like a mail client. type defaults to email. If rendering is unavailable, the error names [capture_not_configured] or [capture_provider_failed], and images is the fallback.'.$this->cost('html')),
         ];
     }
 }

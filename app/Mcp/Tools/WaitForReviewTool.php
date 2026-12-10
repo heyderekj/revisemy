@@ -16,6 +16,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
@@ -31,6 +32,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('Wait for the person to act on a review instead of polling get_review. Returns as soon as anything changes (they decide, add a mark, comment, verify or reopen), or after about 45 seconds with changed:false; then call it again. Pass since = the updated_at you last saw (next_action.wait_with.since). Read-only. The result is the same record get_review returns.')]
 #[IsReadOnly]
 #[IsOpenWorld(false)]
+#[IsDestructive(false)]
 class WaitForReviewTool extends Tool
 {
     use ResolvesWorkspace;

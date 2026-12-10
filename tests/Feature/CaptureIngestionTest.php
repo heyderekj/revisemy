@@ -65,6 +65,48 @@ class CaptureIngestionTest extends TestCase
         ];
     }
 
+    public function test_capture_url_shoots_only_the_sizes_asked_for(): void
+    {
+        $token = $this->setUpEnv();
+
+        Http::fake([
+            'capture.test/function*' => Http::response($this->functionResult()),
+            'capture.test/*' => Http::response('unexpected', 500),
+        ]);
+
+        $shots = $this->withToken($token)->postJson('/api/reviews', [
+            'title' => 'Phone only',
+            'page_url' => 'https://example.com',
+            'capture_url' => true,
+            'sizes' => ['phone', 'desktop'],
+        ])->assertCreated()->json('screenshots');
+
+        // In the configured order, not the order asked.
+        $this->assertSame(['desktop-1280', 'mobile-375'], array_column(array_column($shots, 'meta'), 'viewport'));
+        Http::assertSentCount(2);
+    }
+
+    public function test_sizes_need_capture_url_and_known_names(): void
+    {
+        $token = $this->setUpEnv();
+        Http::fake();
+
+        $this->withToken($token)->postJson('/api/reviews', [
+            'title' => 'Watch',
+            'page_url' => 'https://example.com',
+            'capture_url' => true,
+            'sizes' => ['watch'],
+        ])->assertUnprocessable()->assertJsonValidationErrors('sizes.0');
+
+        $this->withToken($token)->postJson('/api/reviews', [
+            'title' => 'Images',
+            'images' => [$this->tinyPngDataUrl()],
+            'sizes' => ['phone'],
+        ])->assertUnprocessable()->assertJsonValidationErrors('sizes');
+
+        $this->assertSame(0, Review::query()->count());
+    }
+
     public function test_capture_url_settles_each_viewport_in_one_page_session(): void
     {
         $token = $this->setUpEnv();

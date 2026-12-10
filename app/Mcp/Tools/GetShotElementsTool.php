@@ -16,6 +16,8 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\RendersApp;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
+use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Laravel\Mcp\Server\Ui\Enums\Visibility;
 
@@ -28,9 +30,11 @@ use Laravel\Mcp\Server\Ui\Enums\Visibility;
  */
 #[Name('get_shot_elements')]
 #[Title('Get a screenshot’s elements')]
-#[Description('HUMAN-IN-THE-LOOP UI ONLY — agents never need this; each pin already carries its element. Returns the element list the inline review uses to let the human pick a part of the page.')]
+#[Description('Returns a screenshot\'s element list, which the inline review uses to let the person pick a part of the page. Each mark already carries its element.')]
 #[RendersApp(ReviewApp::class, visibility: [Visibility::App])]
 #[IsReadOnly]
+#[IsDestructive(false)]
+#[IsOpenWorld(false)]
 class GetShotElementsTool extends Tool
 {
     use ResolvesWorkspace;

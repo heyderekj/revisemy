@@ -19,6 +19,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Laravel\Mcp\Server\Ui\Enums\Visibility;
 
 /**
@@ -28,11 +29,12 @@ use Laravel\Mcp\Server\Ui\Enums\Visibility;
  */
 #[Name('verify_mark')]
 #[Title('Verify or reopen a mark')]
-#[Description('HUMAN-IN-THE-LOOP UI ONLY — agents must never call this. Verifies or reopens a mark from the inline review app.')]
+#[Description('Verifies or reopens a fixed mark from the inline review. Verifying is the person\'s alone.')]
 #[RendersApp(ReviewApp::class, visibility: [Visibility::App])]
 #[IsDestructive(false)]
 #[IsIdempotent]
 #[IsOpenWorld(false)]
+#[IsReadOnly(false)]
 class VerifyMarkTool extends Tool
 {
     use ResolvesWorkspace;

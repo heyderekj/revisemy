@@ -17,6 +17,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
@@ -30,6 +31,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('See the marks you are about to fix: returns a cropped picture of each open mark (up to 5), with the person\'s box or point drawn in yellow, and a line saying what they wrote. Pass mark_ids (work_packets.pins[].id) to pick which; by default it shows the open marks on this pass and any carried over, must-fix first. Read-only.')]
 #[IsReadOnly]
 #[IsOpenWorld(false)]
+#[IsDestructive(false)]
 class LookAtMarksTool extends Tool
 {
     use ResolvesWorkspace;

@@ -70,6 +70,21 @@ class ReviewService
             $pageUrl = $pageUrl ?: (string) $parent?->page_url;
         }
 
+        // Which sizes to capture: desktop, tablet, phone. All when not given.
+        $sizes = array_values(array_unique(array_filter((array) ($data['sizes'] ?? []), 'is_string'))) ?: null;
+
+        if ($sizes !== null && array_diff($sizes, PageCaptureService::SIZES) !== []) {
+            throw ValidationException::withMessages([
+                'sizes' => 'sizes takes desktop, tablet and phone.',
+            ]);
+        }
+
+        if ($sizes !== null && ! isset($sources['capture_url'])) {
+            throw ValidationException::withMessages([
+                'sizes' => 'sizes picks what capture_url captures. With images, send the sizes you want as images.',
+            ]);
+        }
+
         if (isset($sources['capture_url']) && ($pageUrl === '' || ! filter_var($pageUrl, FILTER_VALIDATE_URL))) {
             throw ValidationException::withMessages([
                 'page_url' => 'capture_url needs a valid page_url to render.',
@@ -108,7 +123,7 @@ class ReviewService
         });
 
         if (! isset($sources['images'])) {
-            $this->allowTimeFor($sources);
+            $this->allowTimeFor($sources, $sizes);
         }
 
         $type = $data['type'] ?? null;
@@ -120,7 +135,7 @@ class ReviewService
             if (isset($sources['capture_url'])) {
                 ToolProgress::report('Opening '.(parse_url($pageUrl, PHP_URL_HOST) ?: $pageUrl).' to capture it', 'open');
                 $started = microtime(true);
-                ['shots' => $images, 'dom' => $domHtml] = $this->capture->capturePage($pageUrl, $parent);
+                ['shots' => $images, 'dom' => $domHtml] = $this->capture->capturePage($pageUrl, $parent, $sizes);
                 $captureMs = (int) round((microtime(true) - $started) * 1000);
                 $type ??= Review::TYPE_WEBSITE;
                 foreach ($images as $shot) {
@@ -172,7 +187,7 @@ class ReviewService
             }
 
             $reason = collect($e->errors())->flatten()->first() ?? 'Capture failed.';
-            foreach ($this->capture->viewports() as $viewport) {
+            foreach ($this->capture->viewports($sizes) as $viewport) {
                 $label = $viewport['label'];
                 ToolProgress::report('Could not capture '.ToolProgress::viewport($label), 'failed:shot:'.$label);
             }
@@ -206,8 +221,9 @@ class ReviewService
      * never lowered, and left alone where there is no limit.
      *
      * @param  array<string, bool>  $sources
+     * @param  list<string>|null  $sizes
      */
-    protected function allowTimeFor(array $sources): void
+    protected function allowTimeFor(array $sources, ?array $sizes = null): void
     {
         $limit = (int) ini_get('max_execution_time');
 
@@ -216,7 +232,7 @@ class ReviewService
         }
 
         $perLoad = app(HostedCaptureDriver::class)->functionBudget(sweep: true, collect: true)['httpTimeout'];
-        $loads = isset($sources['capture_url']) ? count($this->capture->viewports()) + 1 : 1;
+        $loads = isset($sources['capture_url']) ? count($this->capture->viewports($sizes)) + 1 : 1;
         $needed = $perLoad * $loads + 60;
 
         if ($needed > $limit) {

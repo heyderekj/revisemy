@@ -14,12 +14,14 @@ use Laravel\Mcp\Server\Attributes\Title;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('add_screenshot')]
 #[Title('Add a screenshot')]
 #[Description('Append another screenshot to an open design review that is still waiting on feedback.')]
 #[IsDestructive(false)]
 #[IsOpenWorld]
+#[IsReadOnly(false)]
 class AddScreenshotTool extends Tool
 {
     use ResolvesWorkspace;
