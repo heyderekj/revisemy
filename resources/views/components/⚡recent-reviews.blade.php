@@ -8,6 +8,7 @@ use App\Models\Workspace;
 use App\Services\AccountService;
 use App\Services\CreditsService;
 use App\Services\ReviewService;
+use App\Services\TeamService;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -64,6 +65,34 @@ new class extends Component
             'credits' => (int) $summary['credits_remaining'],
             'renews_at' => $summary['credits_period_ends_at'],
             'url' => URL::temporarySignedRoute('billing.manage', now()->addHours(6), ['workspace' => $workspace->public_id]),
+        ];
+    }
+
+    /**
+     * The people in this workspace, open invites, and the person's other
+     * workspaces, when they're signed in to one they belong to.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function team(): ?array
+    {
+        $account = Auth::guard('account')->user();
+        $workspace = $this->workspaceId ? Workspace::find($this->workspaceId) : null;
+        $team = app(TeamService::class);
+
+        if (! $account instanceof Account || ! $workspace || ! $team->isMember($account, $workspace)) {
+            return null;
+        }
+
+        return $team->roster($workspace) + [
+            'me' => $account->id,
+            'owner' => $team->isOwner($account, $workspace),
+            'can_invite' => $team->canInvite($workspace),
+            'workspaces' => $account->workspaces()->get()->map(fn (Workspace $w) => [
+                'id' => $w->public_id,
+                'name' => $w->name,
+                'current' => $w->id === $workspace->id,
+            ])->all(),
         ];
     }
 
@@ -506,6 +535,70 @@ new class extends Component
                     <div class="mt-8">
                         <livewire:review-phrases :workspace-id="$workspaceId" :key="'phrases-'.$workspaceId" />
                     </div>
+
+                    @if ($team = $this->team())
+                        <section class="mt-8 rounded-2xl bg-card p-4 sm:p-5" aria-labelledby="team-heading">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h2 id="team-heading" class="text-base font-semibold text-foreground">People</h2>
+                                @if (count($team['workspaces']) > 1)
+                                    <div class="flex flex-wrap gap-1.5">
+                                        @foreach ($team['workspaces'] as $w)
+                                            <form method="POST" action="{{ route('workspaces.open', ['workspace' => $w['id']]) }}">
+                                                @csrf
+                                                <button type="submit" @disabled($w['current']) @class(['rounded-full px-3 py-1 text-xs font-medium', 'bg-foreground text-background' => $w['current'], 'bg-chip text-zinc-700 hover:bg-chip-hover' => ! $w['current']])>{{ $w['name'] }}</button>
+                                            </form>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
+                            <p class="mt-1 text-sm text-muted-foreground">Everyone here sees these reviews and decisions, and shares the credits.</p>
+
+                            <ul class="mt-4 divide-y divide-border text-sm">
+                                @foreach ($team['people'] as $person)
+                                    <li class="flex items-center justify-between gap-3 py-2">
+                                        <span class="min-w-0 truncate text-foreground">{{ $person['email'] }}@if ($person['owner'])<span class="ml-2 text-xs text-muted-foreground">Owner</span>@endif</span>
+                                        @if ($person['id'] === $team['me'] && ! $person['owner'])
+                                            <form method="POST" action="{{ route('team.leave') }}" onsubmit="return confirm('Leave this workspace? You stop seeing its reviews.')">
+                                                @csrf
+                                                <button type="submit" class="link text-xs">Leave</button>
+                                            </form>
+                                        @elseif ($team['owner'] && $person['id'] !== $team['me'])
+                                            <form method="POST" action="{{ route('team.members.remove', ['member' => $person['id']]) }}" onsubmit="return confirm('Remove {{ $person['email'] }}? They stop seeing these reviews.')">
+                                                @csrf
+                                                <button type="submit" class="link text-xs">Remove</button>
+                                            </form>
+                                        @endif
+                                    </li>
+                                @endforeach
+                                @foreach ($team['invites'] as $invite)
+                                    <li class="flex items-center justify-between gap-3 py-2">
+                                        <span class="min-w-0 truncate text-muted-foreground">{{ $invite['email'] }}<span class="ml-2 text-xs">Invited</span></span>
+                                        <form method="POST" action="{{ route('team.invites.cancel', ['invite' => $invite['id']]) }}">
+                                            @csrf
+                                            <button type="submit" class="link text-xs">Cancel</button>
+                                        </form>
+                                    </li>
+                                @endforeach
+                            </ul>
+
+                            @if ($team['can_invite'])
+                                <form method="POST" action="{{ route('team.invites') }}" class="mt-3 flex flex-col gap-2 sm:flex-row">
+                                    @csrf
+                                    <label for="invite-email" class="sr-only">Email to invite</label>
+                                    <input id="invite-email" type="email" name="email" required autocomplete="off" placeholder="Their email" class="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-zinc-800 outline-none placeholder:text-zinc-400 focus:border-zinc-400">
+                                    <button type="submit" class="shrink-0 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background">Invite</button>
+                                </form>
+                            @else
+                                <p class="mt-3 text-sm text-muted-foreground">Inviting people comes with Plus, at no extra cost per person.</p>
+                            @endif
+                            @error('invite')
+                                <p class="mt-2 text-sm text-problem-ink" role="alert">{{ $message }}</p>
+                            @enderror
+                            @if (session('team_status'))
+                                <p class="mt-2 text-sm text-muted-foreground" role="status">{{ session('team_status') }}</p>
+                            @endif
+                        </section>
+                    @endif
 
                     @if ($email = $this->accountEmail())
                         <div class="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">

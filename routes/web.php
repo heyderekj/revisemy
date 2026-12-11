@@ -14,6 +14,7 @@ use App\Http\Controllers\ScreenshotController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SkillsController;
 use App\Http\Controllers\SubmitReviewController;
+use App\Http\Controllers\TeamController;
 use App\Http\Controllers\UseCaseController;
 use App\Models\Review;
 use App\Services\Capture\CaptureSettleScript;
@@ -82,6 +83,14 @@ Route::middleware('noindex')->group(function () {
     Route::get('/sign-in/{token}', [AccountController::class, 'open'])->middleware('throttle:30,1')->where('token', '[A-Za-z0-9]{48}')->name('account.open');
     Route::post('/sign-in/{token}', [AccountController::class, 'enter'])->middleware('throttle:10,1')->where('token', '[A-Za-z0-9]{48}')->name('account.enter');
     Route::post('/sign-out', [AccountController::class, 'destroy'])->name('account.sign-out');
+
+    Route::post('/team/invites', [TeamController::class, 'invite'])->middleware('throttle:20,1')->name('team.invites');
+    Route::post('/team/invites/{invite}/cancel', [TeamController::class, 'cancel'])->whereNumber('invite')->name('team.invites.cancel');
+    Route::post('/team/members/{member}/remove', [TeamController::class, 'remove'])->whereNumber('member')->name('team.members.remove');
+    Route::post('/team/leave', [TeamController::class, 'leave'])->name('team.leave');
+    Route::post('/workspaces/{workspace}/open', [TeamController::class, 'open'])->name('workspaces.open');
+    Route::get('/invite/{token}', [TeamController::class, 'show'])->middleware('throttle:30,1')->where('token', '[A-Za-z0-9]{48}')->name('team.invite');
+    Route::post('/invite/{token}', [TeamController::class, 'accept'])->middleware('throttle:10,1')->where('token', '[A-Za-z0-9]{48}')->name('team.accept');
 });
 
 // Start a review on the site, without an agent; its link hands it to one later.
