@@ -10,13 +10,23 @@
         @if ($hasProductShotUi)
             @include('guides.partials.product-shots')
         @endif
+        @if (! empty($page['hero_partial']))
+            @include($page['hero_partial'])
+        @endif
     </x-marketing-hero>
 
-    @unless ($isChangelog)
-        @include('guides.partials.problem-loop')
-    @endunless
+    {{-- hosts_first: the connect hub is the page's job, so it comes straight after the hero. --}}
+    @if (! empty($page['hosts']) && ! empty($page['hosts_first']))
+        @include('guides.partials.hosts')
+    @endif
 
-    @if (! empty($page['hosts']))
+    @if (($page['steps_style'] ?? null) === 'cards')
+        @include('guides.partials.steps')
+    @elseif (! $isChangelog)
+        @include('guides.partials.problem-loop')
+    @endif
+
+    @if (! empty($page['hosts']) && empty($page['hosts_first']))
         @include('guides.partials.hosts')
     @endif
 

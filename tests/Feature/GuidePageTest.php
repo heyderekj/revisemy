@@ -14,9 +14,8 @@ class GuidePageTest extends TestCase
             ->assertOk()
             ->assertSee($page['headline'], false)
             ->assertSee($page['title'], false)
-            ->assertSee('The problem', false)
-            ->assertSee('How ReviseMy fits', false)
-            ->assertSee('Connect your assistant', false)
+            ->assertSee('What happens next', false)
+            ->assertDontSee('The problem', false)
             ->assertSee('Connect ChatGPT', false)
             ->assertSee('Connect Muse', false)
             ->assertSee('Add to Cursor', false)
@@ -114,11 +113,13 @@ class GuidePageTest extends TestCase
 
             $this->get($page['path'])
                 ->assertOk()
-                ->assertSee($page['headline'], false)
-                ->assertSee('The problem', false);
+                ->assertSee($page['headline'], false);
         }
 
-        $this->get('/decisions')->assertSee('get_project_context', false);
-        $this->get('/teams')->assertSee('no extra cost per person', false);
+        $this->get('/decisions')->assertSee('The problem', false)->assertSee('get_project_context', false);
+        $this->get('/teams')
+            ->assertSee('Set up in a minute', false)
+            ->assertSee('Decisions everyone works from', false)
+            ->assertSee('No price per person', false);
     }
 }
