@@ -177,9 +177,9 @@ class ProjectService
 
         $context = $this->context($project, self::INLINE_DECISIONS);
 
-        // Short enough to ride along on every call; get_project_context has the full text.
+        // At most 160 characters each, so they ride along on every call; get_project_context has the full text.
         $context['decisions'] = array_map(fn (array $decision) => array_map(
-            fn ($value) => is_string($value) ? Str::limit($value, 160) : $value,
+            fn ($value) => is_string($value) ? Str::limit($value, 157) : $value,
             $decision,
         ), $context['decisions']);
 
