@@ -70,7 +70,9 @@ class TeamTest extends TestCase
         Mail::assertNothingSent();
 
         $workspace->forceFill(['plan' => Workspace::PLAN_PRO, 'comped_at' => now()])->save();
-        $this->post('/team/invites', ['email' => 'sam@studio.com'])->assertSessionHasNoErrors();
+        // The earlier refusal's errors are still flashed for this request, so check what it did.
+        $this->post('/team/invites', ['email' => 'sam@studio.com'])->assertSessionHas('team_status');
+        Mail::assertSent(WorkspaceInviteMail::class);
     }
 
     public function test_someone_already_in_the_workspace_is_not_invited_again(): void
