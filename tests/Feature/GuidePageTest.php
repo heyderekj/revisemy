@@ -86,7 +86,10 @@ class GuidePageTest extends TestCase
             ->assertSee('review.decided', false)
             ->assertSee('X-ReviseMy-Signature', false)
             ->assertSee('id="mcp-apps"', false)
-            ->assertSee('Reviews right in the chat', false);
+            ->assertSee('Reviews right in the chat', false)
+            ->assertSee('id="decisions"', false)
+            ->assertSee('get_project_context', false)
+            ->assertDontSee('rm-use-case-footer-cta', false);
     }
 
     public function test_changelog_page_returns_success(): void
@@ -125,5 +128,15 @@ class GuidePageTest extends TestCase
             ->assertSee('Set up in a minute', false)
             ->assertSee('Decisions everyone works from', false)
             ->assertSee('No price per person', false);
+    }
+
+    public function test_homepage_shows_decisions(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('id="decisions"', false)
+            ->assertSee('It remembers what you decided.', false)
+            ->assertSee('It keeps what you decided', false)
+            ->assertSee('href="/decisions"', false);
     }
 }
