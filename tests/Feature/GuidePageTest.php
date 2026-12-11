@@ -119,7 +119,7 @@ class GuidePageTest extends TestCase
         $this->get('/decisions')
             ->assertSee('How the record fills', false)
             ->assertSee('get_project_context', false)
-            ->assertSee('Koati, from the same studio', false)
+            ->assertSee('images/koati-canopy.webp', false)
             ->assertSee('https://gokoati.com', false);
         $this->get('/teams')
             ->assertSee('Set up in a minute', false)

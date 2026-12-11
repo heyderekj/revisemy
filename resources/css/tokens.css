@@ -252,6 +252,9 @@
     --koati: #1fe06b;
     --koati-ink: #0c1d14;
     --koati-paper: #ffffff;
+    /* The deeper canopy green from gokoati.com's hero, under its leaves. */
+    --koati-canopy-from: #2fbf5c;
+    --koati-canopy-to: #7fd89a;
     /* Flux's coloured text — links, the selected item. Ink in the light, the
        key itself in the dark, where yellow words read well. */
     --accent-content: var(--n-900);
