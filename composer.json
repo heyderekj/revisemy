@@ -26,6 +26,7 @@
         "league/flysystem-aws-s3-v3": "^3.0",
         "livewire/flux": "^2.15",
         "livewire/livewire": "^4.3",
+        "resend/resend-php": "^1.0",
         "spatie/browsershot": "^5.4"
     },
     "require-dev": {
