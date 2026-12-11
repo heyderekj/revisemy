@@ -8,12 +8,14 @@ use App\Models\Annotation;
 use App\Models\Decision;
 use App\Models\Review;
 use App\Models\User;
+use App\Services\DecisionRecorder;
 use App\Services\MarkLifecycleService;
 use App\Services\ProjectService;
 use App\Services\ReviewService;
 use App\Services\TryTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class DecisionRecordTest extends TestCase
@@ -213,6 +215,69 @@ class DecisionRecordTest extends TestCase
 
         $this->get('/r/'.$review->share_token)->assertOk()
             ->assertDontSee('data-decisions-dock', false);
+    }
+
+    public function test_a_verified_fix_becomes_a_decision_so_it_stays_fixed(): void
+    {
+        [, $review] = $this->review(pageUrl: 'https://acme.com/');
+        $mark = $this->mark($review, Annotation::SEVERITY_MUST_FIX, 'The price wraps on phones.');
+        $lifecycle = app(MarkLifecycleService::class);
+
+        $this->assertSame(0, Decision::query()->count());
+
+        $lifecycle->resolveByOwner($mark->fresh(), 'Shortened the label.');
+        $this->assertSame(0, Decision::query()->count());
+
+        $lifecycle->verify($mark->fresh());
+        $decision = Decision::query()->sole();
+        $this->assertSame(Decision::KIND_FIXED, $decision->kind);
+        $this->assertSame('The price wraps on phones.', $decision->text);
+        $this->assertSame('Shortened the label.', $decision->detail);
+
+        $lifecycle->reopen($mark->fresh());
+        $this->assertNotNull($decision->fresh()->retired_at);
+    }
+
+    public function test_rules_lead_the_inline_list_ahead_of_fixes(): void
+    {
+        [, $review] = $this->review(pageUrl: 'https://acme.com/');
+        $lifecycle = app(MarkLifecycleService::class);
+
+        foreach (range(1, ProjectService::INLINE_DECISIONS) as $n) {
+            $mark = $this->mark($review, Annotation::SEVERITY_NIT, "Fix {$n}");
+            $lifecycle->resolveByOwner($mark->fresh());
+            $lifecycle->verify($mark->fresh());
+        }
+
+        app(DecisionRecorder::class)->addRule($review->project, 'Buttons use sentence case.');
+
+        $decisions = $review->fresh()->toAgentPayload()['project']['decisions'];
+
+        $this->assertSame(Decision::KIND_RULE, $decisions[0]['kind']);
+        $this->assertSame('Buttons use sentence case.', $decisions[0]['text']);
+    }
+
+    public function test_the_owner_adds_and_retires_rules_from_the_review(): void
+    {
+        [, $review] = $this->review(pageUrl: 'https://acme.com/');
+
+        Livewire::test('review-page', ['token' => $review->token])
+            ->set('ruleDraft', 'Buttons use sentence case.')
+            ->call('addRule')
+            ->assertSet('ruleDraft', '')
+            ->assertSee('Buttons use sentence case.');
+
+        $rule = Decision::query()->where('kind', Decision::KIND_RULE)->sole();
+        $this->assertSame('Owner', $rule->decided_by);
+
+        Livewire::test('review-page', ['token' => $review->token])
+            ->call('retireDecision', $rule->id);
+        $this->assertNotNull($rule->fresh()->retired_at);
+
+        Livewire::test('review-page', ['token' => $review->share_token])
+            ->set('ruleDraft', 'Guests cannot add rules.')
+            ->call('addRule');
+        $this->assertSame(1, Decision::query()->count());
     }
 
     public function test_a_review_an_agent_takes_over_brings_its_decisions_along(): void

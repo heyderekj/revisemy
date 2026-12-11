@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Annotation;
 use App\Models\Decision;
 use App\Models\Finding;
+use App\Models\Project;
 use App\Models\Review;
 use Illuminate\Support\Str;
 
@@ -18,13 +19,16 @@ class DecisionRecorder
 {
     public function recordMark(Annotation $annotation): void
     {
-        $kind = match (true) {
-            $annotation->severity === Annotation::SEVERITY_KEEP => Decision::KIND_KEEP,
-            $annotation->severity === Annotation::SEVERITY_QUESTION => Decision::KIND_ANSWER,
-            default => null,
+        // Keeps and answers are decisions as they stand; any other mark
+        // becomes one once a person verifies its fix.
+        $kind = match ($annotation->severity) {
+            Annotation::SEVERITY_KEEP => Decision::KIND_KEEP,
+            Annotation::SEVERITY_QUESTION => Decision::KIND_ANSWER,
+            default => Decision::KIND_FIXED,
         };
 
-        if ($kind === null) {
+        if ($kind === Decision::KIND_FIXED && $annotation->status !== Annotation::STATUS_VERIFIED
+            && ! Decision::query()->where('annotation_id', $annotation->id)->where('kind', $kind)->whereNull('retired_at')->exists()) {
             return;
         }
 
@@ -42,9 +46,11 @@ class DecisionRecorder
             ->first();
 
         // A keep holds until someone reopens it; an answer, while it is set.
-        $holds = $kind === Decision::KIND_KEEP
-            ? $annotation->status !== Annotation::STATUS_OPEN
-            : trim((string) $annotation->question_answer) !== '';
+        $holds = match ($kind) {
+            Decision::KIND_KEEP => $annotation->status !== Annotation::STATUS_OPEN,
+            Decision::KIND_ANSWER => trim((string) $annotation->question_answer) !== '',
+            default => $annotation->status === Annotation::STATUS_VERIFIED,
+        };
 
         if (! $holds) {
             if ($existing && $existing->retired_at === null) {
@@ -54,9 +60,11 @@ class DecisionRecorder
             return;
         }
 
-        $fields = $kind === Decision::KIND_KEEP
-            ? ['text' => $this->clip($annotation->body) ?: 'Keep this as it is.', 'detail' => null]
-            : ['text' => $this->clip($annotation->question_answer), 'detail' => $this->clip($annotation->body)];
+        $fields = match ($kind) {
+            Decision::KIND_KEEP => ['text' => $this->clip($annotation->body) ?: 'Keep this as it is.', 'detail' => null],
+            Decision::KIND_ANSWER => ['text' => $this->clip($annotation->question_answer), 'detail' => $this->clip($annotation->body)],
+            default => ['text' => $this->clip($annotation->body) ?: 'A marked problem, fixed.', 'detail' => $this->clip($annotation->resolution_note) ?: null],
+        };
 
         $fields += [
             'project_id' => $review->project_id,
@@ -116,6 +124,39 @@ class DecisionRecorder
         $existing
             ? $existing->update($fields)
             : Decision::create($fields + ['review_id' => $review->id, 'kind' => Decision::KIND_APPROVAL]);
+    }
+
+    /**
+     * A rule a person writes down for the project, such as "Buttons are
+     * always sentence case". It holds for every pass until retired.
+     */
+    public function addRule(Project $project, string $text, ?Review $review = null, ?string $by = 'Owner'): ?Decision
+    {
+        $text = $this->clip($text);
+
+        if ($text === '') {
+            return null;
+        }
+
+        return Decision::create([
+            'project_id' => $project->id,
+            'review_id' => $review?->id,
+            'kind' => Decision::KIND_RULE,
+            'text' => $text,
+            'pass' => $review?->pass,
+            'decided_by' => $by,
+            'decided_at' => now(),
+        ]);
+    }
+
+    /** Take a decision out of force. It stays in the record as retired. */
+    public function retire(Project $project, int $decisionId): bool
+    {
+        return Decision::query()
+            ->where('project_id', $project->id)
+            ->whereKey($decisionId)
+            ->whereNull('retired_at')
+            ->update(['retired_at' => now()]) > 0;
     }
 
     /** Only people decide: marks from a checklist, a vision pass or an agent do not count. */

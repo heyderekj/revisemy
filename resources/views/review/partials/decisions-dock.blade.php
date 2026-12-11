@@ -4,7 +4,7 @@
 @php($record = $this->projectRecord)
 @if ($record)
     @php($decisions = collect($record['decisions'] ?? []))
-    @php($onPage = $decisions->filter(fn ($d) => ($d['page'] ?? null) === $record['page'] || ($d['kind'] ?? null) === 'approval')->values())
+    @php($onPage = $decisions->filter(fn ($d) => ($d['page'] ?? null) === $record['page'] || in_array($d['kind'] ?? null, ['approval', 'rule'], true))->values())
     <div
         data-decisions-dock
         x-data="{ open: false, scope: @js($onPage->isNotEmpty() ? 'page' : 'all') }"
@@ -36,9 +36,10 @@
             @foreach (['page' => $onPage, 'all' => $decisions] as $scope => $list)
                 <div x-show="scope === @js($scope)" class="mt-2 min-h-0 overflow-y-auto px-2 pb-2">
                     @forelse ($list as $decision)
-                        <div class="rounded-xl px-2 py-2 hover:bg-chip/60">
-                            <p class="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                                {{ ['keep' => 'Kept', 'answer' => 'Answered', 'approval' => 'Approved'][$decision['kind']] ?? $decision['kind'] }}
+                        <div class="group relative rounded-xl px-2 py-2 hover:bg-chip/60" wire:key="decision-{{ $scope }}-{{ $decision['id'] }}">
+                            <button type="button" wire:click="retireDecision({{ $decision['id'] }})" wire:confirm="Retire this? Your agent stops following it. It stays in the project's history." class="absolute top-2 right-2 hidden rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground group-hover:block hover:bg-chip hover:text-foreground focus-visible:block">Retire</button>
+                            <p class="pr-12 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                                {{ \App\Models\Decision::KIND_LABELS[$decision['kind']] ?? $decision['kind'] }}
                                 @if (! empty($decision['page']) && $scope === 'all')
                                     <span class="normal-case tracking-normal">· {{ $decision['page'] }}</span>
                                 @endif
@@ -54,7 +55,7 @@
                     @empty
                         <div class="px-2 py-4">
                             <p class="text-sm font-medium text-foreground">{{ $scope === 'page' ? 'Nothing settled on this page' : 'Nothing settled yet' }}</p>
-                            <p class="mt-0.5 text-xs text-muted-foreground">Marks you keep, questions you answer and passes you approve land here.</p>
+                            <p class="mt-0.5 text-xs text-muted-foreground">Marks you keep, questions you answer, fixes you verify and rules you add land here.</p>
                         </div>
                     @endforelse
                     @if ($scope === 'all' && ! empty($record['more_decisions']))
@@ -62,6 +63,12 @@
                     @endif
                 </div>
             @endforeach
+
+            <form wire:submit="addRule" class="flex items-center gap-1.5 border-t border-border/70 px-3 py-2.5">
+                <label for="rule-draft" class="sr-only">A rule for every pass</label>
+                <input id="rule-draft" type="text" wire:model="ruleDraft" maxlength="500" autocomplete="off" placeholder="Add a rule, like “Buttons use sentence case”" class="min-w-0 flex-1 rounded-lg bg-well px-2.5 py-1.5 text-sm text-foreground outline-none ring-1 ring-transparent placeholder:text-zinc-400 focus:ring-zinc-400">
+                <button type="submit" class="shrink-0 rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background">Add</button>
+            </form>
         </div>
 
         <button

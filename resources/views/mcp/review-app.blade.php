@@ -122,7 +122,7 @@
                         <template x-for="(d, i) in (decisionScope === 'page' ? pageDecisions() : (payload.project?.decisions || []))" :key="i">
                             <div class="rounded-xl px-2 py-2">
                                 <p class="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                                    <span x-text="({ keep: 'Kept', answer: 'Answered', approval: 'Approved' })[d.kind] || d.kind"></span>
+                                    <span x-text="(@js(\App\Models\Decision::KIND_LABELS))[d.kind] || d.kind"></span>
                                     <span class="normal-case tracking-normal" x-show="decisionScope === 'all' && d.page" x-text="'· ' + d.page"></span>
                                 </p>
                                 <p class="mt-0.5 text-xs text-pretty text-muted-foreground" x-show="d.kind === 'answer' && d.detail" x-text="d.detail"></p>
@@ -132,7 +132,7 @@
                         </template>
                         <div class="px-2 py-3" x-show="!(decisionScope === 'page' ? pageDecisions() : (payload.project?.decisions || [])).length">
                             <p class="text-sm font-medium text-zinc-900" x-text="decisionScope === 'page' ? 'Nothing settled on this page' : 'Nothing settled yet'"></p>
-                            <p class="mt-0.5 text-xs text-muted-foreground">Marks you keep, questions you answer and passes you approve land here.</p>
+                            <p class="mt-0.5 text-xs text-muted-foreground">Marks you keep, questions you answer, fixes you verify and rules you add land here.</p>
                         </div>
                         <p class="px-2 pt-1 text-xs text-muted-foreground" x-show="decisionScope === 'all' && payload.project?.more_decisions" x-text="'And ' + (payload.project?.more_decisions || 0) + ' older.'"></p>
                     </div>
@@ -969,7 +969,7 @@
                 const url = this.activeShot()?.meta?.page_url || this.payload.page_url || '';
                 let page = null;
                 try { page = url ? (new URL(url.includes('://') ? url : 'https://' + url).pathname || '/') : null; } catch (e) {}
-                return (p.decisions || []).filter((d) => d.kind === 'approval' || (page && d.page === page));
+                return (p.decisions || []).filter((d) => d.kind === 'approval' || d.kind === 'rule' || (page && d.page === page));
             },
             get isPending() { return this.payload && this.payload.status === 'pending'; },
 

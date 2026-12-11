@@ -126,9 +126,17 @@ class ProjectService
      *
      * @return array<string, mixed>
      */
-    public function context(Project $project, int $limit = self::CONTEXT_DECISIONS): array
+    public function context(Project $project, int $limit = self::CONTEXT_DECISIONS, bool $prioritized = false): array
     {
-        $decisions = $project->activeDecisions()->limit($limit)->get();
+        $query = $project->activeDecisions();
+
+        if ($prioritized) {
+            // When only a few fit, rules and keeps come before fixes and approvals.
+            $cases = collect(Decision::KIND_PRIORITY)->map(fn ($kind, $i) => "WHEN '{$kind}' THEN {$i}")->implode(' ');
+            $query->reorder()->orderByRaw("CASE kind {$cases} ELSE 99 END")->latest('decided_at')->latest('id');
+        }
+
+        $decisions = $query->limit($limit)->get();
         $more = max(0, $project->activeDecisions()->count() - $limit);
 
         return array_filter([
@@ -175,7 +183,7 @@ class ProjectService
             return null;
         }
 
-        $context = $this->context($project, self::INLINE_DECISIONS);
+        $context = $this->context($project, self::INLINE_DECISIONS, prioritized: true);
 
         // At most 160 characters each, so they ride along on every call; get_project_context has the full text.
         $context['decisions'] = array_map(fn (array $decision) => array_map(

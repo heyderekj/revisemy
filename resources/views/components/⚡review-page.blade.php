@@ -7,6 +7,7 @@ use App\Models\AnnotationComment;
 use App\Models\Finding;
 use App\Models\Review;
 use App\Models\Screenshot;
+use App\Services\DecisionRecorder;
 use App\Services\MarkLifecycleService;
 use App\Services\ProjectService;
 use App\Services\ReviewService;
@@ -1573,6 +1574,32 @@ new class extends Component
      *
      * @return array{pass: int, url: string}|null
      */
+    public string $ruleDraft = '';
+
+    /** Owners write a rule down for every pass on the project. */
+    public function addRule(): void
+    {
+        $project = $this->isOwner() ? $this->review->project : null;
+
+        if (! $project || trim($this->ruleDraft) === '') {
+            return;
+        }
+
+        app(DecisionRecorder::class)->addRule($project, $this->ruleDraft, $this->review);
+        $this->ruleDraft = '';
+        unset($this->projectRecord);
+    }
+
+    /** Owners take a decision out of force; it stays in the record as retired. */
+    public function retireDecision(int $id): void
+    {
+        $project = $this->isOwner() ? $this->review->project : null;
+
+        if ($project && app(DecisionRecorder::class)->retire($project, $id)) {
+            unset($this->projectRecord);
+        }
+    }
+
     /**
      * The project's decision record for the floating panel: what people
      * already settled, and which page the open screenshot shows. Owners

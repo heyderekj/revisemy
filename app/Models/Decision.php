@@ -17,6 +17,30 @@ class Decision extends Model
 
     public const KIND_APPROVAL = 'approval';
 
+    /** A mark a person verified as fixed: it should stay fixed. */
+    public const KIND_FIXED = 'fixed';
+
+    /** A rule a person wrote down for every pass on the project. */
+    public const KIND_RULE = 'rule';
+
+    /** What an agent needs most when only a few fit: rules, then keeps and answers. */
+    public const KIND_PRIORITY = [
+        self::KIND_RULE,
+        self::KIND_KEEP,
+        self::KIND_ANSWER,
+        self::KIND_FIXED,
+        self::KIND_APPROVAL,
+    ];
+
+    /** How each kind reads to a person, on the review page and inline. */
+    public const KIND_LABELS = [
+        self::KIND_RULE => 'Rule',
+        self::KIND_KEEP => 'Kept',
+        self::KIND_ANSWER => 'Answered',
+        self::KIND_FIXED => 'Fixed',
+        self::KIND_APPROVAL => 'Approved',
+    ];
+
     protected $fillable = [
         'project_id',
         'review_id',
@@ -63,6 +87,7 @@ class Decision extends Model
     public function toAgentArray(): array
     {
         return array_filter([
+            'id' => $this->id,
             'kind' => $this->kind,
             'text' => $this->text,
             'detail' => $this->detail,
