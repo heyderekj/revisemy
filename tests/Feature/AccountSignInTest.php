@@ -43,7 +43,7 @@ class AccountSignInTest extends TestCase
         $token = $this->linkFor('dana@studio.com');
 
         // A mail scanner following the link spends nothing.
-        $this->get('/sign-in/'.$token)->assertOk()->assertSee('Sign in as dana@studio.com');
+        $this->get('/sign-in/'.$token)->assertOk()->assertSeeText('Sign in as dana@studio.com');
         $this->assertNull(SignInLink::query()->sole()->used_at);
 
         $this->post('/sign-in/'.$token)->assertRedirect('/reviews');
