@@ -5,12 +5,14 @@ namespace App\Mcp\Tools;
 use App\Exceptions\InsufficientCreditsException;
 use App\Mcp\Concerns\ResolvesWorkspace;
 use App\Mcp\Resources\ReviewApp;
+use App\Services\ProjectService;
 use App\Services\ReviewService;
 use App\Support\BrandAssets;
 use App\Support\McpHost;
 use App\Support\ToolProgress;
 use Generator;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -67,6 +69,7 @@ class CreateReviewTool extends Tool
             'page_url' => 'nullable|string|max:2048',
             'webhook_url' => 'nullable|string|max:2048',
             'parent_id' => 'nullable|string',
+            'project' => 'nullable|string|max:120',
             'images' => 'nullable|array|min:1|max:5',
             'images.*' => 'required|string',
             'image_details' => 'nullable|array|max:5',
@@ -86,13 +89,17 @@ class CreateReviewTool extends Tool
         ]);
 
         try {
-            $review = $this->reviews->createFromRequest($workspace, $data);
+            $review = $this->reviews->createFromRequest($workspace, Arr::except($data, ['project']));
         } catch (InsufficientCreditsException $e) {
             return McpHost::hidesBilling()
                 ? Response::make(Response::error($e->refillMessage()))->withStructuredContent($e->refillPayload())
                 : Response::make(Response::error($e->getMessage()))->withStructuredContent($e->payload());
         } catch (ValidationException $e) {
             return Response::error(collect($e->errors())->flatten()->first() ?? 'Could not create the review.');
+        }
+
+        if (filled($data['project'] ?? null) && empty($data['parent_id'])) {
+            app(ProjectService::class)->assignNamed($review, $data['project']);
         }
 
         $payload = $review->toAgentPayload();
@@ -181,6 +188,7 @@ class CreateReviewTool extends Tool
             'page_url' => $schema->string()->description('The live page\'s URL. With capture_url true, ReviseMy captures it at desktop, tablet and phone sizes; a follow-up pass defaults to the parent\'s page_url. With images, html or pdf it is only a label and captures nothing.'),
             'webhook_url' => $schema->string()->description('Optional https URL that receives a POST when the person decides (event review.decided, HMAC-signed with the review token), so a pipeline can wait on approval. A follow-up pass inherits it.'),
             'parent_id' => $schema->string()->description('The previous pass\'s review id, to open the next pass after changes were requested.'),
+            'project' => $schema->string()->description('Optional project name, so reviews of the same work share one decision record. Without it, a review joins the project for its page_url\'s site, or one named after its title; a follow-up pass stays in its parent\'s project.'),
             'images' => $schema->array()
                 ->items($schema->string()->description('A screenshot as an https image URL, a data URL or base64. Not a page URL.'))
                 ->min(1)

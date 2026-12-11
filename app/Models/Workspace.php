@@ -59,6 +59,11 @@ class Workspace extends Model
         return $this->hasMany(Review::class);
     }
 
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
+    }
+
     public function normalizedPlan(): string
     {
         return $this->plan === self::PLAN_PRO ? self::PLAN_PRO : self::PLAN_FREE;

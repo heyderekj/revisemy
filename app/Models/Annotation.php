@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\DecisionRecorder;
 use App\Support\NormalizedArea;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -445,6 +446,13 @@ class Annotation extends Model
 
             if ($annotation->source === null || $annotation->source === '') {
                 $annotation->source = self::SOURCE_HUMAN;
+            }
+        });
+
+        // A keep is a decision the moment it lands, whichever path made it.
+        static::created(function (Annotation $annotation): void {
+            if ($annotation->severity === self::SEVERITY_KEEP) {
+                rescue(fn () => app(DecisionRecorder::class)->recordMark($annotation), report: true);
             }
         });
     }
