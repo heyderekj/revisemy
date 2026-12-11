@@ -780,6 +780,23 @@ class ReviewService
     }
 
     /**
+     * A review this workspace already holds, by id or owner link. Unlike
+     * findOrAdopt, it never moves a review in, so read-only tools can use it.
+     */
+    public function findOwned(Workspace $workspace, string $idOrLink): ?Review
+    {
+        $idOrLink = trim($idOrLink);
+
+        if ($review = $workspace->reviews()->where('public_id', $idOrLink)->first()) {
+            return $review;
+        }
+
+        $token = $this->ownerTokenFrom($idOrLink);
+
+        return $token === null ? null : $workspace->reviews()->where('token', $token)->first();
+    }
+
+    /**
      * A review by id, or by the review link someone pasted. A link to a review
      * started on the site, that no agent has yet, moves into this workspace:
      * holding the owner link is already the reviewer's whole login. Guest
@@ -831,6 +848,9 @@ class ReviewService
                 'workspace_id' => $workspace->id,
                 'expires_at' => now()->addDays($workspace->reviewRetentionDays()),
             ]);
+
+            // The chain's project, and what was decided on it, move with it.
+            app(ProjectService::class)->rehome($locked->fresh(), $workspace, $chain);
 
             $locked->update(['handed_off_at' => now(), 'handed_off_to' => $agent]);
 

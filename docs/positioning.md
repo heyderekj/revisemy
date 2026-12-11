@@ -1,6 +1,6 @@
 # Positioning and voice
 
-Last updated: 2026-10-22
+Last updated: 2026-12-11
 
 ## What ReviseMy is
 
@@ -8,12 +8,17 @@ Visual feedback for your agent. Your agent captures the work — a screenshot, a
 
 You can also start the other way round: paste a link or add a file at `/new`, mark it up, then paste the review link to your agent. The first agent to open it takes the review as its own.
 
+Reviews of the same work share a project, and the project remembers what people settled: marks kept, questions answered, fixes verified, passes approved, and rules someone wrote down. Your agent reads that record before every pass, so it never undoes a decision or fixes the same thing twice. People decide; agents only read.
+
+A team is a workspace with more than one person in it. Anyone can invite people by email; everyone sees the same reviews and decisions and spends the same credits. Teams come with Plus, with no price per person.
+
 ReviseMy is made by Testament Made, LLC, the studio behind Koati. The two are separate products with no connection between them: no linked reviews, no webhook, nothing sent either way. They share a look and a vocabulary for marks (must fix, nice to have, question, keep this), and each draws them in its own chrome. Name Koati as a sibling, never as somewhere ReviseMy sends things.
 
 ## What ReviseMy is not
 
 - Not a project tracker. A review has marks and passes; it does not have assignees, due dates or a backlog.
-- Not an account. Nobody signs up. A try token, a one-click Connect or starting a review at `/new` is the whole setup, and the review link is the whole login.
+- Not an account you need. Nobody has to sign up. A try token, a one-click Connect or starting a review at `/new` is the whole setup, and the review link is the whole login. Signing in with an email is optional: it opens your reviews in any browser and lets you invite people.
+- Not a wiki. The decision record holds only what people settled about how the work looks, never tasks or notes.
 - Not an AI reviewer. The second opinion offers hints; a person's marks are the only ones that count.
 
 ## Voice

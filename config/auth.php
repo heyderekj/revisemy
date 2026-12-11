@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Account;
 use App\Models\User;
 
 return [
@@ -50,6 +51,13 @@ return [
             'driver' => 'passport',
             'provider' => 'users',
         ],
+
+        // A person signed in with their email. Separate from web, which is
+        // the workspace this browser opens: an account picks which one.
+        'account' => [
+            'driver' => 'session',
+            'provider' => 'accounts',
+        ],
     ],
 
     /*
@@ -73,6 +81,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'accounts' => [
+            'driver' => 'eloquent',
+            'model' => Account::class,
         ],
 
         // 'users' => [

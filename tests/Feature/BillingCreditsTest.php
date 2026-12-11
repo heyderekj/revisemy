@@ -13,6 +13,7 @@ use App\Mcp\Tools\GetBillingTool;
 use App\Models\Workspace;
 use App\Services\BillingService;
 use App\Services\CreditsService;
+use App\Services\PolarClient;
 use App\Services\TryTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -485,6 +486,20 @@ class BillingCreditsTest extends TestCase
             && $request['metadata']['workspace_public_id'] === $workspace->public_id
             && str_contains($request['success_url'], '{CHECKOUT_ID}')
             && $request->hasHeader('Authorization', 'Bearer polar_oat_test'));
+    }
+
+    public function test_plus_checkout_offers_yearly_too_and_yearly_counts_as_plus(): void
+    {
+        $this->configurePolar(['billing.polar.products.plus_yearly' => 'prod_plus_year']);
+        Http::fake([
+            'sandbox-api.polar.sh/v1/checkouts/' => Http::response(['id' => 'chk_2', 'url' => 'https://sandbox.polar.sh/checkout/chk_2'], 201),
+        ]);
+
+        $workspace = app(TryTokenService::class)->create()['workspace'];
+        $this->get(app(BillingService::class)->createCheckoutUrl($workspace))->assertRedirect('https://sandbox.polar.sh/checkout/chk_2');
+
+        Http::assertSent(fn ($request) => $request['products'] === ['prod_plus', 'prod_plus_year']);
+        $this->assertSame('plus', app(PolarClient::class)->productKey('prod_plus_year'));
     }
 
     public function test_checkout_failure_shows_a_plain_page_and_logs_the_reason(): void

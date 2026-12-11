@@ -17,6 +17,7 @@ use App\Mcp\Tools\CreateReviewTool;
 use App\Mcp\Tools\DecideReviewTool;
 use App\Mcp\Tools\GetBillingTool;
 use App\Mcp\Tools\GetMarkBriefTool;
+use App\Mcp\Tools\GetProjectContextTool;
 use App\Mcp\Tools\GetReviewSkillTool;
 use App\Mcp\Tools\GetReviewTool;
 use App\Mcp\Tools\GetShotElementsTool;
@@ -72,6 +73,7 @@ class ReviseMyServer extends Server
         GetReviewTool::class,
         WaitForReviewTool::class,
         ListReviewsTool::class,
+        GetProjectContextTool::class,
         AddScreenshotTool::class,
         AddFindingsTool::class,
         LookAtMarksTool::class,
