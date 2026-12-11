@@ -86,6 +86,9 @@
      * words on it stay dark. `accent` is the name Flux reads.
      */
     --color-key: var(--key);
+    --color-koati: var(--koati);
+    --color-koati-ink: var(--koati-ink);
+    --color-koati-paper: var(--koati-paper);
     --color-key-hover: var(--key-hover);
     --color-accent: var(--key);
     --color-accent-hover: var(--key-hover);
@@ -244,6 +247,11 @@
     --key: #ffc53d;
     --key-hover: #ffba18;
     --key-ink: hsl(36 8% 8%);
+    /* Koati's key and ink, for the sibling callout only (/decisions). Like
+       ours, they don't turn over in the dark. */
+    --koati: #1fe06b;
+    --koati-ink: #0c1d14;
+    --koati-paper: #ffffff;
     /* Flux's coloured text — links, the selected item. Ink in the light, the
        key itself in the dark, where yellow words read well. */
     --accent-content: var(--n-900);

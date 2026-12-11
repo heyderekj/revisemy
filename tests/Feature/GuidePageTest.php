@@ -116,7 +116,11 @@ class GuidePageTest extends TestCase
                 ->assertSee($page['headline'], false);
         }
 
-        $this->get('/decisions')->assertSee('The problem', false)->assertSee('get_project_context', false);
+        $this->get('/decisions')
+            ->assertSee('How the record fills', false)
+            ->assertSee('get_project_context', false)
+            ->assertSee('Koati, from the same studio', false)
+            ->assertSee('https://gokoati.com', false);
         $this->get('/teams')
             ->assertSee('Set up in a minute', false)
             ->assertSee('Decisions everyone works from', false)
