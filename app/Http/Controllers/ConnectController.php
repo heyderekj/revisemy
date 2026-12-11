@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Account;
 use App\Models\OAuthClient;
 use App\Models\User;
+use App\Services\AccountService;
 use App\Services\TryTokenGate;
 use App\Services\TryTokenService;
 use App\Support\ConnectLog;
@@ -29,7 +31,10 @@ class ConnectController extends Controller
 {
     public function show(Request $request): View
     {
+        $account = Auth::guard('account')->user();
+
         return view('connect', [
+            'accountEmail' => $account instanceof Account ? $account->email : null,
             'client' => $this->pendingClient($request),
             'returnsTo' => $this->returnsTo($request),
             'redirectUri' => is_string($uri = $this->intendedQuery($request)['redirect_uri'] ?? null) ? $uri : null,
@@ -54,7 +59,12 @@ class ConnectController extends Controller
             'token' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if (filled($data['token'] ?? null)) {
+        $account = Auth::guard('account')->user();
+
+        if (blank($data['token'] ?? null) && $account instanceof Account && ($user = $this->accountUser($account))) {
+            // Signed in: the assistant works in the workspace this browser has open.
+            $outcome = 'account';
+        } elseif (filled($data['token'] ?? null)) {
             $user = $this->userForToken($data['token']);
 
             if (! $user) {
@@ -94,6 +104,21 @@ class ConnectController extends Controller
         ]);
 
         return redirect()->intended('/');
+    }
+
+    /**
+     * The stand-in user a signed-in person works as: in the workspace this
+     * browser has open when it is one of theirs, else their last one.
+     */
+    protected function accountUser(Account $account): ?User
+    {
+        $accounts = app(AccountService::class);
+        $open = Auth::guard('web')->user();
+        $workspace = $open instanceof User && $open->workspace && $account->workspaces()->whereKey($open->workspace_id)->exists()
+            ? $open->workspace
+            : $accounts->lastWorkspace($account);
+
+        return $workspace ? $accounts->userFor($account, $workspace) : null;
     }
 
     /**

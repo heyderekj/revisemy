@@ -7,7 +7,11 @@
                 <div class="mx-auto w-full max-w-lg">
                     <x-connect-heading :client-name="$client->name" :redirect-uri="$redirectUri">
                         <p class="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">
-                            No account. Connect makes a try workspace that’s yours, and {{ $name }} works in it.
+                            @if ($accountEmail)
+                                You’re signed in as {{ $accountEmail }}, so {{ $name }} works in your workspace and sees your reviews.
+                            @else
+                                No account. Connect makes a try workspace that’s yours, and {{ $name }} works in it.
+                            @endif
                         </p>
                     </x-connect-heading>
 

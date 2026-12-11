@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\AssistantCallback;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 use Laravel\Passport\Token;
@@ -57,6 +58,20 @@ class Workspace extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
+    }
+
+    public function members(): BelongsToMany
+    {
+        return $this->belongsToMany(Account::class, 'workspace_members')
+            ->using(WorkspaceMember::class)
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
+    /** No one has signed in to it yet: the browser holding it can claim it. */
+    public function isUnclaimed(): bool
+    {
+        return ! $this->members()->exists();
     }
 
     public function projects(): HasMany

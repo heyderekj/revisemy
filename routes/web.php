@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AlternativeController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\ConnectController;
@@ -75,6 +76,12 @@ Route::get('/terms', [LegalController::class, 'terms']);
 Route::middleware('noindex')->group(function () {
     Route::get('/connect', [ConnectController::class, 'show'])->name('login');
     Route::post('/connect', [ConnectController::class, 'store'])->middleware('throttle:10,1')->name('connect');
+
+    Route::get('/sign-in', [AccountController::class, 'create'])->name('account.sign-in');
+    Route::post('/sign-in', [AccountController::class, 'store'])->middleware('throttle:5,1')->name('account.send');
+    Route::get('/sign-in/{token}', [AccountController::class, 'open'])->middleware('throttle:30,1')->where('token', '[A-Za-z0-9]{48}')->name('account.open');
+    Route::post('/sign-in/{token}', [AccountController::class, 'enter'])->middleware('throttle:10,1')->where('token', '[A-Za-z0-9]{48}')->name('account.enter');
+    Route::post('/sign-out', [AccountController::class, 'destroy'])->name('account.sign-out');
 });
 
 // Start a review on the site, without an agent; its link hands it to one later.

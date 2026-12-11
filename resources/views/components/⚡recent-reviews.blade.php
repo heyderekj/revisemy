@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\Account;
 use App\Models\Annotation;
 use App\Models\Review;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\AccountService;
 use App\Services\CreditsService;
 use App\Services\ReviewService;
 use Illuminate\Support\Facades\URL;
@@ -65,9 +67,29 @@ new class extends Component
         ];
     }
 
+    /** The signed-in person's email, if they signed in. */
+    public function accountEmail(): ?string
+    {
+        $account = Auth::guard('account')->user();
+
+        return $account instanceof Account ? $account->email : null;
+    }
+
     public function mount(): void
     {
         $user = Auth::guard('web')->user();
+        $account = Auth::guard('account')->user();
+
+        // Signed in, but this browser has no workspace open: open their last one.
+        if (! $user instanceof User && $account instanceof Account) {
+            $accounts = app(AccountService::class);
+            $workspace = $accounts->lastWorkspace($account);
+            $user = $workspace ? $accounts->userFor($account, $workspace) : null;
+
+            if ($user) {
+                Auth::guard('web')->login($user, remember: true);
+            }
+        }
 
         if ($user instanceof User && $user->workspace) {
             $this->show($user->workspace);
@@ -237,6 +259,7 @@ new class extends Component
     /** Signs out a browser that Connect remembered, so it stops opening this list. */
     public function forgetBrowser(): void
     {
+        Auth::guard('account')->logout();
         Auth::guard('web')->logout();
         session()->invalidate();
         session()->regenerateToken();
@@ -312,6 +335,7 @@ new class extends Component
                     @if ($error)
                         <p class="mt-3 text-sm text-problem-ink" role="alert">{{ $error }}</p>
                     @endif
+                    <p class="mt-4 text-sm text-muted-foreground">Or <a href="{{ route('account.sign-in') }}" class="link">sign in with your email</a> to open your reviews here.</p>
                 @else
                     @php
                         $filtered = $shelf === 'archived' || $statusFilter !== '';
@@ -482,6 +506,18 @@ new class extends Component
                     <div class="mt-8">
                         <livewire:review-phrases :workspace-id="$workspaceId" :key="'phrases-'.$workspaceId" />
                     </div>
+
+                    @if ($email = $this->accountEmail())
+                        <div class="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                            <span>Signed in as {{ $email }}</span>
+                            <form method="POST" action="{{ route('account.sign-out') }}">
+                                @csrf
+                                <button type="submit" class="link">Sign out</button>
+                            </form>
+                        </div>
+                    @elseif ($tryToken === '')
+                        <p class="mt-8 text-sm text-muted-foreground"><a href="{{ route('account.sign-in') }}" class="link">Sign in with your email</a> to open these reviews in any browser.</p>
+                    @endif
 
                     @if ($tryToken !== '')
                         <button type="button" wire:click="clearToken" wire:confirm="Forget the try token in this browser? You’ll need to paste it again to see this list." class="mt-6 text-xs text-muted-foreground underline decoration-zinc-300 underline-offset-2 hover:text-zinc-900">Forget this token in this browser</button>
