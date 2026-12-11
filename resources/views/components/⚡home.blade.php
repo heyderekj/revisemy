@@ -210,6 +210,87 @@ new class extends Component
         </ol>
     </section>
 
+    {{-- Memory and teams: what a project remembers, and who shares it. --}}
+    <section id="decisions" class="scroll-mt-16" aria-labelledby="rm-decisions">
+        <h2 id="rm-decisions" class="px-[var(--rm-pad)] pb-8 pt-16 {{ $heading }}">
+            It remembers what you settled.<br><span class="text-zinc-400">So your agent never undoes it.</span>
+        </h2>
+        <div class="grid gap-px border-y border-border bg-border md:grid-cols-2">
+            <div class="flex flex-col gap-5 bg-background px-[var(--rm-pad)] pb-9 pt-8">
+                <div class="rm-dot-grid relative h-64 overflow-hidden rounded-2xl bg-well" aria-hidden="true">
+                    <div class="absolute inset-x-5 -bottom-4 top-5 rounded-xl bg-raised p-4 shadow-lg ring-1 ring-border sm:right-16">
+                        <div class="flex items-center justify-between text-[11px] text-zinc-500">
+                            <span class="font-medium text-zinc-900">Decisions</span><span>fieldnote.coffee · 5</span>
+                        </div>
+                        <ul class="mt-3 space-y-2 text-[13px] leading-snug text-zinc-900">
+                            @foreach ([
+                                ['Rule', 'Buttons use sentence case', 'bg-zinc-900 text-zinc-50'],
+                                ['Kept', 'Photo of the roaster in the hero', 'bg-key text-accent-contrast'],
+                                ['Answered', 'Ship every one or two weeks', 'bg-key/25 text-zinc-900'],
+                                ['Fixed', 'Button reads “Pick your roast”', 'bg-done-soft text-done-ink'],
+                                ['Approved', 'Pass 3, by Sam', 'bg-chip text-zinc-700'],
+                            ] as [$kind, $text, $chip])
+                                <li class="flex items-center gap-2">
+                                    <span class="inline-flex w-[4.75rem] shrink-0 justify-center rounded-full px-2 py-0.5 text-[11px] font-medium {{ $chip }}">{{ $kind }}</span>
+                                    <span class="truncate">{{ $text }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                    <span class="absolute bottom-4 right-4 rounded-lg bg-zinc-900 px-2.5 py-1.5 font-mono text-[11px] text-zinc-50 shadow-lg dark:bg-black dark:ring-1 dark:ring-white/10"><span class="text-key">get_project_context</span>()</span>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-zinc-900">A decision record for every project</h3>
+                    <p class="mt-1.5 text-[15px] leading-relaxed text-zinc-600">Reviews of the same site share a project. What you keep, answer, verify and approve is written down, and your agent reads it before every pass.</p>
+                </div>
+                <ul class="flex flex-wrap gap-1.5 text-[13px] text-zinc-700">
+                    @foreach (['Rules', 'Kept', 'Answered', 'Approved'] as $tag)
+                        <li class="rounded-full px-2.5 py-1 ring-1 ring-border">{{ $tag }}</li>
+                    @endforeach
+                </ul>
+                <a href="/decisions" class="link text-[15px] font-medium">How decisions work →</a>
+            </div>
+
+            <div class="flex flex-col gap-5 bg-background px-[var(--rm-pad)] pb-9 pt-8">
+                <div class="rm-dot-ink relative h-64 overflow-hidden rounded-2xl bg-key text-accent-contrast" aria-hidden="true">
+                    <div class="absolute inset-x-5 -bottom-4 top-5 rounded-xl bg-raised p-4 text-zinc-900 shadow-lg ring-1 ring-border sm:left-16">
+                        <p class="text-[11px] font-medium text-zinc-900">People</p>
+                        <ul class="mt-3 space-y-2.5 text-[13px]">
+                            @foreach ([['D', 'derek@studio.com', 'Owner'], ['S', 'sam@fieldnote.coffee', null], ['P', 'priya@studio.com', null]] as [$initial, $email, $role])
+                                <li class="flex items-center gap-2">
+                                    <span class="grid size-6 place-items-center rounded-full bg-key text-[11px] font-semibold text-accent-contrast">{{ $initial }}</span>
+                                    <span class="truncate">{{ $email }}</span>
+                                    @if ($role)<span class="text-[11px] text-zinc-500">{{ $role }}</span>@endif
+                                </li>
+                            @endforeach
+                        </ul>
+                        <div class="mt-3.5 flex gap-1.5">
+                            <span class="flex-1 rounded-lg bg-well px-2.5 py-1.5 text-[12px] text-zinc-400">name@studio.com</span>
+                            <span class="rounded-full bg-zinc-900 px-3 py-1.5 text-[12px] font-medium text-zinc-50">Invite</span>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-zinc-900">Bring your team</h3>
+                    <p class="mt-1.5 text-[15px] leading-relaxed text-zinc-600">
+                        Log in with your email and invite people. Everyone sees the same reviews and decisions and spends the same credits.
+                        @if ($pricingEnabled)
+                            Teams come with Plus, with no price per person.
+                        @else
+                            There’s no price per person.
+                        @endif
+                    </p>
+                </div>
+                <ul class="flex flex-wrap gap-1.5 text-[13px] text-zinc-700">
+                    @foreach (['Email login', 'Invites', 'Shared credits', 'No per-seat price'] as $tag)
+                        <li class="rounded-full px-2.5 py-1 ring-1 ring-border">{{ $tag }}</li>
+                    @endforeach
+                </ul>
+                <a href="/teams" class="link text-[15px] font-medium">Invite your team →</a>
+            </div>
+        </div>
+    </section>
+
     {{-- Connect: the one list of ways to connect (shared with /connect and /connectors). --}}
     <section id="setup" class="scroll-mt-16" aria-labelledby="rm-setup" data-rm-end-cta>
         <h2 id="rm-setup" class="px-[var(--rm-pad)] pb-4 pt-16 {{ $heading }}">
@@ -274,7 +355,7 @@ new class extends Component
                     <p class="text-sm font-medium text-zinc-900">Plus</p>
                     <p class="mt-2 text-4xl font-semibold tracking-tight text-zinc-900">${{ $plusPrice }}<span class="text-lg font-medium text-zinc-500">/mo</span></p>
                     <p class="mt-3 text-[15px] leading-relaxed text-pretty text-zinc-600">
-                        {{ $plusCredits }} credits each month. Reviews stick around {{ $plusRetention }}&nbsp;days. Cancel any time through your agent.
+                        {{ $plusCredits }} credits each month, shared by your team. Invite people at no extra cost. Reviews stick around {{ $plusRetention }}&nbsp;days. Cancel any time through your agent.
                     </p>
                     <div class="mt-auto pt-6">
                         <flux:button variant="ghost" size="sm" href="#setup" class="btn-quiet !rounded-full" onclick="if(window.fathom)fathom.trackEvent('Pricing plus cta')">

@@ -411,6 +411,51 @@ return [
             ],
         ],
 
+        'decisions' => [
+            'slug' => 'decisions',
+            'path' => '/decisions',
+            'label' => 'Decisions',
+            'icon' => 'clipboard-document-list',
+            'title' => 'A decision record your agent reads before every pass — ReviseMy',
+            'description' => 'Reviews of the same site share a project. What you keep, answer, verify and approve is written down, and your agent reads it so it never undoes a decision.',
+            'keywords' => ['design decisions', 'decision record', 'agent context', 'design review memory'],
+            'headline' => 'Your agent remembers what you settled',
+            'subheadline' => 'Every project keeps a short record of what people decided. Your agent reads it before each pass.',
+            'problem' => 'Without a record, an agent can “fix” the headline you asked it to keep, or ask the same question twice on the next page.',
+            'loop_steps' => [
+                ['text' => 'Review as usual. Reviews of the same site land in one project on their own.'],
+                ['text' => 'Marks you keep, questions you answer, fixes you verify and passes you approve become decisions. Add a rule, like “Buttons use sentence case”, from the Decisions panel on the review.'],
+                ['command' => 'get_project_context', 'text' => 'gives your agent the record, and every review it opens carries the newest decisions too.'],
+            ],
+            'faq' => [
+                ['q' => 'Can my agent add or change a decision?', 'a' => 'No. Decisions come only from people on the review. Your agent reads them and changes nothing.'],
+                ['q' => 'What if I change my mind?', 'a' => 'Retire it from the Decisions panel, or undo what made it: reopen the mark or take back the approval. It leaves the record and your agent stops following it, but it stays in the project’s history.'],
+            ],
+        ],
+
+        'teams' => [
+            'slug' => 'teams',
+            'path' => '/teams',
+            'label' => 'Teams',
+            'icon' => 'users',
+            'title' => 'Review together as a team — ReviseMy',
+            'description' => 'Sign in with your email and invite people. Everyone sees the same reviews and decisions and spends the same credits, with no price per person.',
+            'keywords' => ['team design review', 'shared workspace', 'design feedback for teams'],
+            'headline' => 'Review together, with one set of decisions',
+            'subheadline' => 'Invite people by email. Everyone sees the same reviews, marks and decisions, and their agents work from them too.',
+            'problem' => 'When feedback lives in one person’s browser, the rest of the team works from screenshots and memory.',
+            'loop_steps' => [
+                ['text' => 'Log in with your email. The reviews already in this browser come with you.'],
+                ['text' => 'On Your reviews, invite people by email. They get a link that signs them in and adds them.'],
+                ['text' => 'Everyone opens the same reviews and decisions, and spends the same credits.'],
+            ],
+            'faq' => [
+                ['q' => 'Do I need an account to review?', 'a' => 'No. Logging in is optional. It opens your reviews in any browser and lets you invite people. Guest links still work without one.'],
+                ['q' => 'How much does a team cost?', 'a' => 'Teams come with Plus, with no price per person. A workspace holds up to 50 people.'],
+                ['q' => 'Can someone leave or be removed?', 'a' => 'Yes. Members can leave, and owners can remove people. The last owner stays.'],
+            ],
+        ],
+
         'changelog' => [
             'slug' => 'changelog',
             'path' => '/changelog',

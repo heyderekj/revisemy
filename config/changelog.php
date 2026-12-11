@@ -15,6 +15,23 @@ return [
     'entries' => [
 
         [
+            'version' => '2.2.0',
+            'date' => '2026-12-11',
+            'title' => 'Decisions your agent remembers, and teams',
+            'highlights' => [
+                'Reviews of the same site share a project, and what you keep, answer, verify and approve becomes a decision your agent reads before every pass',
+                'Add a rule like “Buttons use sentence case” from the Decisions panel on a review; retire any decision when it no longer holds',
+                'Agents read the record with get_project_context, and every review they open carries the newest decisions',
+                'Log in with your email at /login to open your reviews in any browser. It’s optional: guest links, try tokens and Connect work without it',
+                'Invite people by email. Everyone sees the same reviews and decisions and spends the same credits, with no price per person',
+            ],
+            'links' => [
+                ['label' => 'Decisions', 'href' => '/decisions'],
+                ['label' => 'Teams', 'href' => '/teams'],
+            ],
+        ],
+
+        [
             'version' => '2.1.0',
             'date' => '2026-11-12',
             'title' => 'Credit packs are now 100 credits for $10',
