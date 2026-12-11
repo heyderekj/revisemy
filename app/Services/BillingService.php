@@ -142,9 +142,12 @@ class BillingService
     {
         $this->assertCanCheckout($workspace, $product);
 
-        $productId = (string) $this->polar->productId($product);
+        $productIds = array_values(array_filter([
+            $this->polar->productId($product),
+            $product === self::PRODUCT_PLUS ? $this->polar->productId('plus_yearly') : null,
+        ]));
         $session = $this->polar->createCheckout(
-            productId: $productId,
+            productId: $productIds,
             externalCustomerId: $workspace->public_id,
             successUrl: url('/billing/success').'?checkout_id={CHECKOUT_ID}&product='.$product,
             returnUrl: url('/billing/cancel'),

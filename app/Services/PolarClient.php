@@ -51,7 +51,8 @@ class PolarClient
 
         foreach ((array) config('billing.polar.products', []) as $key => $id) {
             if ($id === $productId) {
-                return (string) $key;
+                // Yearly Plus is Plus, billed once a year.
+                return $key === 'plus_yearly' ? 'plus' : (string) $key;
             }
         }
 
@@ -59,11 +60,12 @@ class PolarClient
     }
 
     /**
+     * @param  string|list<string>  $productId
      * @param  array<string, string>  $metadata
      * @return array{id: string, url: string}
      */
     public function createCheckout(
-        string $productId,
+        string|array $productId,
         string $externalCustomerId,
         string $successUrl,
         string $returnUrl,
@@ -71,7 +73,8 @@ class PolarClient
         array $metadata = [],
     ): array {
         $body = array_filter([
-            'products' => [$productId],
+            // More than one product lets the buyer pick between them, such as monthly or yearly.
+            'products' => array_values((array) $productId),
             'external_customer_id' => $externalCustomerId,
             'customer_email' => $email,
             'success_url' => $successUrl,
