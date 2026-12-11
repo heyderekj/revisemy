@@ -19,6 +19,7 @@ new class extends Component
         $freeRetention = (int) config('billing.plans.free.review_retention_days', 7);
         $plusRetention = (int) config('billing.plans.pro.review_retention_days', 90);
         $plusPrice = (int) config('billing.plans.pro.price_usd', 10);
+        $plusYearly = (int) config('billing.plans.pro.price_yearly_usd', 90);
         $freeRenews = (bool) config('billing.plans.free.renews', true);
         $pack = collect(config('billing.packs', []))->first();
         $heading = 'text-[clamp(1.625rem,3.2vw,2rem)] font-semibold leading-[1.15] tracking-tight text-zinc-900';
@@ -240,7 +241,7 @@ new class extends Component
         </h2>
         <p class="max-w-2xl px-[var(--rm-pad)] pb-8 text-[15px] leading-relaxed text-pretty text-zinc-600">
             @if ($pricingEnabled)
-                No account to start. Same capture quality on every plan. When you like it, your agent opens checkout with
+                No account to start. Same capture quality on every plan, and every project keeps its <a href="/decisions" class="link">decisions</a>. When you like it, your agent opens checkout with
                 <code class="font-mono text-[13px] text-zinc-900">create_checkout</code> without leaving the chat.
             @else
                 {{ $freeCredits }} credits a month at full capture quality. Paid plans are paused while we work out pricing.
@@ -273,8 +274,9 @@ new class extends Component
                 <article class="flex flex-col bg-raised px-[var(--rm-pad)] pb-9 pt-8 shadow-[inset_0_3px_0_var(--color-key)]">
                     <p class="text-sm font-medium text-zinc-900">Plus</p>
                     <p class="mt-2 text-4xl font-semibold tracking-tight text-zinc-900">${{ $plusPrice }}<span class="text-lg font-medium text-zinc-500">/mo</span></p>
+                    <p class="mt-1 text-sm text-zinc-500">or ${{ $plusYearly }} a year</p>
                     <p class="mt-3 text-[15px] leading-relaxed text-pretty text-zinc-600">
-                        {{ $plusCredits }} credits each month. Reviews stick around {{ $plusRetention }}&nbsp;days. Cancel any time through your agent.
+                        {{ $plusCredits }} credits each month. Reviews stick around {{ $plusRetention }}&nbsp;days. Invite your <a href="/teams" class="link">team</a> at no extra cost per person. Cancel any time through your agent.
                     </p>
                     <div class="mt-auto pt-6">
                         <flux:button variant="ghost" size="sm" href="#setup" class="btn-quiet !rounded-full" onclick="if(window.fathom)fathom.trackEvent('Pricing plus cta')">

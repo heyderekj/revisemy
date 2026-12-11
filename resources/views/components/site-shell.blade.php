@@ -36,6 +36,9 @@
             <x-home-nav class="hidden lg:flex" />
 
             <div class="flex shrink-0 items-center gap-2">
+                @guest('account')
+                    <a href="{{ route('account.sign-in') }}" class="px-2 text-sm text-zinc-600 transition-colors hover:text-zinc-900 max-sm:hidden">Sign in</a>
+                @endguest
                 @if ($showReviewsButton)
                     <x-your-reviews-button class="max-sm:!hidden" />
                 @endif

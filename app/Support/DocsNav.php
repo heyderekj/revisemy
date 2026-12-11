@@ -31,11 +31,13 @@ final class DocsNav
             'Giving feedback' => [
                 $guide('precise-marks', 'Marks'),
                 $guide('board', 'Passes and the board'),
+                $guide('decisions'),
                 $guide('second-opinion'),
                 $guide('live-page-review'),
                 $guide('pdf-markup', 'PDFs'),
             ],
             'For agencies' => [
+                $guide('teams', 'Invite your team'),
                 $guide('guest-links', 'Share with a client'),
                 ['href' => '/for', 'label' => 'Use cases'],
                 ['href' => '/skills', 'label' => 'Skills'],

@@ -15,6 +15,23 @@ return [
     'entries' => [
 
         [
+            'version' => '2.2.0',
+            'date' => '2026-12-11',
+            'title' => 'Your agent remembers what you decided, and your team can join',
+            'highlights' => [
+                'Reviews of the same site share a project. Kept marks, answered questions, verified fixes, approved passes and rules you write down go in its decisions',
+                'Your agent reads those decisions with every review, and get_project_context returns the full record',
+                'Sign in with your email at /login to open your reviews in any browser. There’s no password, and you never need to sign in to review',
+                'With Plus, invite people to your workspace at no extra cost per person. Everyone shares the same reviews, decisions and credits',
+                'Plus is also $90 a year',
+            ],
+            'links' => [
+                ['label' => 'Decisions', 'href' => '/decisions'],
+                ['label' => 'Teams', 'href' => '/teams'],
+            ],
+        ],
+
+        [
             'version' => '2.1.0',
             'date' => '2026-11-12',
             'title' => 'Credit packs are now 100 credits for $10',

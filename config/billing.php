@@ -40,6 +40,8 @@ return [
             'review_retention_days' => (int) env('REVISEMY_PRO_RETENTION_DAYS', 90),
             'token_days' => (int) env('REVISEMY_PRO_TOKEN_DAYS', 365),
             'price_usd' => 10,
+            // The yearly Plus product (polar.products.plus_yearly): nine months' price.
+            'price_yearly_usd' => 90,
         ],
     ],
 
