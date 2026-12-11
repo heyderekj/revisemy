@@ -142,7 +142,7 @@ class TeamController extends Controller
     {
         $account = $this->account();
         $user = Auth::guard('web')->user();
-        $workspace = $user instanceof User ? $user->workspace : null;
+        $workspace = $user instanceof User ? Workspace::find($user->workspace_id) : null;
 
         abort_unless($workspace && $this->team->isMember($account, $workspace), 403);
 
