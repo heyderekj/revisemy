@@ -201,6 +201,20 @@ class DecisionRecordTest extends TestCase
         $this->assertSame('Keep the yellow hero.', $project->decisions()->sole()->text);
     }
 
+    public function test_the_owner_sees_the_projects_decisions_floating_on_the_review_and_a_guest_does_not(): void
+    {
+        [, $review] = $this->review(pageUrl: 'https://acme.com/pricing');
+        $this->mark($review, Annotation::SEVERITY_KEEP, 'Keep the yellow hero.');
+
+        $this->get('/r/'.$review->token)->assertOk()
+            ->assertSee('data-decisions-dock', false)
+            ->assertSee('Keep the yellow hero.')
+            ->assertSee('1 decision');
+
+        $this->get('/r/'.$review->share_token)->assertOk()
+            ->assertDontSee('data-decisions-dock', false);
+    }
+
     public function test_a_review_an_agent_takes_over_brings_its_decisions_along(): void
     {
         [, $review] = $this->review(pageUrl: 'https://acme.com/');

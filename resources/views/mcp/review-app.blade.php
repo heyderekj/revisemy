@@ -88,7 +88,15 @@
                             :class="view === 'board' ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
                             @click="view = 'board'" x-text="'Board · ' + boardPins().length"></button>
                     </div>
-                    <button type="button" class="ml-auto inline-flex h-8 items-center rounded-full bg-chip px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover disabled:opacity-50"
+                    {{-- The project's decisions: the floating panel on the review page (review.partials.decisions-dock). --}}
+                    <button type="button" class="ml-auto inline-flex h-8 items-center gap-1 rounded-full bg-chip px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover"
+                        x-show="payload.project" :aria-expanded="decisionsOpen.toString()" aria-controls="inline-decisions"
+                        @click="decisionsOpen = !decisionsOpen; decisionScope = pageDecisions().length ? 'page' : 'all'">
+                        <flux:icon.bookmark variant="micro" class="size-3.5" />
+                        <span x-text="decisionCount() + (decisionCount() === 1 ? ' decision' : ' decisions')"></span>
+                    </button>
+                    <button type="button" class="inline-flex h-8 items-center rounded-full bg-chip px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover disabled:opacity-50"
+                        :class="payload.project ? '' : 'ml-auto'"
                         :disabled="busy" :aria-expanded="shareOpen.toString()" aria-controls="inline-share" @click="toggleShare()">Share</button>
                     <button type="button" class="inline-flex size-8 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-chip disabled:opacity-50"
                         :disabled="busy" @click="refresh()" aria-label="Refresh" title="Refresh">
@@ -100,6 +108,35 @@
                 </div>
 
                 @include('mcp.partials.share')
+
+                <div id="inline-decisions" class="mt-2 rounded-2xl bg-raised p-3 shadow-sm ring-1 ring-black/[0.07]" x-show="decisionsOpen && payload.project" x-cloak>
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="min-w-0 truncate text-sm font-semibold text-zinc-900" x-text="payload.project?.name"></p>
+                        <div class="flex shrink-0 rounded-full bg-chip p-0.5 text-xs font-medium" role="tablist" aria-label="Which decisions">
+                            <button type="button" role="tab" class="rounded-full px-2.5 py-1 transition-colors" :class="decisionScope === 'page' ? 'bg-raised text-zinc-900 shadow-sm' : 'text-zinc-600'" :aria-selected="(decisionScope === 'page').toString()" @click="decisionScope = 'page'">This page</button>
+                            <button type="button" role="tab" class="rounded-full px-2.5 py-1 transition-colors" :class="decisionScope === 'all' ? 'bg-raised text-zinc-900 shadow-sm' : 'text-zinc-600'" :aria-selected="(decisionScope === 'all').toString()" @click="decisionScope = 'all'">All</button>
+                        </div>
+                    </div>
+                    <p class="mt-1 text-xs text-muted-foreground">What people already settled. Your agent reads these before each pass.</p>
+                    <div class="mt-2 max-h-72 space-y-1 overflow-y-auto">
+                        <template x-for="(d, i) in (decisionScope === 'page' ? pageDecisions() : (payload.project?.decisions || []))" :key="i">
+                            <div class="rounded-xl px-2 py-2">
+                                <p class="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                                    <span x-text="({ keep: 'Kept', answer: 'Answered', approval: 'Approved' })[d.kind] || d.kind"></span>
+                                    <span class="normal-case tracking-normal" x-show="decisionScope === 'all' && d.page" x-text="'· ' + d.page"></span>
+                                </p>
+                                <p class="mt-0.5 text-xs text-pretty text-muted-foreground" x-show="d.kind === 'answer' && d.detail" x-text="d.detail"></p>
+                                <p class="mt-0.5 text-sm text-pretty text-zinc-900" x-text="d.text"></p>
+                                <p class="mt-0.5 text-xs text-muted-foreground" x-text="(d.decided_by || 'Someone') + (d.pass ? ', pass ' + d.pass : '') + (d.decided_at ? ' · ' + d.decided_at : '')"></p>
+                            </div>
+                        </template>
+                        <div class="px-2 py-3" x-show="!(decisionScope === 'page' ? pageDecisions() : (payload.project?.decisions || [])).length">
+                            <p class="text-sm font-medium text-zinc-900" x-text="decisionScope === 'page' ? 'Nothing settled on this page' : 'Nothing settled yet'"></p>
+                            <p class="mt-0.5 text-xs text-muted-foreground">Marks you keep, questions you answer and passes you approve land here.</p>
+                        </div>
+                        <p class="px-2 pt-1 text-xs text-muted-foreground" x-show="decisionScope === 'all' && payload.project?.more_decisions" x-text="'And ' + (payload.project?.more_decisions || 0) + ' older.'"></p>
+                    </div>
+                </div>
 
                 {{-- SCREENSHOT VIEW --}}
                 <div class="mt-3" x-show="view === 'screenshot'">
@@ -708,6 +745,8 @@
             fit: 'width',
             brief: false,
             shareOpen: false,
+            decisionsOpen: false,
+            decisionScope: 'page',
             shareReady: false,
             shareStatus: '',
             reactionOptions: @json(\App\Models\AnnotationComment::REACTIONS),
@@ -919,6 +958,19 @@
                 this.pushContext();
             },
 
+            decisionCount() {
+                const p = this.payload && this.payload.project;
+                return p ? (p.decisions || []).length + (p.more_decisions || 0) : 0;
+            },
+            // Decisions on the page the open screenshot shows, plus approvals, as on the review page.
+            pageDecisions() {
+                const p = this.payload && this.payload.project;
+                if (!p) return [];
+                const url = this.activeShot()?.meta?.page_url || this.payload.page_url || '';
+                let page = null;
+                try { page = url ? (new URL(url.includes('://') ? url : 'https://' + url).pathname || '/') : null; } catch (e) {}
+                return (p.decisions || []).filter((d) => d.kind === 'approval' || (page && d.page === page));
+            },
             get isPending() { return this.payload && this.payload.status === 'pending'; },
 
             // The agent's tone: the same dot "In progress" wears.

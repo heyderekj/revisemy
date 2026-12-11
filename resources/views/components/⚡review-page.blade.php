@@ -8,6 +8,7 @@ use App\Models\Finding;
 use App\Models\Review;
 use App\Models\Screenshot;
 use App\Services\MarkLifecycleService;
+use App\Services\ProjectService;
 use App\Services\ReviewService;
 use App\Services\SecondOpinionService;
 use App\Support\ElementTarget;
@@ -1572,6 +1573,30 @@ new class extends Component
      *
      * @return array{pass: int, url: string}|null
      */
+    /**
+     * The project's decision record for the floating panel: what people
+     * already settled, and which page the open screenshot shows. Owners
+     * only; guests see the review, not the workspace's history.
+     *
+     * @return array<string, mixed>|null
+     */
+    #[Computed]
+    public function projectRecord(): ?array
+    {
+        $project = $this->isOwner() ? $this->review->project : null;
+
+        if (! $project) {
+            return null;
+        }
+
+        $shot = $this->activeScreenshot();
+        $pageUrl = $shot?->meta['page_url'] ?? null;
+
+        return app(ProjectService::class)->context($project, 30) + [
+            'page' => ProjectService::pagePath(is_string($pageUrl) ? $pageUrl : $this->review->page_url),
+        ];
+    }
+
     #[Computed]
     public function newerPass(): ?array
     {

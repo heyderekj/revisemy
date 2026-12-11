@@ -825,6 +825,8 @@
                             ></p>
                         @endif
 
+                        @include('review.partials.decisions-dock')
+
                     <template x-if="touchLens">
                         <div data-touch-lens aria-hidden="true"
                             class="pointer-events-none absolute z-40 rounded-xl bg-well bg-no-repeat shadow-lg ring-2 ring-key"

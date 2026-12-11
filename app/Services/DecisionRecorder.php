@@ -107,6 +107,8 @@ class DecisionRecorder
             'detail' => $this->clip($review->decision_note),
             'page' => $this->pathOf($review->page_url),
             'pass' => $review->pass,
+            // Only the owner link can decide a pass.
+            'decided_by' => 'Owner',
             'decided_at' => $review->decision_at ?? now(),
             'retired_at' => null,
         ];
@@ -144,16 +146,9 @@ class DecisionRecorder
         return $this->pathOf(is_string($url) ? $url : $review->page_url);
     }
 
-    /** The page as people say it: its path, or / for the home page. */
     protected function pathOf(?string $url): ?string
     {
-        if (! is_string($url) || trim($url) === '') {
-            return null;
-        }
-
-        $path = parse_url(str_contains($url, '://') ? $url : 'https://'.$url, PHP_URL_PATH);
-
-        return Str::limit(is_string($path) && $path !== '' ? $path : '/', 200, '');
+        return ProjectService::pagePath($url);
     }
 
     protected function clip(?string $text): string

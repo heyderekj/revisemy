@@ -186,6 +186,18 @@ class ProjectService
         return $context;
     }
 
+    /** A page as people say it: its path, or / for the home page. */
+    public static function pagePath(?string $url): ?string
+    {
+        if (! is_string($url) || trim($url) === '') {
+            return null;
+        }
+
+        $path = parse_url(str_contains($url, '://') ? $url : 'https://'.$url, PHP_URL_PATH);
+
+        return Str::limit(is_string($path) && $path !== '' ? $path : '/', 200, '');
+    }
+
     protected function findOrCreate(Workspace $workspace, string $key, string $name): Project
     {
         return $workspace->projects()->firstOrCreate(['key' => $key], ['name' => $name]);
