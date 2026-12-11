@@ -24,6 +24,9 @@
     @if ($drawer)
         <ul class="space-y-3 text-zinc-700">
             <li><a href="/reviews" class="block py-0.5 font-medium text-zinc-900" x-on:click="mobileNav = false">Your reviews</a></li>
+            @guest('account')
+                <li><a href="{{ route('account.sign-in') }}" class="block py-0.5 font-medium text-zinc-900" x-on:click="mobileNav = false">Sign in</a></li>
+            @endguest
             @foreach ($links as [$href, $text])
                 <li>
                     <a

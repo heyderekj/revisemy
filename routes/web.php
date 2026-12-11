@@ -57,6 +57,10 @@ Route::get('/live-page-review', [GuideController::class, 'show'])
     ->defaults('slug', 'live-page-review');
 Route::get('/pdf-markup', [GuideController::class, 'show'])
     ->defaults('slug', 'pdf-markup');
+Route::get('/decisions', [GuideController::class, 'show'])
+    ->defaults('slug', 'decisions');
+Route::get('/teams', [GuideController::class, 'show'])
+    ->defaults('slug', 'teams');
 Route::get('/skills', [SkillsController::class, 'index']);
 Route::get('/skills/{slug}', [SkillsController::class, 'show'])
     ->where('slug', '[a-z]+(?:-[a-z]+)*');

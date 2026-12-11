@@ -19,6 +19,7 @@ new class extends Component
         $freeRetention = (int) config('billing.plans.free.review_retention_days', 7);
         $plusRetention = (int) config('billing.plans.pro.review_retention_days', 90);
         $plusPrice = (int) config('billing.plans.pro.price_usd', 10);
+        $plusYearly = (int) config('billing.plans.pro.price_yearly_usd', 90);
         $freeRenews = (bool) config('billing.plans.free.renews', true);
         $pack = collect(config('billing.packs', []))->first();
         $heading = 'text-[clamp(1.625rem,3.2vw,2rem)] font-semibold leading-[1.15] tracking-tight text-zinc-900';
@@ -233,15 +234,14 @@ new class extends Component
     >
         <h2 id="rm-pricing" class="px-[var(--rm-pad)] pb-4 pt-16 {{ $heading }}">
             @if ($pricingEnabled)
-                Try it free.<br><span class="text-zinc-400">Keep it with Plus.</span>
+                One simple price.<br><span class="text-zinc-400">A team is optional.</span>
             @else
                 Free for now.<br><span class="text-zinc-400">No account to start.</span>
             @endif
         </h2>
         <p class="max-w-2xl px-[var(--rm-pad)] pb-8 text-[15px] leading-relaxed text-pretty text-zinc-600">
             @if ($pricingEnabled)
-                No account to start. Same capture quality on every plan. When you like it, your agent opens checkout with
-                <code class="font-mono text-[13px] text-zinc-900">create_checkout</code> without leaving the chat.
+                Free to try, then one round price for a person or a whole team. Anyone on Plus can invite people, and everyone shares its credits.
             @else
                 {{ $freeCredits }} credits a month at full capture quality. Paid plans are paused while we work out pricing.
             @endif
@@ -250,14 +250,15 @@ new class extends Component
         <div @class(['grid gap-px border-y border-border bg-border', 'md:grid-cols-3' => $pricingEnabled && $pack, 'md:grid-cols-2' => $pricingEnabled && ! $pack])>
             <article class="flex flex-col bg-background px-[var(--rm-pad)] pb-9 pt-8">
                 <p class="text-sm font-medium text-zinc-900">Try</p>
-                <p class="mt-2 text-4xl font-semibold tracking-tight text-zinc-900">$0</p>
+                <p class="mt-2 text-4xl font-semibold tracking-tight text-zinc-900">Free</p>
                 <p class="mt-3 text-[15px] leading-relaxed text-pretty text-zinc-600">
+                    No account.
                     @if ($freeRenews)
-                        {{ $freeCredits }} credits each month, no rollover.
+                        {{ $freeCredits }} credits a month,
                     @else
-                        {{ $freeCredits }} credits once, no monthly refill.
+                        {{ $freeCredits }} credits once,
                     @endif
-                    Reviews stick around {{ $freeRetention }}&nbsp;days.
+                    reviews kept {{ $freeRetention }}&nbsp;days. Every agent and the MCP, guest links, and <a href="/decisions" class="link">decisions</a>.
                 </p>
                 <div class="mt-auto flex flex-wrap items-center gap-3 pt-6">
                     <a href="{{ route('reviews.new') }}" class="btn-lit inline-flex h-9 items-center rounded-full px-4 text-sm font-medium">Start a review</a>
@@ -272,10 +273,21 @@ new class extends Component
             @if ($pricingEnabled)
                 <article class="flex flex-col bg-raised px-[var(--rm-pad)] pb-9 pt-8 shadow-[inset_0_3px_0_var(--color-key)]">
                     <p class="text-sm font-medium text-zinc-900">Plus</p>
-                    <p class="mt-2 text-4xl font-semibold tracking-tight text-zinc-900">${{ $plusPrice }}<span class="text-lg font-medium text-zinc-500">/mo</span></p>
-                    <p class="mt-3 text-[15px] leading-relaxed text-pretty text-zinc-600">
-                        {{ $plusCredits }} credits each month. Reviews stick around {{ $plusRetention }}&nbsp;days. Cancel any time through your agent.
-                    </p>
+                    <p class="mt-2 text-4xl font-semibold tracking-tight text-zinc-900">${{ $plusPrice }}</p>
+                    <p class="mt-1 text-sm text-zinc-500">a month, or ${{ $plusYearly }} a year</p>
+                    <ul class="mt-4 space-y-2 text-[15px] leading-relaxed text-zinc-600">
+                        @foreach ([
+                            "{$plusCredits} credits a month, reviews kept {$plusRetention}&nbsp;days",
+                            'Optional: <a href="/teams" class="link">invite your team</a>, no seat price',
+                            'Everyone shares the credits',
+                            'Guests and clients always free',
+                        ] as $line)
+                            <li class="flex gap-2.5">
+                                <flux:icon.check variant="micro" class="mt-1 size-4 shrink-0 text-zinc-900" aria-hidden="true" />
+                                <span>{!! $line !!}</span>
+                            </li>
+                        @endforeach
+                    </ul>
                     <div class="mt-auto pt-6">
                         <flux:button variant="ghost" size="sm" href="#setup" class="btn-quiet !rounded-full" onclick="if(window.fathom)fathom.trackEvent('Pricing plus cta')">
                             Upgrade through your agent
@@ -288,7 +300,7 @@ new class extends Component
                         <p class="text-sm font-medium text-zinc-900">Credit pack</p>
                         <p class="mt-2 text-4xl font-semibold tracking-tight text-zinc-900">${{ (int) $pack['price_usd'] }}<span class="text-lg font-medium text-zinc-500"> once</span></p>
                         <p class="mt-3 text-[15px] leading-relaxed text-pretty text-zinc-600">
-                            {{ (int) $pack['credits'] }} extra credits that never expire. Works on Try or Plus, spent after your monthly credits.
+                            {{ (int) $pack['credits'] }} credits that never expire, on any plan. A busy team buys packs, not seats. Spent after your monthly credits.
                         </p>
                         <p class="mt-auto pt-6 text-[13px] leading-relaxed text-zinc-500">
                             Ask your agent for <code class="font-mono text-[12px] text-zinc-900">create_checkout</code> with a credit pack.

@@ -106,4 +106,19 @@ class GuidePageTest extends TestCase
             ->assertDontSee('The problem', false)
             ->assertDontSee('How ReviseMy fits', false);
     }
+
+    public function test_decisions_and_teams_pages_return_success(): void
+    {
+        foreach (['decisions', 'teams'] as $slug) {
+            $page = config("guides.pages.{$slug}");
+
+            $this->get($page['path'])
+                ->assertOk()
+                ->assertSee($page['headline'], false)
+                ->assertSee('The problem', false);
+        }
+
+        $this->get('/decisions')->assertSee('get_project_context', false);
+        $this->get('/teams')->assertSee('no extra cost per person', false);
+    }
 }

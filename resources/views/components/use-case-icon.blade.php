@@ -57,6 +57,9 @@
         @case('light-bulb')
             <flux:icon.light-bulb variant="micro" class="{{ $glyph }}" />
             @break
+        @case('bookmark')
+            <flux:icon.bookmark variant="micro" class="{{ $glyph }}" />
+            @break
         @case('link')
             <flux:icon.link variant="micro" class="{{ $glyph }}" />
             @break
