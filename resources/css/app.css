@@ -641,15 +641,20 @@
 }
 
 /* Koati callout leaves: the same slow sway as gokoati.com's hero canopy. */
+/* No rotation: on a wide, short panel even a degree tips the layer's edges into view. The scale keeps a margin past every edge. */
 @keyframes rm-canopy-sway {
-    0%, 100% { transform: rotate(0.4deg) translate(0.4%, -0.3%); }
-    50% { transform: rotate(-1.1deg) translate(-1%, 0.2%); }
+    0%, 100% { transform: scale(1.2) translate(0.8%, -1.5%); }
+    50% { transform: scale(1.2) translate(-0.8%, 1.5%); }
+}
+
+.rm-canopy-sway {
+    transform: scale(1.2);
 }
 
 @media (prefers-reduced-motion: no-preference) {
     .rm-canopy-sway {
         animation: rm-canopy-sway 12s ease-in-out infinite;
-        transform-origin: 50% 0%;
+        transform-origin: 50% 50%;
         will-change: transform;
     }
 }
