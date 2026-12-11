@@ -86,7 +86,10 @@ class GuidePageTest extends TestCase
             ->assertSee('review.decided', false)
             ->assertSee('X-ReviseMy-Signature', false)
             ->assertSee('id="mcp-apps"', false)
-            ->assertSee('Reviews right in the chat', false);
+            ->assertSee('Reviews right in the chat', false)
+            ->assertSee('id="decisions"', false)
+            ->assertSee('get_project_context', false)
+            ->assertDontSee('rm-use-case-footer-cta', false);
     }
 
     public function test_changelog_page_returns_success(): void

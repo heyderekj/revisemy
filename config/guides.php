@@ -32,6 +32,9 @@ return [
                 ['title' => 'See it connect', 'text' => 'This page shows the moment your assistant makes its first call.'],
                 ['title' => 'Ask for a checkup', 'text' => 'Your agent calls create_review. You mark it, approve or ask for changes, and it keeps going.'],
             ],
+            'hide_end_cta' => true,
+            'sections_style' => 'cards',
+            'sections_heading' => 'Once you’re connected',
             'hosts_first' => true,
             // Rendered by <livewire:connect-hub>, from config/hosts.php `connect`.
             'hosts' => true,
@@ -64,6 +67,13 @@ return [
                         'Branch on review.status, and read review.next_action for what comes next.',
                         'Later passes inherit the webhook. Addresses inside private networks are refused, redirects aren’t followed, and five failed deliveries in a row pause it.',
                     ],
+                ],
+                [
+                    'id' => 'decisions',
+                    'heading' => 'Your decisions come along',
+                    'body' => 'What you keep, answer and approve becomes the project’s decision record. Your agent reads it with get_project_context and with every review, so it checks before it changes anything.',
+                    'items' => [],
+                    'link' => ['/decisions', 'How decisions work →'],
                 ],
             ],
             'faq' => [

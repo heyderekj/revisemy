@@ -5,7 +5,7 @@
     $isChangelog = ! empty($page['changelog']);
 @endphp
 
-<x-layouts.marketing :title="$page['title']" :description="$page['description']" :keywords="$page['keywords']" fathom="Connect guide">
+<x-layouts.marketing :title="$page['title']" :description="$page['description']" :keywords="$page['keywords']" fathom="Connect guide" :end-cta="empty($page['hide_end_cta'])">
     <x-marketing-hero :eyebrow="$page['label']" :icon="$page['icon'] ?? null" :mark-icon="$page['mark_icon'] ?? null" :headline="$page['headline']" :subheadline="$page['subheadline']">
         @if ($hasProductShotUi)
             @include('guides.partials.product-shots')
@@ -30,9 +30,13 @@
         @include('guides.partials.hosts')
     @endif
 
-    @foreach ($page['sections'] ?? [] as $section)
-        <x-list-section :id="$section['id']" :heading="$section['heading']" :intro="$section['body']" :items="$section['items']" class="scroll-mt-8" />
-    @endforeach
+    @if (($page['sections_style'] ?? null) === 'cards' && ! empty($page['sections']))
+        @include('guides.partials.section-cards')
+    @else
+        @foreach ($page['sections'] ?? [] as $section)
+            <x-list-section :id="$section['id']" :heading="$section['heading']" :intro="$section['body']" :items="$section['items']" class="scroll-mt-8" />
+        @endforeach
+    @endif
 
     @if (! empty($page['features']))
         @include('use-cases.partials.features')
