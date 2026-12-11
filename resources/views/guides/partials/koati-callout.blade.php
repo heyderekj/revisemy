@@ -1,7 +1,7 @@
 {{-- The sibling product, named as a sibling: no link between the two, nothing sent either way (docs/positioning.md). --}}
 <x-home-section>
     <div class="relative isolate flex flex-col gap-4 overflow-hidden rounded-2xl bg-[linear-gradient(140deg,var(--koati-canopy-from),var(--koati-canopy-to))] p-5 text-koati-paper sm:flex-row sm:items-center sm:gap-5 sm:px-6">
-        <img src="{{ asset('images/koati-canopy.webp') }}" alt="" aria-hidden="true" loading="lazy" class="pointer-events-none absolute -inset-[6%] -z-10 h-[112%] w-[112%] max-w-none object-cover opacity-45 mix-blend-multiply">
+        <img src="{{ asset('images/koati-canopy.webp') }}" alt="" aria-hidden="true" loading="lazy" class="pointer-events-none absolute -inset-[6%] -z-10 h-[112%] w-[112%] max-w-none object-cover opacity-45 mix-blend-multiply rm-canopy-sway">
         <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-koati-paper/90 p-2 shadow-xs">
             <x-koati-mark class="size-full" />
         </span>
