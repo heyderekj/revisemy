@@ -12,15 +12,7 @@
                     Koati is the inbox for agreed work: what clients asked for, what was agreed, and where the work lives. They work side by side, as separate products, so nothing moves between them unless you bring it.
                 </p>
             </div>
-            <div class="flex flex-col gap-4 md:w-72">
-                <div class="rounded-2xl bg-koati-paper p-4 text-[13px] text-koati-ink shadow-sm" aria-hidden="true">
-                    <p class="font-semibold">Autumn landing page</p>
-                    <dl class="mt-3 space-y-2">
-                        <div class="flex justify-between gap-3"><dt class="text-koati-ink/60">Asked</dt><dd>New hero, by Friday</dd></div>
-                        <div class="flex justify-between gap-3"><dt class="text-koati-ink/60">Agreed</dt><dd class="font-medium">Yes, with Jenna</dd></div>
-                        <div class="flex justify-between gap-3"><dt class="text-koati-ink/60">Lives in</dt><dd>Figma, Webflow</dd></div>
-                    </dl>
-                </div>
+            <div class="flex flex-col gap-4">
                 <a href="https://gokoati.com" target="_blank" rel="noreferrer" class="inline-flex h-11 w-fit items-center gap-1.5 rounded-full bg-koati-ink px-5 text-sm font-medium text-koati-paper transition hover:opacity-90" onclick="if(window.fathom)fathom.trackEvent('Koati callout')">Visit Koati ↗</a>
             </div>
         </div>
