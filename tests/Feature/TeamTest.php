@@ -34,7 +34,7 @@ class TeamTest extends TestCase
         $this->post('/team/invites', ['email' => 'Sam@Studio.com'])->assertSessionHas('team_status');
 
         $token = $this->inviteToken();
-        $this->post('/sign-out');
+        $this->post('/logout');
         $this->flushSession();
 
         $this->get('/invite/'.$token)->assertOk()->assertSee('dana@studio.com invited you');

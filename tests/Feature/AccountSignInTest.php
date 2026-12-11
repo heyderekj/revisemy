@@ -27,12 +27,12 @@ class AccountSignInTest extends TestCase
 
     public function test_asking_for_a_link_mails_one_and_says_the_same_for_anyone(): void
     {
-        $this->post('/sign-in', ['email' => 'Dana@Studio.com '])
-            ->assertRedirect('/sign-in')
+        $this->post('/login', ['email' => 'Dana@Studio.com '])
+            ->assertRedirect('/login')
             ->assertSessionHas('sign_in_sent', 'dana@studio.com');
 
         Mail::assertSent(SignInLinkMail::class, fn (SignInLinkMail $mail) => $mail->hasTo('dana@studio.com')
-            && preg_match('#/sign-in/[A-Za-z0-9]{48}$#', $mail->url) === 1);
+            && preg_match('#/login/[A-Za-z0-9]{48}$#', $mail->url) === 1);
 
         $this->assertSame(0, Account::query()->count());
         $this->assertNotSame('', SignInLink::query()->sole()->token_hash);
@@ -43,10 +43,10 @@ class AccountSignInTest extends TestCase
         $token = $this->linkFor('dana@studio.com');
 
         // A mail scanner following the link spends nothing.
-        $this->get('/sign-in/'.$token)->assertOk()->assertSee('Sign in as dana@studio.com');
+        $this->get('/login/'.$token)->assertOk()->assertSee('Sign in as dana@studio.com');
         $this->assertNull(SignInLink::query()->sole()->used_at);
 
-        $this->post('/sign-in/'.$token)->assertRedirect('/reviews');
+        $this->post('/login/'.$token)->assertRedirect('/reviews');
 
         $account = Account::query()->where('email', 'dana@studio.com')->sole();
         $this->assertNotNull($account->email_verified_at);
@@ -63,9 +63,9 @@ class AccountSignInTest extends TestCase
         $try = app(TryTokenService::class)->create()['user'];
         $this->actingAs($try, 'web');
 
-        $this->post('/sign-in', ['email' => 'dana@studio.com']);
+        $this->post('/login', ['email' => 'dana@studio.com']);
         $token = $this->tokenFromMail();
-        $this->post('/sign-in/'.$token)->assertRedirect('/reviews');
+        $this->post('/login/'.$token)->assertRedirect('/reviews');
 
         $account = Account::query()->sole();
         $this->assertSame($try->workspace_id, $account->workspaces()->sole()->id);
@@ -80,8 +80,8 @@ class AccountSignInTest extends TestCase
         app(AccountService::class)->join($owner, $try->workspace, WorkspaceMember::ROLE_OWNER);
 
         $this->actingAs($try, 'web');
-        $this->post('/sign-in', ['email' => 'someone@else.com']);
-        $this->post('/sign-in/'.$this->tokenFromMail());
+        $this->post('/login', ['email' => 'someone@else.com']);
+        $this->post('/login/'.$this->tokenFromMail());
 
         $someone = Account::query()->where('email', 'someone@else.com')->sole();
         $this->assertNotSame($try->workspace_id, $someone->workspaces()->sole()->id);
@@ -91,26 +91,26 @@ class AccountSignInTest extends TestCase
     public function test_a_link_works_once_and_not_after_it_expires(): void
     {
         $token = $this->linkFor('dana@studio.com');
-        $this->post('/sign-in/'.$token)->assertRedirect('/reviews');
+        $this->post('/login/'.$token)->assertRedirect('/reviews');
 
-        $this->post('/sign-out')->assertRedirect('/sign-in');
-        $this->post('/sign-in/'.$token)->assertRedirect('/sign-in')->assertSessionHasErrors('email');
+        $this->post('/logout')->assertRedirect('/login');
+        $this->post('/login/'.$token)->assertRedirect('/login')->assertSessionHasErrors('email');
 
         $late = $this->linkFor('dana@studio.com');
         $this->travel(SignInLink::MINUTES + 1)->minutes();
-        $this->get('/sign-in/'.$late)->assertOk()->assertSee('This link has expired');
-        $this->post('/sign-in/'.$late)->assertSessionHasErrors('email');
+        $this->get('/login/'.$late)->assertOk()->assertSee('This link has expired');
+        $this->post('/login/'.$late)->assertSessionHasErrors('email');
     }
 
     public function test_signing_in_on_another_browser_opens_the_same_workspace(): void
     {
-        $this->post('/sign-in/'.$this->linkFor('dana@studio.com'));
+        $this->post('/login/'.$this->linkFor('dana@studio.com'));
         $first = auth('web')->user()->workspace_id;
 
-        $this->post('/sign-out');
+        $this->post('/logout');
         $this->flushSession();
 
-        $this->post('/sign-in/'.$this->linkFor('dana@studio.com'));
+        $this->post('/login/'.$this->linkFor('dana@studio.com'));
 
         $this->assertSame($first, auth('web')->user()->workspace_id);
         $this->assertSame(1, Account::query()->sole()->workspaces()->count());
@@ -120,7 +120,7 @@ class AccountSignInTest extends TestCase
     {
         $this->get('/reviews')->assertOk()->assertSee('sign in with your email');
 
-        $this->post('/sign-in/'.$this->linkFor('dana@studio.com'));
+        $this->post('/login/'.$this->linkFor('dana@studio.com'));
 
         $this->get('/reviews')->assertOk()->assertSee('Signed in as dana@studio.com');
     }
@@ -132,7 +132,7 @@ class AccountSignInTest extends TestCase
         }
         PassportKeys::flush();
 
-        $this->post('/sign-in/'.$this->linkFor('dana@studio.com'));
+        $this->post('/login/'.$this->linkFor('dana@studio.com'));
         $account = Account::query()->sole();
         $workspace = $account->workspaces()->sole();
         auth('web')->logout();
@@ -164,5 +164,12 @@ class AccountSignInTest extends TestCase
         });
 
         return basename((string) $url);
+    }
+
+    public function test_old_sign_in_links_still_work(): void
+    {
+        $this->get('/sign-in')->assertRedirect('/login');
+        $token = str_repeat('a', 48);
+        $this->get('/sign-in/'.$token)->assertRedirect('/login/'.$token);
     }
 }

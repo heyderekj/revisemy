@@ -78,11 +78,14 @@ Route::middleware('noindex')->group(function () {
     Route::get('/connect', [ConnectController::class, 'show'])->name('login');
     Route::post('/connect', [ConnectController::class, 'store'])->middleware('throttle:10,1')->name('connect');
 
-    Route::get('/sign-in', [AccountController::class, 'create'])->name('account.sign-in');
-    Route::post('/sign-in', [AccountController::class, 'store'])->middleware('throttle:5,1')->name('account.send');
-    Route::get('/sign-in/{token}', [AccountController::class, 'open'])->middleware('throttle:30,1')->where('token', '[A-Za-z0-9]{48}')->name('account.open');
-    Route::post('/sign-in/{token}', [AccountController::class, 'enter'])->middleware('throttle:10,1')->where('token', '[A-Za-z0-9]{48}')->name('account.enter');
-    Route::post('/sign-out', [AccountController::class, 'destroy'])->name('account.sign-out');
+    Route::get('/login', [AccountController::class, 'create'])->name('account.sign-in');
+    Route::post('/login', [AccountController::class, 'store'])->middleware('throttle:5,1')->name('account.send');
+    Route::get('/login/{token}', [AccountController::class, 'open'])->middleware('throttle:30,1')->where('token', '[A-Za-z0-9]{48}')->name('account.open');
+    Route::post('/login/{token}', [AccountController::class, 'enter'])->middleware('throttle:10,1')->where('token', '[A-Za-z0-9]{48}')->name('account.enter');
+    Route::post('/logout', [AccountController::class, 'destroy'])->name('account.sign-out');
+    // The first links went out as /sign-in; keep them working.
+    Route::redirect('/sign-in', '/login', 301);
+    Route::get('/sign-in/{token}', fn (string $token) => redirect('/login/'.$token, 301))->where('token', '[A-Za-z0-9]{48}');
 
     Route::post('/team/invites', [TeamController::class, 'invite'])->middleware('throttle:20,1')->name('team.invites');
     Route::post('/team/invites/{invite}/cancel', [TeamController::class, 'cancel'])->whereNumber('invite')->name('team.invites.cancel');
