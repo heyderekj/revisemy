@@ -11,7 +11,7 @@
         ['/docs', 'Docs'],
         ['/connectors', 'Connect'],
         ['/#pricing', config('billing.pricing_enabled') ? 'Pricing' : 'Credits'],
-        ['/changelog', 'Changelog'],
+        ['/teams', 'Teams'],
         ['https://github.com/heyderekj/revisemy', 'GitHub ↗'],
     ];
 
