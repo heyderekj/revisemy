@@ -168,7 +168,7 @@ new class extends Component
             </h2>
             <a href="/docs/review-loop" class="link text-[15px] font-medium">How the loop works →</a>
         </div>
-        <ol class="rm-dot-grid grid gap-4 border-y border-border bg-well p-[var(--rm-pad)] sm:grid-cols-2 lg:grid-cols-4">
+        <ol class="rm-dot-grid grid gap-4 border-y border-border bg-well p-[var(--rm-pad)] sm:grid-cols-2 lg:grid-cols-5">
             <li class="flex flex-col gap-3">
                 <div class="flex h-52 flex-col justify-center gap-2.5 rounded-2xl bg-raised p-4 shadow-sm ring-1 ring-border" aria-hidden="true">
                     <p class="self-end rounded-xl rounded-br-sm bg-zinc-900 px-3 py-2 text-xs text-zinc-50">Check the new page.</p>
@@ -208,8 +208,12 @@ new class extends Component
                 </div>
                 <p class="flex items-center gap-2 text-[15px] font-medium text-zinc-900"><code class="rounded-full bg-zinc-900 px-2.5 py-0.5 font-mono text-[13px] font-normal text-zinc-50">stop</code> You approve. It ships.</p>
             </li>
+            @include('home.decisions-step')
         </ol>
     </section>
+
+    {{-- Decisions: what the project remembers, and what the agent reads. --}}
+    @include('home.decisions')
 
     {{-- Connect: the one list of ways to connect (shared with /connect and /connectors). --}}
     <section id="setup" class="scroll-mt-16" aria-labelledby="rm-setup" data-rm-end-cta>

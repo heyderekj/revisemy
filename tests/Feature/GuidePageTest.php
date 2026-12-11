@@ -129,4 +129,14 @@ class GuidePageTest extends TestCase
             ->assertSee('Decisions everyone works from', false)
             ->assertSee('No price per person', false);
     }
+
+    public function test_homepage_shows_decisions(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('id="decisions"', false)
+            ->assertSee('It remembers what you decided.', false)
+            ->assertSee('It keeps what you decided', false)
+            ->assertSee('href="/decisions"', false);
+    }
 }
