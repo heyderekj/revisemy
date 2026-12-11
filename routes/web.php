@@ -57,6 +57,10 @@ Route::get('/live-page-review', [GuideController::class, 'show'])
     ->defaults('slug', 'live-page-review');
 Route::get('/pdf-markup', [GuideController::class, 'show'])
     ->defaults('slug', 'pdf-markup');
+Route::get('/decisions', [GuideController::class, 'show'])
+    ->defaults('slug', 'decisions');
+Route::get('/teams', [GuideController::class, 'show'])
+    ->defaults('slug', 'teams');
 Route::get('/skills', [SkillsController::class, 'index']);
 Route::get('/skills/{slug}', [SkillsController::class, 'show'])
     ->where('slug', '[a-z]+(?:-[a-z]+)*');
@@ -78,10 +82,13 @@ Route::middleware('noindex')->group(function () {
     Route::get('/connect', [ConnectController::class, 'show'])->name('login');
     Route::post('/connect', [ConnectController::class, 'store'])->middleware('throttle:10,1')->name('connect');
 
-    Route::get('/sign-in', [AccountController::class, 'create'])->name('account.sign-in');
-    Route::post('/sign-in', [AccountController::class, 'store'])->middleware('throttle:5,1')->name('account.send');
-    Route::get('/sign-in/{token}', [AccountController::class, 'open'])->middleware('throttle:30,1')->where('token', '[A-Za-z0-9]{48}')->name('account.open');
-    Route::post('/sign-in/{token}', [AccountController::class, 'enter'])->middleware('throttle:10,1')->where('token', '[A-Za-z0-9]{48}')->name('account.enter');
+    Route::get('/login', [AccountController::class, 'create'])->name('account.sign-in');
+    Route::post('/login', [AccountController::class, 'store'])->middleware('throttle:5,1')->name('account.send');
+    Route::get('/login/{token}', [AccountController::class, 'open'])->middleware('throttle:30,1')->where('token', '[A-Za-z0-9]{48}')->name('account.open');
+    Route::post('/login/{token}', [AccountController::class, 'enter'])->middleware('throttle:10,1')->where('token', '[A-Za-z0-9]{48}')->name('account.enter');
+    // Sign-in lived at /sign-in first; links already in inboxes still open.
+    Route::permanentRedirect('/sign-in', '/login');
+    Route::get('/sign-in/{token}', fn (string $token) => redirect()->route('account.open', ['token' => $token], 301))->where('token', '[A-Za-z0-9]{48}');
     Route::post('/sign-out', [AccountController::class, 'destroy'])->name('account.sign-out');
 
     Route::post('/team/invites', [TeamController::class, 'invite'])->middleware('throttle:20,1')->name('team.invites');

@@ -8,7 +8,7 @@
                     <x-connect-heading :client-name="$client->name" :redirect-uri="$redirectUri">
                         <p class="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">
                             @if ($accountEmail)
-                                You’re signed in as {{ $accountEmail }}, so {{ $name }} works in your workspace and sees your reviews.
+                                You’re logged in as {{ $accountEmail }}, so {{ $name }} works in your workspace and sees your reviews.
                             @else
                                 No account. Connect makes a try workspace that’s yours, and {{ $name }} works in it.
                             @endif

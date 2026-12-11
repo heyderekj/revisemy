@@ -1,4 +1,4 @@
-Sign in to ReviseMy
+Log in to ReviseMy
 
 This link works once, for the next {{ $minutes }} minutes:
 {{ $url }}

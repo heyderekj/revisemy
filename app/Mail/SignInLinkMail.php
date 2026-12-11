@@ -17,7 +17,7 @@ class SignInLinkMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your ReviseMy sign-in link');
+        return new Envelope(subject: 'Your ReviseMy login link');
     }
 
     public function content(): Content

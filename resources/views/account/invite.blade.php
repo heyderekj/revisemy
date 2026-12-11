@@ -26,7 +26,7 @@
                 <button type="submit" class="btn-lit inline-flex h-11 w-full items-center justify-center rounded-full text-sm font-medium">Join</button>
             </form>
 
-            <x-slot:footer>This browser signs in as you when you join.</x-slot:footer>
+            <x-slot:footer>This browser logs in as you when you join.</x-slot:footer>
         </x-account-card>
     @else
         <x-account-card icon="clock">

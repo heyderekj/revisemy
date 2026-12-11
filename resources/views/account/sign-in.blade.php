@@ -1,9 +1,9 @@
-<x-layouts.app title="Sign in — ReviseMy" description="Sign in with your email to open your reviews in any browser." robots="noindex, nofollow">
+<x-layouts.app title="Log in — ReviseMy" description="Log in with your email to open your reviews in any browser." robots="noindex, nofollow">
     @if ($sent)
         <x-account-card icon="envelope">
             <h1 class="text-2xl font-semibold tracking-tight text-foreground">Check your email</h1>
             <p class="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">
-                We sent a sign-in link to <span class="font-medium text-foreground">{{ $sent }}</span>. Open it in the browser you want to use. It works once, for the next {{ \App\Models\SignInLink::MINUTES }} minutes.
+                We sent a login link to <span class="font-medium text-foreground">{{ $sent }}</span>. Open it in the browser you want to use. It works once, for the next {{ \App\Models\SignInLink::MINUTES }} minutes.
             </p>
 
             <div class="mt-6 flex flex-col gap-2.5">
@@ -19,10 +19,10 @@
         </x-account-card>
     @else
         <x-account-card>
-            <h1 class="text-2xl font-semibold tracking-tight text-foreground">Sign in</h1>
+            <h1 class="text-2xl font-semibold tracking-tight text-foreground">Log in</h1>
             <p class="mt-2 text-sm leading-relaxed text-pretty text-muted-foreground">
                 @if ($hasWorkspace)
-                    The reviews in this browser come with you, and open anywhere you sign in.
+                    The reviews in this browser come with you, and open anywhere you log in.
                 @else
                     Open your reviews in any browser and invite your team.
                 @endif
@@ -46,10 +46,10 @@
                 @error('email')
                     <p id="email-error" class="mt-2 text-sm text-problem-ink" role="alert">{{ $message }}</p>
                 @enderror
-                <button type="submit" class="btn-lit mt-4 inline-flex h-11 w-full items-center justify-center rounded-full text-sm font-medium">Email me a sign-in link</button>
+                <button type="submit" class="btn-lit mt-4 inline-flex h-11 w-full items-center justify-center rounded-full text-sm font-medium">Email me a login link</button>
             </form>
 
-            <p class="mt-4 text-xs leading-relaxed text-muted-foreground">No password. We only use your email to sign you in.</p>
+            <p class="mt-4 text-xs leading-relaxed text-muted-foreground">No password. We only use your email to log you in.</p>
 
             <x-slot:footer>
                 You don’t need an account to review. <a href="{{ route('reviews.new') }}" class="link">Start a review</a> without one.

@@ -364,7 +364,7 @@ new class extends Component
                     @if ($error)
                         <p class="mt-3 text-sm text-problem-ink" role="alert">{{ $error }}</p>
                     @endif
-                    <p class="mt-4 text-sm text-muted-foreground">Or <a href="{{ route('account.sign-in') }}" class="link">sign in with your email</a> to open your reviews here.</p>
+                    <p class="mt-4 text-sm text-muted-foreground">Or <a href="{{ route('account.sign-in') }}" class="link">log in with your email</a> to open your reviews here.</p>
                 @else
                     @php
                         $filtered = $shelf === 'archived' || $statusFilter !== '';
@@ -602,14 +602,14 @@ new class extends Component
 
                     @if ($email = $this->accountEmail())
                         <div class="mt-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                            <span>Signed in as {{ $email }}</span>
+                            <span>Logged in as {{ $email }}</span>
                             <form method="POST" action="{{ route('account.sign-out') }}">
                                 @csrf
-                                <button type="submit" class="link">Sign out</button>
+                                <button type="submit" class="link">Log out</button>
                             </form>
                         </div>
                     @elseif ($tryToken === '')
-                        <p class="mt-8 text-sm text-muted-foreground"><a href="{{ route('account.sign-in') }}" class="link">Sign in with your email</a> to open these reviews in any browser.</p>
+                        <p class="mt-8 text-sm text-muted-foreground"><a href="{{ route('account.sign-in') }}" class="link">Log in with your email</a> to open these reviews in any browser.</p>
                     @endif
 
                     @if ($tryToken !== '')

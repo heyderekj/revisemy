@@ -1,8 +1,8 @@
 @component('emails.layout', [
     'preheader' => "Your link works once, for the next {$minutes} minutes.",
-    'heading' => 'Sign in to ReviseMy',
+    'heading' => 'Log in to ReviseMy',
     'actionUrl' => $url,
-    'actionLabel' => 'Sign in',
+    'actionLabel' => 'Log in',
 ])
     Press the button to open your reviews in this browser. The link works once, for the next {{ $minutes }} minutes.
 
