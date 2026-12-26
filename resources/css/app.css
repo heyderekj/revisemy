@@ -67,6 +67,29 @@
 }
 
 /*
+ * Scrollbars in the app: like Safari's, a slim thumb with no track, there
+ * while you're in the pane and gone when you aren't. In the base layer, so a
+ * strip that hides its own still can. `--rm-bar` is its measured width (anchor-place.js).
+ */
+@layer base {
+    .rm-desk,
+    .rm-desk * {
+        scrollbar-width: thin;
+    }
+
+    @media (hover: hover) {
+        .rm-desk * {
+            scrollbar-color: transparent transparent;
+        }
+
+        .rm-desk *:hover,
+        .rm-desk *:focus-visible {
+            scrollbar-color: color-mix(in srgb, var(--foreground) 28%, transparent) transparent;
+        }
+    }
+}
+
+/*
  * Koati's app shell. The review and the board sit on a black desk, in an inset
  * panel that reads as a card: rounded, lifted a touch, and edged with a faint
  * ring in the dark where a shadow would vanish. Edge to edge on a phone.

@@ -12,10 +12,13 @@
             "
             data-opens-mark>
             <span class="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1 text-xs font-semibold {{ $pin->markerClass() }}">M{{ $pin->number }}</span>
-            <span class="min-w-0 flex-1">
+            <span class="min-w-0 flex-1 pt-0.5">
                 <span class="line-clamp-2 text-sm leading-snug text-zinc-800">{{ $pin->body }}</span>
-                <span class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                    <span @class(['font-medium text-zinc-700' => $pin->awaitsVerification()])>{{ $pin->awaitsVerification() && $mode === 'owner' ? 'Ready to check' : $pin->statusLabel() }}</span>
+                <span class="flex flex-wrap items-center gap-x-2 text-xs [&>*]:mt-1 text-muted-foreground">
+                    {{-- Open goes without saying; the list says when a mark has moved on. --}}
+                    @if ($pin->status !== \App\Models\Annotation::STATUS_OPEN)
+                        <span @class(['font-medium text-zinc-700' => $pin->awaitsVerification()])>{{ $pin->awaitsVerification() && $mode === 'owner' ? 'Ready to check' : $pin->statusLabel() }}</span>
+                    @endif
                     @if ($mode === 'owner' && $pin->needsAnswer())
                         <span class="font-medium text-attention-ink">Needs your answer</span>
                     @elseif ($pin->comments->isNotEmpty())

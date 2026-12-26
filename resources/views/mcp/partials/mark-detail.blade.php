@@ -78,17 +78,19 @@
         <div x-show="activePin && payload.comments_enabled">
             @include('mcp.partials.element-reference-chips', ['references' => 'replyReferences', 'removable' => true])
         </div>
-        <form class="flex items-center gap-2" x-show="activePin && payload.comments_enabled" @submit.prevent="sendReply(activePin)">
+        <form class="rounded-xl bg-well p-1.5 ring-1 ring-border focus-within:ring-2 focus-within:ring-key" x-show="activePin && payload.comments_enabled" @submit.prevent="sendReply(activePin)">
             <label class="sr-only" for="rm-reply-{{ $detailView }}">Reply on this mark</label>
-            <input id="rm-reply-{{ $detailView }}" type="text" maxlength="2000" class="h-8 min-w-0 flex-1 rounded-lg bg-well px-3 text-sm text-zinc-900 ring-1 ring-inset ring-zinc-200 placeholder:text-zinc-400 focus:ring-2 focus:ring-zinc-900 focus:outline-none"
+            <input id="rm-reply-{{ $detailView }}" type="text" maxlength="2000" class="h-8 w-full border-0 bg-transparent px-2 text-sm text-zinc-900 outline-none placeholder:text-zinc-500"
                 x-model="replyBody" placeholder="Reply to your agent…">
-            <button type="submit" class="inline-flex h-8 items-center rounded-full bg-chip px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover disabled:opacity-50"
-                :disabled="busy || !replyBody.trim()">Send</button>
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" class="mr-auto inline-flex h-7 items-center rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900"
+                    x-show="activePin && !activePin._from_parent"
+                    @click="openFullReview(false, true, activePin.id)">Request feedback</button>
+                <button type="submit" class="inline-flex h-7 items-center rounded-full bg-chip px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover disabled:opacity-50"
+                    :disabled="busy || !replyBody.trim()">Send</button>
+            </div>
         </form>
         <p class="text-xs text-zinc-400" x-show="activePin && payload.comments_enabled && activePin.awaiting_reply">Your agent sees this the next time it checks the review.</p>
-        <button type="button" class="inline-flex h-8 items-center rounded-full bg-chip px-3 text-xs font-medium text-zinc-700 hover:bg-chip-hover"
-            x-show="activePin && !activePin._from_parent && payload.comments_enabled"
-            @click="openFullReview(false, true, activePin.id)">Request feedback</button>
         <div class="flex flex-wrap items-center gap-2" x-show="activePin && canManagePin(activePin)">
             <div class="ml-auto flex flex-wrap gap-2" x-show="activePin && canManagePin(activePin)">
                 <button type="button" class="inline-flex h-8 items-center rounded-full bg-done-soft px-3 text-xs font-medium text-done-ink transition-colors hover:bg-emerald-200 disabled:opacity-50"

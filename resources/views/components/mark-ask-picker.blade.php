@@ -55,6 +55,6 @@
             </button>
         @endforeach
     @endforeach
-    <button type="button" x-show="! more && ! ({{ $several }})" x-on:click="more = true" aria-label="More asks"
-        class="inline-flex h-9 items-center rounded-full px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-key md:h-7 md:text-xs">More</button>
+    <button type="button" x-show="! more && ! ({{ $several }})" x-on:click="more = true" aria-label="More asks" title="More asks"
+        class="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-key md:size-7"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" class="size-4"><path d="M4.5 8a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0zM9.25 8a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0zM14 8a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0z" /></svg></button>
 </div>

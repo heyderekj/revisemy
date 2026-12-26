@@ -5,6 +5,8 @@
 @php($inPopover = $inPopover ?? false)
 @php($canManage = $mode === 'owner' && $pin->severity !== \App\Models\Annotation::SEVERITY_KEEP && $this->canManageMarks())
 @php($boxHere = $inPopover === ($openMarkId === $pin->id))
+@php($canAnswer = ! $previous && $mode === 'owner' && $pin->severity === \App\Models\Annotation::SEVERITY_QUESTION && $review->isOpenForFeedback())
+@php($hasActions = $canAnswer || ($canManage && $pin->status !== \App\Models\Annotation::STATUS_OPEN))
 @if (! $previous && $boxHere && $mode === 'owner' && $answeringMarkId === $pin->id)
     <div class="mt-2 space-y-2">
         <flux:textarea wire:model="questionAnswerDraft" rows="2" placeholder="Answer for the agent…" />
@@ -14,7 +16,7 @@
             <flux:button size="sm" variant="ghost" wire:click="cancelAnswerQuestion">Cancel</flux:button>
         </div>
     </div>
-@else
+@elseif ($hasActions)
     {{-- Quiet controls: the only filled button on the page is Approve. --}}
     <div class="mt-2 flex flex-wrap items-center gap-1.5">
         @if ($canManage && $pin->awaitsVerification())
@@ -25,12 +27,8 @@
         @if ($canManage && $pin->status !== \App\Models\Annotation::STATUS_OPEN)
             <button type="button" class="inline-flex h-9 items-center md:h-7 rounded-full bg-chip px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover" wire:click="reopenMark({{ $pin->id }})">Reopen</button>
         @endif
-        @if (! $previous && $mode === 'owner' && $pin->severity === \App\Models\Annotation::SEVERITY_QUESTION && $review->isOpenForFeedback())
+        @if ($canAnswer)
             <button type="button" class="inline-flex h-9 items-center md:h-7 rounded-full bg-chip px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover" wire:click="startAnswerQuestion({{ $pin->id }})">{{ $pin->question_answer ? 'Edit answer' : 'Answer' }}</button>
-        @endif
-        @if (! $previous && $mode === 'owner' && ! $review->isExpired() && $review->allowsComments())
-            <button type="button" class="inline-flex h-9 items-center rounded-full px-2 text-xs font-medium text-zinc-500 transition-colors hover:bg-chip hover:text-zinc-900 md:h-7"
-                wire:click="startFeedbackRequest({{ $pin->id }})">Request feedback</button>
         @endif
     </div>
 @endif
@@ -38,7 +36,7 @@
 {{-- The reply box is always there on an open mark: type and press Enter.
      Shift+Enter starts a new line. A guest signs once; the name is kept. --}}
 @if (! $previous && $boxHere && $activeCommentMarkId === $pin->id && $answeringMarkId !== $pin->id)
-    <div class="mt-2 space-y-2" data-mark-reply
+    <div class="mt-3 space-y-2" data-mark-reply
         @if ($mode === 'guest')
             x-data="{ named: false }"
             x-init="if (! $wire.guestName) { $wire.guestName = localStorage.getItem('revisemy_guest_name') || '' } named = !! $wire.guestName"
@@ -62,19 +60,22 @@
             <flux:error name="guestName" />
         @endif
         <x-element-reference-chips :references="$markCommentBodyReferences" action="toggleCommentElementReference" :mark-id="$pin->id" />
-        <div class="flex items-end gap-2">
-            <div class="min-w-0 flex-1">
-                <flux:textarea
-                    wire:model="markCommentBody"
-                    rows="auto"
-                    resize="none"
-                    aria-label="Reply on this mark"
-                    placeholder="Reply…"
-                    class="max-h-40 !py-2 max-md:!text-base"
-                    x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.addMarkComment({{ $pin->id }}) }"
-                />
+        <div class="rounded-xl bg-well p-1.5 ring-1 ring-border transition-shadow focus-within:ring-2 focus-within:ring-key">
+            <textarea
+                wire:model="markCommentBody"
+                rows="1"
+                aria-label="Reply on this mark"
+                placeholder="Reply…"
+                class="field-sizing-content block max-h-40 min-h-8 w-full resize-none border-0 bg-transparent px-2 py-1.5 text-base leading-5 text-zinc-800 outline-none placeholder:text-zinc-500 md:text-sm md:leading-5"
+                x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.addMarkComment({{ $pin->id }}) }"
+            ></textarea>
+            <div class="flex items-center justify-end gap-2">
+                @if ($mode === 'owner' && ! $review->isExpired())
+                    <button type="button" class="mr-auto inline-flex h-9 items-center rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-7"
+                        wire:click="startFeedbackRequest({{ $pin->id }})">Request feedback</button>
+                @endif
+                <flux:button size="xs" variant="primary" wire:click="addMarkComment({{ $pin->id }})" class="shrink-0 !rounded-full !px-3 max-md:!h-9">Reply</flux:button>
             </div>
-            <flux:button size="sm" variant="primary" wire:click="addMarkComment({{ $pin->id }})" class="shrink-0 !rounded-full">Reply</flux:button>
         </div>
         <flux:error name="markCommentBody" />
     </div>

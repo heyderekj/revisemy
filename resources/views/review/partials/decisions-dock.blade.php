@@ -4,6 +4,7 @@
 @php($record = $this->projectRecord)
 @if ($record)
     @php($decisions = collect($record['decisions'] ?? []))
+    @php($total = $decisions->count() + ($record['more_decisions'] ?? 0))
     @php($onPage = $decisions->filter(fn ($d) => ($d['page'] ?? null) === $record['page'] || in_array($d['kind'] ?? null, ['approval', 'rule'], true))->values())
     <div
         data-decisions-dock
@@ -76,11 +77,13 @@
             data-decisions-pill
             x-on:click="open = ! open"
             x-bind:aria-expanded="open.toString()"
-            class="inline-flex h-8 items-center gap-1.5 rounded-full bg-raised/95 px-3 text-xs font-medium text-zinc-700 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur transition-colors hover:text-foreground"
+            aria-label="{{ $total }} {{ \Illuminate\Support\Str::plural('decision', $total) }}"
+            title="What’s settled on {{ $record['name'] }}"
+            class="inline-flex h-9 items-center gap-1.5 rounded-full bg-raised px-3 text-xs font-medium text-zinc-700 shadow-lg shadow-black/10 ring-1 ring-black/[0.08] transition-colors hover:text-foreground"
         >
             <flux:icon.bookmark variant="micro" class="size-3.5" />
-            <span>{{ $decisions->count() + ($record['more_decisions'] ?? 0) }} {{ \Illuminate\Support\Str::plural('decision', $decisions->count() + ($record['more_decisions'] ?? 0)) }}</span>
-            <span class="max-w-[9rem] truncate text-muted-foreground">· {{ $record['name'] }}</span>
+            {{-- Just the number where the tools need the room. --}}
+            <span class="tabular-nums">{{ $total }}<span class="hidden @min-[50rem]:inline"> {{ \Illuminate\Support\Str::plural('decision', $total) }}</span></span>
         </button>
     </div>
 @endif

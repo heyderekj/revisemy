@@ -3,7 +3,7 @@
      After that, a quiet way to a review of their own. --}}
 @if ($review->allowsGuestAccess() && $review->isOpenForFeedback())
     <footer
-        class="relative z-10 mx-auto mb-2 w-[calc(100%-1.5rem)] max-w-2xl shrink-0 rounded-2xl bg-raised lg:mx-3 lg:mb-3 lg:border lg:border-border lg:p-2 lg:shadow-md"
+        class="relative z-10 mx-auto mb-2 w-[calc(100%-1.5rem)] max-w-2xl shrink-0 rounded-2xl bg-raised lg:m-0 lg:w-full lg:max-w-none lg:rounded-none lg:border-t lg:border-border lg:bg-transparent lg:p-3"
         x-bind:class="{ 'max-lg:p-2 max-lg:ring-1 max-lg:ring-border max-lg:shadow-sm': $store.rmPanel.open }"
         data-guest-actions
     >

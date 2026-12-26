@@ -82,12 +82,12 @@
 
                 {{-- View controls and sharing --}}
                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                    <div class="inline-flex gap-0.5 rounded-full bg-trough p-0.5 ring-1 ring-border/60">
+                    <div class="inline-flex gap-0.5 rounded-full bg-chip p-0.5">
                         <button type="button" class="h-8 rounded-full px-3 text-xs font-medium transition-colors"
-                            :class="view === 'screenshot' ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
+                            :class="view === 'screenshot' ? 'bg-raised text-zinc-900 shadow-xs ring-1 ring-black/[0.06]' : 'text-zinc-600 hover:text-zinc-900'"
                             @click="view = 'screenshot'; reviewingFixes = false">Screenshot</button>
                         <button type="button" class="h-8 rounded-full px-3 text-xs font-medium transition-colors"
-                            :class="view === 'board' ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
+                            :class="view === 'board' ? 'bg-raised text-zinc-900 shadow-xs ring-1 ring-black/[0.06]' : 'text-zinc-600 hover:text-zinc-900'"
                             @click="view = 'board'" x-text="'Board · ' + boardPins().length"></button>
                     </div>
                     {{-- The project's decisions: the floating panel on the review page (review.partials.decisions-dock). --}}
@@ -218,7 +218,7 @@
                             x-show="(payload.context || payload.taste?.label) && !brief" @click="brief = true">Brief</button>
                         <button type="button" class="flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors"
                             x-show="isPending && elementsFor(activeShot())"
-                            :class="pickOn ? 'bg-foreground text-background' : 'text-zinc-600 hover:bg-chip'"
+                            :class="pickOn ? 'bg-chip text-foreground' : 'text-zinc-500 hover:bg-chip/60 hover:text-zinc-900'"
                             :aria-pressed="pickOn.toString()" @click="togglePick()"
                             title="When on, a click marks the whole part of the page under it">Snap</button>
                         <select aria-label="Zoom preset" :value="fit" @change="setFit($event.target.value)"
