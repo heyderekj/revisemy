@@ -11,11 +11,13 @@ use App\Mcp\Tools\LookAtMarksTool;
 use App\Models\Annotation;
 use App\Models\Finding;
 use App\Models\Review;
+use App\Models\Screenshot;
 use App\Models\User;
 use App\Services\Capture\CaptureSettleScript;
 use App\Services\MarkCrop;
 use App\Services\TryTokenService;
 use App\Support\MarkBrief;
+use App\Support\MarkSizes;
 use App\Support\PageProblems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -715,5 +717,11 @@ class ElementMarksTest extends TestCase
         $this->assertEqualsWithDelta(0.05, $pins[0]['also_at'][0]['area']['x'], 0.001);
         $this->assertArrayNotHasKey('also_at', $pins[1]);
         $this->assertStringContainsString('Screen sizes: only 400px', MarkBrief::for(Review::query()->firstOrFail()));
+    }
+
+    public function test_a_size_is_called_what_the_picker_calls_it(): void
+    {
+        $this->assertSame('Desktop', MarkSizes::label(new Screenshot(['meta' => ['viewport' => 'desktop-1280', 'css_width' => 1280]])));
+        $this->assertSame('400px', MarkSizes::label(new Screenshot(['meta' => ['css_width' => 400]])));
     }
 }

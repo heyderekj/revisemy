@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Screenshot;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * A page captured at several sizes is one page: a mark on a part can cover
@@ -38,11 +39,11 @@ class MarkSizes
             : collect();
     }
 
-    /** "Desktop", or the width when the shot has no name for its size. */
+    /** "Desktop" for a "desktop-1280" capture, as in the size picker, or the width when the shot has no name for its size. */
     public static function label(Screenshot $shot): string
     {
         return is_string($name = $shot->meta['viewport'] ?? null) && $name !== ''
-            ? ucfirst($name)
+            ? Str::of($name)->before('-')->ucfirst()->toString()
             : (int) $shot->meta['css_width'].'px';
     }
 
