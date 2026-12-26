@@ -38,6 +38,16 @@ class HostedCaptureDriver implements CaptureDriver
     public const MAX_SHOT_WIDTH = 16_000;
 
     /**
+     * Tallest full-page shot in device pixels. Past MAX_SHOT_HEIGHT the page
+     * is shot in bands and joined on a canvas (Chrome's canvas holds 32,767px
+     * a side) into a JPEG at STITCH_JPEG_QUALITY, so a long page keeps its
+     * DPR instead of being scaled down to Chrome's screenshot height.
+     */
+    public const MAX_STITCHED_HEIGHT = 32_000;
+
+    public const STITCH_JPEG_QUALITY = 0.92;
+
+    /**
      * Shots up to this many pixels stay lossless PNG, which covers one
      * 1440x900 screen at 2x. Past it, WebP at
      * WEBP_QUALITY keeps text crisp at a fraction of the bytes, so a long
@@ -244,24 +254,83 @@ export default async function ({ page, context }) {
     ...extra,
   });
   const pixels = (s) => width * dpr * s * height * dpr * s;
-  const encode = async (s) => {
+  const single = async (s) => {
     if (pixels(s) <= context.pngMaxPixels) {
       const png = await shoot('png', { width, height }, s, {});
       if (png.length * 0.75 <= context.maxBytes) {
-        return { image: png, format: 'png' };
+        return { image: png, format: 'png', scale: s };
       }
     }
     try {
-      return { image: await shoot('webp', { width, height }, s, { quality: context.webpQuality }), format: 'webp' };
+      return { image: await shoot('webp', { width, height }, s, { quality: context.webpQuality }), format: 'webp', scale: s };
     } catch (e) {
-      return { image: await shoot('png', { width, height }, s, {}), format: 'png' };
+      return { image: await shoot('png', { width, height }, s, {}), format: 'png', scale: s };
     }
   };
-  let scale = Math.min(1, Math.sqrt(context.maxPixels / pixels(1)), context.maxHeight / (height * dpr), context.maxWidth / (width * dpr));
+  // Chrome draws one screenshot at most maxHeight device px tall, and WebP
+  // holds no more. A page taller than that at its DPR is shot in lossless
+  // bands and joined on a canvas into one JPEG, up to stitchHeight, so a
+  // long page (and a phone, whose pages run longest) keeps its density
+  // instead of shrinking to fit. Any failure falls back to one shot.
+  const stitch = async (s) => {
+    const k = dpr * s;
+    const band = Math.max(1, Math.floor(context.maxHeight / k));
+    const parts = [];
+    for (let top = 0; top < height; top += band) {
+      const tall = Math.min(band, height - top);
+      parts.push({ top, tall, png: await shoot('png', { y: top, width, height: tall }, s, {}) });
+    }
+    const sheet = await page.browser().newPage();
+    try {
+      return await sheet.evaluate(async (parts, w, h, k, q) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+        for (const part of parts) {
+          const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + part.png)).blob());
+          const y = Math.round(part.top * k);
+          ctx.drawImage(bitmap, 0, y, w, Math.min(h, Math.round((part.top + part.tall) * k)) - y);
+          bitmap.close();
+        }
+        const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', q));
+        if (!blob) {
+          throw new Error('canvas encode failed');
+        }
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        }
+        return btoa(binary);
+      }, parts, Math.round(width * k), Math.round(height * k), k, context.jpegQuality);
+    } finally {
+      await sheet.close().catch(() => {});
+    }
+  };
+  let stitchError = null;
+  const encode = async (s) => {
+    if (height * dpr * s > context.maxHeight + 0.5) {
+      if (!stitchError) {
+        try {
+          return { image: await stitch(s), format: 'jpeg', scale: s };
+        } catch (e) {
+          stitchError = String(e && e.message || e).slice(0, 200);
+        }
+      }
+      s = Math.min(s, context.maxHeight / (height * dpr));
+    }
+    return single(s);
+  };
+  const tallest = context.fullPage ? Math.max(context.maxHeight, context.stitchHeight || 0) : context.maxHeight;
+  let scale = Math.min(1, Math.sqrt(context.maxPixels / pixels(1)), tallest / (height * dpr), context.maxWidth / (width * dpr));
   let shot = await encode(scale);
+  scale = shot.scale;
   while (shot.image.length * 0.75 > context.maxBytes && scale > 0.25) {
-    scale *= 0.85;
-    shot = await encode(scale);
+    shot = await encode(scale * 0.85);
+    scale = shot.scale;
   }
   const image = shot.image;
   timed('main');
@@ -321,6 +390,7 @@ export default async function ({ page, context }) {
     data: {
       image,
       format: shot.format,
+      stitchError,
       css: { width, height },
       thumb,
       vision,
@@ -564,6 +634,8 @@ JS;
             'fullPage' => $fullPage,
             'maxPixels' => max(1_000_000, (int) config('revisemy.capture.max_pixels', 41_000_000)),
             'maxHeight' => self::MAX_SHOT_HEIGHT,
+            'stitchHeight' => self::MAX_STITCHED_HEIGHT,
+            'jpegQuality' => self::STITCH_JPEG_QUALITY,
             'maxWidth' => self::MAX_SHOT_WIDTH,
             'maxBytes' => ScreenshotStorage::MAX_CAPTURE_BYTES,
             'pngMaxPixels' => self::PNG_MAX_PIXELS,
@@ -656,6 +728,7 @@ JS;
                 'capture_ms' => $captureMs,
             ] + CaptureQuality::browserMeta($data)
               + ['incomplete_images' => (int) ($data['incomplete'] ?? 0)]
+              + (is_string($data['stitchError'] ?? null) ? ['stitch_error' => mb_substr($data['stitchError'], 0, 200)] : [])
               + ($timings !== [] ? ['timings' => $timings] : [])
               + (is_array($data['elements'] ?? null) ? ['elements_source' => 'same_load'] : [])
               + (is_numeric($data['css']['width'] ?? null) && $cssHeight > 0

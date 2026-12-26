@@ -228,6 +228,10 @@ class CaptureIngestionTest extends TestCase
                 && ($context['sessionMs'] ?? null) === 120_000
                 && ($context['reserveMs'] ?? 0) > ($context['shootMs'] ?? 0)
                 && ($context['maxHeight'] ?? null) === 16_000
+                // A page taller than one screenshot is shot in bands and joined, so it keeps its DPR.
+                && ($context['stitchHeight'] ?? null) === 32_000
+                && ($context['jpegQuality'] ?? null) === 0.92
+                && str_contains((string) ($body['code'] ?? ''), "canvas.toBlob(done, 'image/jpeg'")
                 && ($context['maxBytes'] ?? null) === 16 * 1024 * 1024
                 && ($context['thumbWidth'] ?? null) === 320
                 && ($context['visionEdge'] ?? null) === 1568
