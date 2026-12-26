@@ -342,6 +342,33 @@ class CaptureQualityTest extends TestCase
         $this->assertSame('image/webp', $this->get($desktop->url())->headers->get('Content-Type'));
     }
 
+    public function test_a_page_taller_than_one_screenshot_is_joined_into_one_jpeg_at_its_dpr(): void
+    {
+        $code = (new \ReflectionClassConstant(HostedCaptureDriver::class, 'FUNCTION_CODE'))->getValue();
+
+        $this->assertStringContainsString('const stitch = async', $code);
+        $this->assertStringContainsString("canvas.toBlob(done, 'image/jpeg'", $code);
+        $this->assertStringContainsString('context.stitchHeight', $code);
+
+        $token = $this->setUpEnv();
+
+        Http::fake(['capture.test/function*' => Http::response([
+            'image' => base64_encode($this->encoded('jpeg', 2560, 2000)),
+            'format' => 'jpeg',
+            'scale' => 1,
+            'css' => ['width' => 1280, 'height' => 1000],
+            'loaded' => true,
+            'stable' => true,
+        ])]);
+
+        $shot = $this->capture($token);
+
+        $this->assertStringEndsWith('.jpg', $shot->path);
+        $this->assertSame('jpeg', $shot->meta['format']);
+        $this->assertEquals(2, $shot->meta['dpr']);
+        $this->assertArrayNotHasKey('stitch_error', $shot->meta);
+    }
+
     public function test_crop_slices_are_kept_as_shares_of_the_page_and_never_shown_to_the_agent(): void
     {
         $token = $this->setUpEnv();
