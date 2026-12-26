@@ -1,5 +1,5 @@
 {{-- Homepage: everything a review can do, as cells of the page's hairline
-     grid, after Koati's /features. The first row's icons are the tool strip's
+     grid, after Koati's /features, a tab for each half. The first row's icons are the tool strip's
      own (components/mark-tools). List only what works on every review;
      anything that needs a capture says so in the guide it links to. --}}
 @php
@@ -14,7 +14,7 @@
             ['Match it', 'Point at the one it should look like.', 'M2.5 2.5h7v7h-7zM6.5 12v1.5h7v-7H12'],
             ['Mark the whole page', 'For a note that isn’t about one spot.', 'M3.5 2h9v12h-9zM6 5h4M6 8h4M6 11h2'],
         ],
-        'Everything around the mark' => [
+        'Around the mark' => [
             ['Ask in one press', 'Remove it, bigger, smaller. No typing.', 'M8.8 2L3.5 9H8l-.8 5L12.5 7H8z'],
             ['Show an example', 'Add a picture of what you have in mind.', 'M2.5 3h11v10h-11zM2.5 11l3-3 2.5 2.5 2-2 3.5 3.5M10.5 6h.01'],
             ['Keep what’s right', 'Mark it Keep this, and your agent leaves it alone.', 'M8 13.2S2.5 10 2.5 6.1A2.9 2.9 0 0 1 8 4.9a2.9 2.9 0 0 1 5.5 1.2C13.5 10 8 13.2 8 13.2z'],
@@ -26,23 +26,49 @@
         ],
     ];
 @endphp
-<section id="tools" class="scroll-mt-16" aria-labelledby="rm-tools">
-    <div class="flex flex-wrap items-end justify-between gap-4 px-[var(--rm-pad)] pb-8 pt-16">
+<section id="tools" class="scroll-mt-16" aria-labelledby="rm-tools"
+    x-data="{
+        tab: 0,
+        go(event) {
+            const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+            if (! step) return;
+            event.preventDefault();
+            this.tab = (this.tab + step + {{ count($tools) }}) % {{ count($tools) }};
+            event.currentTarget.children[this.tab].focus();
+        },
+    }">
+    <div class="px-[var(--rm-pad)] pb-8 pt-16">
         <h2 id="rm-tools" class="{{ $heading }}">
             Point at what you mean.<br><span class="text-zinc-400">Your agent gets the exact part.</span>
         </h2>
-        <a href="/precise-marks" class="link text-[15px] font-medium">How marking works →</a>
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="inline-flex gap-0.5 rounded-full bg-trough p-1 ring-1 ring-border/60" role="tablist" aria-label="Tools" x-on:keydown="go($event)">
+                @foreach (array_keys($tools) as $at => $group)
+                    <button type="button" role="tab" id="rm-tools-tab-{{ $at }}" aria-controls="rm-tools-{{ $at }}"
+                        aria-selected="{{ $loop->first ? 'true' : 'false' }}" x-bind:aria-selected="(tab === {{ $at }}).toString()"
+                        tabindex="{{ $loop->first ? 0 : -1 }}" x-bind:tabindex="tab === {{ $at }} ? 0 : -1"
+                        class="h-9 rounded-full px-4 text-[15px] font-medium whitespace-nowrap text-zinc-600 transition-colors hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-key aria-selected:bg-raised aria-selected:text-zinc-900 aria-selected:shadow-xs"
+                        x-on:click="tab = {{ $at }}">{{ $group }}</button>
+                @endforeach
+            </div>
+            <a href="/precise-marks" class="link text-[15px] font-medium">How marking works →</a>
+        </div>
     </div>
-    @foreach ($tools as $group => $cells)
-        <h3 @class(['border-border px-[var(--rm-pad)] py-3 text-sm font-medium text-zinc-500', 'border-t' => $loop->first])>{{ $group }}</h3>
-        <ul class="grid grid-cols-2 gap-px border-y border-border bg-border lg:grid-cols-4">
-            @foreach ($cells as [$title, $line, $icon])
-                <li class="flex flex-col gap-1 bg-background px-4 py-6 odd:pl-[var(--rm-pad)] even:pr-[var(--rm-pad)] sm:px-6 lg:px-6 lg:odd:pl-6 lg:even:pr-6 lg:[&:nth-child(4n)]:pr-[var(--rm-pad)] lg:[&:nth-child(4n+1)]:pl-[var(--rm-pad)]">
-                    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" class="mb-3 -ml-1 size-7 text-zinc-900"><path d="{{ $icon }}" /></svg>
-                    <span class="text-[15px] font-medium leading-snug text-zinc-900">{{ $title }}</span>
-                    <span class="text-sm leading-relaxed text-pretty text-zinc-600">{{ $line }}</span>
-                </li>
-            @endforeach
-        </ul>
-    @endforeach
+    {{-- Both sit in the same place, so the page below doesn't move when the tab changes. --}}
+    <div class="grid border-y border-border">
+        @foreach (array_values($tools) as $at => $cells)
+            <div id="rm-tools-{{ $at }}" role="tabpanel" aria-labelledby="rm-tools-tab-{{ $at }}"
+                class="col-start-1 row-start-1 grid {{ $loop->first ? '' : 'invisible' }}" x-bind:class="{ invisible: tab !== {{ $at }} }">
+            <ul class="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
+                @foreach ($cells as [$title, $line, $icon])
+                    <li class="flex flex-col gap-1 bg-background px-4 py-6 odd:pl-[var(--rm-pad)] even:pr-[var(--rm-pad)] sm:px-6 lg:px-6 lg:odd:pl-6 lg:even:pr-6 lg:[&:nth-child(4n)]:pr-[var(--rm-pad)] lg:[&:nth-child(4n+1)]:pl-[var(--rm-pad)]">
+                        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" class="mb-3 -ml-1 size-7 text-zinc-900"><path d="{{ $icon }}" /></svg>
+                        <span class="text-[15px] font-medium leading-snug text-zinc-900">{{ $title }}</span>
+                        <span class="text-sm leading-relaxed text-pretty text-zinc-600">{{ $line }}</span>
+                    </li>
+                @endforeach
+            </ul>
+            </div>
+        @endforeach
+    </div>
 </section>
