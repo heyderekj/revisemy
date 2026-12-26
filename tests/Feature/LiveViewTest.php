@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Finding;
 use App\Models\Review;
 use App\Models\Screenshot;
 use App\Services\TryTokenService;
@@ -114,6 +115,29 @@ class LiveViewTest extends TestCase
         $this->assertEqualsWithDelta(124 / 800, $page->get('pendingY'), 0.001);
         $this->assertSame('#hero > h1', $page->get('pendingTarget')['selector'] ?? null);
         $this->assertSame('Plans for teams of any size', $page->get('draftSuggestedCopy'));
+    }
+
+    public function test_words_a_guest_changes_reach_the_owner_and_then_the_agent(): void
+    {
+        $review = $this->review();
+
+        Livewire::test('review-page', ['token' => $review->share_token])
+            ->call('markLiveElement', '#hero > h1', [], 'Plans for teams of any size')
+            ->assertSee('Suggested copy')
+            ->set('guestName', 'Sam')
+            ->set('draftBody', 'Say who it is for.')
+            ->call('savePin')
+            ->assertHasNoErrors();
+
+        $finding = Finding::query()->firstOrFail();
+        $this->assertSame('Plans for teams of any size', $finding->suggested_copy);
+
+        Livewire::test('review-page', ['token' => $review->token])
+            ->assertSee('Plans for teams of any size')
+            ->call('acceptFinding', $finding->id);
+
+        $pin = $review->fresh()->toAgentPayload()['work_packets']['pins'][0];
+        $this->assertSame('Plans for teams of any size', $pin['suggested_copy']);
     }
 
     public function test_a_pick_the_map_does_not_know_falls_back_to_the_measured_box(): void

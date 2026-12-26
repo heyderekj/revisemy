@@ -649,7 +649,7 @@ new class extends Component
             $this->draftSeverity = Annotation::SEVERITY_MUST_FIX;
             FeedbackText::throttleGuest($this->review->id);
             $rules['guestName'] = FeedbackText::nameRules();
-            unset($rules['draftSeverity'], $rules['draftSuggestedCopy']);
+            unset($rules['draftSeverity']);
             $messages = array_merge($messages, FeedbackText::nameMessages('guestName'), [
                 'guestName.required' => 'Add your name so the owner knows who suggested this.',
             ]);
@@ -700,6 +700,7 @@ new class extends Component
                 'author' => $this->guestName,
                 'severity' => $this->draftSeverity,
                 'body' => $this->draftBody,
+                'suggested_copy' => $this->draftSuggestedCopy !== '' ? $this->draftSuggestedCopy : null,
                 'x' => $this->pendingX,
                 'y' => $this->pendingY,
                 'area' => $area,
@@ -1142,6 +1143,7 @@ new class extends Component
             [
                 'source' => Annotation::sourceFromFinding($finding),
                 'promoted_from_finding_id' => $finding->id,
+                'suggested_copy' => $finding->suggested_copy,
                 'pdf_anchor' => $finding->pdf_anchor,
             ]
             // A guest's pick carries over as it was; a hint that points

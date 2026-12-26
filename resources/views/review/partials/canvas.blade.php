@@ -875,8 +875,10 @@
 
                     <div
                         x-ref="viewport"
+                        data-shot-scroller
                         @if ($shot->captureFailed()) hidden @endif
-                        class="relative min-h-0 flex-1 overflow-auto overscroll-contain px-3 pt-3 pb-20 md:px-6 md:pt-4"
+                        {{-- On phones an open note or mark covers the bottom, so there is room to scroll the last part above it. --}}
+                        class="relative min-h-0 flex-1 overflow-auto overscroll-contain px-3 pt-3 {{ $pendingX !== null || $openMarkId ? 'pb-[70svh] md:pb-20' : 'pb-20' }} md:px-6 md:pt-4"
                         x-bind:class="{
                             '[touch-action:none]': marking,
                             '[touch-action:pan-x_pan-y]': ! marking,
@@ -1234,7 +1236,7 @@
             >
                 <button
                     type="button"
-                    class="pointer-events-auto fixed inset-0 z-40 bg-black/25 md:bg-transparent"
+                    class="pointer-events-auto fixed inset-0 z-40 bg-black/10 md:bg-transparent"
                     wire:click="cancelPin"
                     aria-label="Dismiss note"
                 ></button>
@@ -1247,8 +1249,7 @@
                     aria-label="{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}"
                     x-on:keydown.escape.window="$wire.cancelPin()"
                 >
-                    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-200 md:hidden" aria-hidden="true"></div>
-                    <div class="mb-2 flex items-center justify-between gap-3">
+                    <div class="mb-2 flex max-md:-mt-1.5 items-center justify-between gap-3">
                         <flux:heading size="sm">{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}</flux:heading>
                         <button
                             type="button"
@@ -1277,58 +1278,69 @@
                                         Use area
                                     </button>
                                 </div>
-                                <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" />
+                                <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" class="max-md:hidden" />
                             </div>
-                        @endif
-                        @if ($mode === 'guest')
-                            <flux:input
-                                wire:model="guestName"
-                                placeholder="Your name"
-                                maxlength="40"
-                                x-data
-                                x-init="if (! $wire.guestName) { $wire.guestName = localStorage.getItem('revisemy_guest_name') || '' }"
-                                x-on:change="if ($event.target.value) { localStorage.setItem('revisemy_guest_name', $event.target.value) }"
-                            />
-                            <flux:error name="guestName" />
                         @endif
                         <div x-ref="note">
                             <div class="overflow-hidden rounded-xl border border-input bg-background focus-within:ring-2 focus-within:ring-key/40">
                                 <x-element-reference-chips :references="$draftBodyReferences" action="toggleDraftElementReference" class="px-2 pt-2" />
                                 <textarea wire:model="draftBody" rows="3" aria-label="Mark note" placeholder="Be specific — what feels off, and what would be better?"
-                                    class="block w-full resize-y border-0 bg-transparent px-3 py-2 text-base text-zinc-800 outline-none placeholder:text-zinc-500 sm:text-sm"
+                                    class="block w-full resize-none border-0 bg-transparent px-3 py-2 text-base text-zinc-800 md:resize-y outline-none placeholder:text-zinc-500 sm:text-sm"
                                     @if ($mode === 'owner')
                                         x-on:input="if (! manualType) $wire.draftSeverity = window.rmSuggestMarkType($event.target.value)"
                                     @endif
                                     x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.savePin() }"></textarea>
-                                @if ($mode === 'owner')
-                                    <div class="flex flex-wrap items-center justify-between gap-x-2 px-2 pb-2">
+                                <div class="flex flex-wrap items-center justify-between gap-x-2 px-2 pb-2">
+                                    @if ($mode === 'owner')
                                         <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true" />
-                                        <button type="button"
-                                            class="inline-flex h-8 items-center gap-1 rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 focus-visible:outline-key"
-                                            x-cloak x-show="! copyOpen && ! $wire.draftSuggestedCopy && ['must-fix', 'nit'].includes($wire.draftSeverity)"
-                                            aria-controls="mark-suggested-copy"
-                                            x-on:click="copyOpen = true; $nextTick(() => $refs.suggestedCopy.querySelector('textarea').focus())">
-                                            <flux:icon.plus variant="micro" class="size-3.5" />
-                                            Add copy
-                                        </button>
-                                    </div>
-                                @endif
+                                    @endif
+                                    <button type="button"
+                                        class="inline-flex h-8 items-center gap-1 rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 focus-visible:outline-key"
+                                        x-cloak x-show="! copyOpen && ! $wire.draftSuggestedCopy && ({{ $mode === 'guest' ? 'true' : 'false' }} || ['must-fix', 'nit'].includes($wire.draftSeverity))"
+                                        aria-controls="mark-suggested-copy"
+                                        x-on:click="copyOpen = true; $nextTick(() => $refs.suggestedCopy.querySelector('textarea').focus())">
+                                        <flux:icon.plus variant="micro" class="size-3.5" />
+                                        Add copy
+                                    </button>
+                                </div>
                             </div>
                             <flux:error name="draftBody" />
-                            @if ($mode === 'owner')
-                                <div id="mark-suggested-copy" class="mt-2" x-ref="suggestedCopy" x-cloak x-show="copyOpen || $wire.draftSuggestedCopy || @js(($pendingPdfAnchor['kind'] ?? null) === 'replace')">
-                                    <flux:textarea wire:model="draftSuggestedCopy" rows="2" label="Suggested copy" placeholder="Enter the exact replacement text" />
-                                    <flux:error name="draftSuggestedCopy" />
-                                </div>
-                            @endif
+                            <div id="mark-suggested-copy" class="mt-2" x-ref="suggestedCopy" x-cloak x-show="copyOpen || $wire.draftSuggestedCopy || @js(($pendingPdfAnchor['kind'] ?? null) === 'replace')">
+                                <flux:textarea wire:model="draftSuggestedCopy" rows="2" label="Suggested copy" placeholder="Enter the exact replacement text" />
+                                <flux:error name="draftSuggestedCopy" />
+                            </div>
                         </div>
+                        @if ($mode === 'guest')
+                            {{-- Asked once, after the note; then it reads as a line they can change. --}}
+                            <div x-data="{ asking: true }"
+                                x-init="
+                                    if (! $wire.guestName) $wire.guestName = localStorage.getItem('revisemy_guest_name') || '';
+                                    asking = ! $wire.guestName;
+                                ">
+                                <p class="flex items-center gap-1 text-xs text-muted-foreground" x-cloak x-show="! asking">
+                                    <span class="min-w-0 truncate">Suggesting as <span class="font-medium text-zinc-700" x-text="$wire.guestName"></span></span>
+                                    <button type="button" class="h-8 shrink-0 rounded-md px-1.5 font-medium transition-colors hover:bg-chip hover:text-zinc-900 md:h-6"
+                                        x-on:click="asking = true; $nextTick(() => $root.querySelector('input').focus())">Change</button>
+                                </p>
+                                <div x-show="asking">
+                                    <flux:input
+                                        wire:model="guestName"
+                                        placeholder="Your name"
+                                        aria-label="Your name"
+                                        maxlength="40"
+                                        x-on:change="if ($event.target.value) { localStorage.setItem('revisemy_guest_name', $event.target.value) }"
+                                    />
+                                </div>
+                                <flux:error name="guestName" />
+                            </div>
+                        @endif
                         <div class="flex flex-col gap-2 sm:flex-row">
                             @if ($mode === 'guest')
                                 <flux:button size="sm" variant="primary" icon="chat-bubble-left-ellipsis" wire:click="savePin" class="w-full !rounded-full max-md:!h-11 sm:w-auto">Suggest</flux:button>
                             @else
                                 <flux:button size="sm" variant="primary" icon="check" wire:click="savePin" class="w-full !rounded-full max-md:!h-11 sm:w-auto">Save mark</flux:button>
                             @endif
-                            <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="cancelPin" class="w-full !rounded-full max-md:!h-11 sm:w-auto">Cancel</flux:button>
+                            <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="cancelPin" class="w-full !rounded-full max-md:!hidden sm:w-auto">Cancel</flux:button>
                         </div>
                     </div>
                 </div>

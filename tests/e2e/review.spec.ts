@@ -23,10 +23,19 @@ test('a person marks a region and sends it back for changes', async ({ page }) =
     await expect(note).toBeVisible();
     const markType = note.getByRole('combobox', { name: 'Kind of mark' });
     const body = note.getByPlaceholder(/Be specific/);
-    await body.fill('Could we make more room for the navigation?');
-    await expect(markType).toHaveValue('question');
+    // Praise is a keep, a polite request is still a fix, and only a real question waits for an answer.
+    for (const [words, type] of [
+        ['These sections are great!', 'keep'],
+        ['Love this! But move it further down.', 'must-fix'],
+        ['Too faint to read. Can we make it darker?', 'must-fix'],
+        ['Can you explain what this does?', 'question'],
+        ['Is this the right photo?', 'question'],
+    ]) {
+        await body.fill(words);
+        await expect(markType).toHaveValue(type);
+    }
     await markType.selectOption('must-fix');
-    await body.fill('Could we make more room for the headline?');
+    await body.fill('Should this crowd the headline?');
     await expect(markType).toHaveValue('must-fix');
     await body.fill('The headline crowds the nav.');
     const copy = note.getByRole('textbox', { name: 'Suggested copy' });
@@ -257,6 +266,8 @@ test('a public submission shares a working guest link and guests can react', asy
         const suggestion = guest.getByRole('dialog', { name: 'Suggest a change' });
         await suggestion.getByPlaceholder('Your name').fill('Alex');
         await suggestion.getByPlaceholder(/Be specific/).fill('Use a shorter label.');
+        await suggestion.getByRole('button', { name: 'Add copy' }).click();
+        await suggestion.getByRole('textbox', { name: 'Suggested copy' }).fill('Start free');
         await suggestion.getByRole('button', { name: 'Suggest', exact: true }).click();
         await expect(suggestion).toBeHidden();
         const guestPin = guest.locator('[data-finding]').first();
@@ -264,6 +275,14 @@ test('a public submission shares a working guest link and guests can react', asy
         await guestPin.click();
         await expect(guest.getByRole('tab', { name: /^Suggestions/ })).toHaveAttribute('aria-selected', 'true');
         await expect(guest.getByRole('tabpanel', { name: /^Suggestions/ }).getByText('Use a shorter label.')).toBeVisible();
+        await expect(guest.getByRole('tabpanel', { name: /^Suggestions/ }).getByText('Start free')).toBeVisible();
+
+        // The name is asked once.
+        await guest.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.75);
+        await expect(suggestion.getByText('Suggesting as Alex')).toBeVisible();
+        await expect(suggestion.getByPlaceholder('Your name')).toBeHidden();
+        await suggestion.getByRole('button', { name: 'Close note' }).click();
+        await expect(suggestion).toBeHidden();
 
         page.once('dialog', (dialog) => dialog.accept());
         await page.getByRole('button', { name: 'New link', exact: true }).click();
