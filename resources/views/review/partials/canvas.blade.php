@@ -301,6 +301,30 @@
                             });
                             window.rmPick?.load(this.elementsUrl).then((list) => { this.elements = list; });
                         },
+                        {{-- Move it: the note steps aside while the person points at where the part goes. --}}
+                        drop: null,
+                        placing() {
+                            return !! this.$store.rmFocus?.placing;
+                        },
+                        trackDrop(e) {
+                            const p = this.elements && e.target.closest?.('[data-shot-canvas]') ? this.norm(e) : null;
+                            this.drop = p && window.rmPick.drop(this.elements, p.x, p.y, $wire.pendingTarget?.index ?? null);
+                        },
+                        choosePlace(e) {
+                            this.trackDrop(e);
+                            if (! this.drop) return;
+                            const { index, place } = this.drop;
+                            this.drop = null;
+                            $wire.placePendingMove(index, place).then(() => { this.$store.rmFocus.placing = false; });
+                        },
+                        dropStyle() {
+                            return this.drop ? window.rmLineStyle(this.drop.line) : 'display:none';
+                        },
+                        dropLabel() {
+                            if (! this.drop) return '';
+                            const side = @js(\App\Support\MarkAsk::PLACES)[this.drop.place];
+                            return side.charAt(0).toUpperCase() + side.slice(1) + ' ' + window.rmPick.name(this.elements, this.drop.index);
+                        },
                         togglePick() {
                             this.pickOn = ! this.pickOn;
                             this.hover = null;
@@ -321,6 +345,7 @@
                             if (this.hoverFrame) return;
                             this.hoverFrame = requestAnimationFrame(() => {
                                 this.hoverFrame = null;
+                                if (this.placing()) { this.hover = null; this.touchedRecently() || this.trackDrop(e); return; }
                                 this.hover = this.drawing || this.spaceHeld || this.touchedRecently() || $wire.pendingX !== null ? null : this.elementAt(e);
                             });
                         },
@@ -529,6 +554,7 @@
                                 return;
                             }
                             if (e.button !== 0) return;
+                            if (this.placing()) { e.preventDefault(); return; }
                             if (e.target.closest('[data-finding], [data-pin], [data-zoom-controls]')) return;
                             {{-- With a mark open, a click on the shot first puts it away. --}}
                             if (this.$store.rmFocus?.mark) {
@@ -748,7 +774,7 @@
                         'relative flex min-h-0 flex-1 flex-col',
                     ])>
                         {{-- Touch: put away while the feedback drawer is up, where it sat on the marks. Fingers pinch to zoom. --}}
-                        <div data-zoom-controls x-show="!live && @js(! $shot->captureFailed()) && ! (coarse && $store.rmPanel.open)" class="absolute bottom-3 left-3 z-30 flex items-center gap-0.5 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur md:left-1/2 md:-translate-x-1/2">
+                        <div data-zoom-controls x-show="!live && ! placing() && @js(! $shot->captureFailed()) && ! (coarse && $store.rmPanel.open)" class="absolute bottom-3 left-3 z-30 flex items-center gap-0.5 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur md:left-1/2 md:-translate-x-1/2">
                             <template x-if="elements">
                                 <div class="flex items-center">
                                     <button
@@ -800,11 +826,17 @@
                                     {{ $mode === 'guest' ? 'Click the preview to suggest a change' : 'Click the preview to leave a mark' }}
                                 </p>
                             @endif
+                            {{-- Move it: the note is out of the way until the person has pointed. --}}
+                            <div data-placing-hint x-show="placing()" x-cloak x-transition.opacity.duration.120ms
+                                class="absolute inset-x-3 bottom-4 z-40 mx-auto flex w-fit items-center gap-1 rounded-full bg-foreground py-1 pr-1 pl-4 text-sm font-medium text-background shadow-md">
+                                <span x-text="coarse ? 'Tap where it goes' : 'Click where it goes'">Click where it goes</span>
+                                <button type="button" class="h-9 rounded-full px-3 transition-colors hover:bg-white/10 md:h-7" x-on:click="$store.rmFocus.placing = false">Back</button>
+                            </div>
                             {{-- Touch: the way in to marking, so a scroll or a stray tap never leaves a mark. --}}
                             <button
                                 type="button"
                                 data-mark-toggle
-                                x-show="coarse && !live && @js(! $shot->captureFailed()) && ! $store.rmPanel.open"
+                                x-show="coarse && !live && ! placing() && @js(! $shot->captureFailed()) && ! $store.rmPanel.open"
                                 x-cloak
                                 class="absolute right-3 bottom-3 z-30 inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold shadow-md shadow-black/[0.12] transition-colors"
                                 x-bind:class="marking ? 'bg-foreground text-background' : 'bg-key text-accent-contrast'"
@@ -903,11 +935,13 @@
                     >
                         <div
                             x-ref="canvas"
+                            data-shot-canvas
                             class="relative mx-auto max-w-full select-none rounded-lg bg-raised shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.05)]"
                             x-bind:style="canvasStyle()"
                             @if ($review->isOpenForFeedback())
                                 x-bind:class="(zoom > 1 || fit === 'actual' ? '!max-w-none ' : '') + (! spaceHeld ? 'cursor-crosshair ' : '') + (marking ? '[&_[data-pin]]:pointer-events-none [&_[data-finding]]:pointer-events-none ring-2 ring-key/60' : '')"
                                 x-on:mousedown="beginDraw($event)"
+                                x-on:click.capture="if (placing()) { $event.stopPropagation(); $event.preventDefault(); choosePlace($event); }"
                                 x-on:keydown.escape.window="cancelDraw()"
                             @else
                                 x-bind:class="zoom > 1 || fit === 'actual' ? '!max-w-none' : ''"
@@ -1077,6 +1111,9 @@
                                         M{{ $annotation->number }}
                                     </button>
                                 @endif
+                                @if ($region && $line = \App\Support\MarkAsk::line($annotation->ask, $shot->cssSize()))
+                                    <x-move-path wire:key="move-{{ $annotation->id }}" :shot="$shot" :line="$line" :from="$region" x-cloak x-show="$store.rmFocus?.mark === {{ $annotation->id }}" />
+                                @endif
                             @endforeach
 
                             {{-- The element a click would mark. --}}
@@ -1092,6 +1129,14 @@
                                 ></span>
                             </div>
 
+                            {{-- Move it: where the part would land. --}}
+                            <div data-drop-line aria-hidden="true" x-cloak
+                                class="pointer-events-none absolute z-[22] rounded-full bg-key shadow-md ring-2 ring-white"
+                                x-show="drop && placing()" x-bind:style="dropStyle()">
+                                <span class="absolute bottom-full left-1/2 mb-2 max-w-[min(18rem,80vw)] -translate-x-1/2 truncate rounded-full bg-foreground px-2.5 py-1 text-xs font-medium whitespace-nowrap text-background shadow-sm"
+                                    x-text="dropLabel()"></span>
+                            </div>
+
                             <template x-if="draft && draft.w > 0 && draft.h > 0">
                                 <div
                                     class="pointer-events-none absolute z-[15] rounded-md border-2 border-dashed {{ $mode === 'guest' ? 'border-zinc-400 bg-zinc-400/15' : 'border-key bg-key/15' }}"
@@ -1105,7 +1150,12 @@
                                         data-pending-mark
                                         class="pointer-events-none absolute z-[18] rounded-md border-2 border-dashed {{ $mode === 'guest' ? 'border-zinc-400 bg-zinc-400/15' : 'border-key bg-key/15' }}"
                                         style="left: {{ ($pendingX - $pendingW / 2) * 100 }}%; top: {{ ($pendingY - $pendingH / 2) * 100 }}%; width: {{ $pendingW * 100 }}%; height: {{ $pendingH * 100 }}%;"
-                                    ></div>
+                                    ><span class="rm-strike absolute inset-0 rounded-sm" x-cloak x-show="$wire.draftAsk === '{{ \App\Support\MarkAsk::REMOVE }}' && ! $store.rmFocus.placing"></span></div>
+                                    @if ($line = \App\Support\MarkAsk::line($pendingMove, $shot->cssSize()))
+                                        <x-move-path wire:key="pending-move-{{ md5(json_encode([$pendingX, $pendingY, $line])) }}" :shot="$shot" :line="$line"
+                                            :from="['x' => $pendingX - $pendingW / 2, 'y' => $pendingY - $pendingH / 2, 'w' => $pendingW, 'h' => $pendingH]"
+                                            x-show="$wire.draftAsk === '{{ \App\Support\MarkAsk::MOVE }}' && ! $store.rmFocus.placing" />
+                                    @endif
                                 @else
                                     <div
                                         data-pending-mark
@@ -1228,8 +1278,10 @@
                 x-init="
                     $nextTick(() => placeWhenReady());
                     let unhook = window.Livewire?.hook?.('morph.updated', () => schedulePlace());
-                    return () => { if (typeof unhook === 'function') unhook(); };
+                    $watch('$store.rmFocus.placing', (placing) => { if (! placing) $nextTick(() => { place(); focusNote(); }); });
+                    return () => { $store.rmFocus.placing = false; if (typeof unhook === 'function') unhook(); };
                 "
+                x-show="! $store.rmFocus.placing"
                 x-on:resize.window.debounce.50ms="place()"
                 x-on:scroll.window.capture="onScroll($event)"
             >
@@ -1246,13 +1298,24 @@
                     class="rm-note-composer pointer-events-auto fixed inset-x-0 bottom-0 z-50 max-h-[min(78svh,34rem)] overflow-y-auto rounded-t-2xl bg-lift p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-3.5 shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:rounded-2xl md:p-3.5 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
                     role="dialog"
                     aria-label="{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}"
-                    x-on:keydown.escape.window="$wire.cancelPin()"
+                    x-on:keydown.escape.window="$store.rmFocus.placing ? $store.rmFocus.placing = false : $wire.cancelPin()"
                 >
-                    <div class="mb-2 flex max-md:-mt-1.5 items-center justify-between gap-3">
-                        <flux:heading size="sm">{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}</flux:heading>
+                    <div class="mb-2 flex max-md:-mt-1.5 items-center gap-1">
+                        @if ($pendingTarget)
+                            {{-- What the mark is tied to; the agent gets the same. --}}
+                            <x-element-chip :target="$pendingTarget" quiet class="min-w-0 flex-1" />
+                            @if ($pendingParent !== null)
+                                <button type="button" class="h-9 shrink-0 rounded-md px-2 text-xs font-medium text-zinc-500 transition hover:bg-chip hover:text-zinc-900 md:h-6 md:px-1.5 md:text-[11px]" wire:click="widenPendingElement" title="Mark the part around it instead">Wider</button>
+                            @endif
+                            <button type="button"
+                                class="h-9 shrink-0 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-6 md:text-[11px]"
+                                wire:click="dropPendingElement" title="Keep the marked area and detach the element">Use area</button>
+                        @else
+                            <flux:heading size="sm" class="flex-1">{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}</flux:heading>
+                        @endif
                         <button
                             type="button"
-                            class="flex size-9 shrink-0 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 md:size-7"
+                            class="flex size-9 shrink-0 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 md:-mr-1 md:size-7"
                             wire:click="cancelPin"
                             aria-label="Close note"
                         >
@@ -1263,38 +1326,27 @@
                         @if ($pendingPdfAnchor)
                             <blockquote class="border-l-2 border-key px-2 text-sm text-zinc-700">{{ $pendingPdfAnchor['quote'] }}</blockquote>
                         @endif
-                        @if ($pendingTarget)
-                            {{-- What the mark is tied to; the agent gets the same. --}}
-                            <div class="space-y-1.5" data-pending-element>
-                                <div class="flex items-center gap-1">
-                                    <x-element-chip :target="$pendingTarget" quiet class="min-w-0 flex-1" />
-                                    @if ($pendingParent !== null)
-                                        <button type="button" class="h-9 shrink-0 rounded-md px-2 text-xs font-medium text-zinc-500 transition hover:bg-chip hover:text-zinc-900 md:h-6 md:px-1.5 md:text-[11px]" wire:click="widenPendingElement" title="Mark the part around it instead">Wider</button>
-                                    @endif
-                                    <button type="button"
-                                        class="h-8 shrink-0 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-6"
-                                        wire:click="dropPendingElement" title="Keep the marked area and detach the element">
-                                        Use area
-                                    </button>
-                                </div>
-                                <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" class="max-md:hidden" />
-                            </div>
+                        @if ($pendingW !== null && ! $pendingPdfAnchor)
+                            <x-mark-ask-picker model="$wire.draftAsk" severity="$wire.draftSeverity" move="$store.rmFocus.placing = true" :can-move="$shot->hasElementTargets() ? 'true' : 'false'" />
+                        @endif
+                        @if ($pendingMove)
+                            <p class="flex items-center gap-1 rounded-lg bg-well py-1 pr-1 pl-2.5 text-sm text-zinc-700 md:text-xs" data-pending-move x-show="$wire.draftAsk === '{{ \App\Support\MarkAsk::MOVE }}'">
+                                <span class="min-w-0 flex-1 truncate">Move it {{ \App\Support\MarkAsk::where($pendingMove) }}</span>
+                                <button type="button" class="h-9 shrink-0 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-6" x-on:click="$store.rmFocus.placing = true">Change</button>
+                            </p>
                         @endif
                         <div x-ref="note">
-                            <div class="overflow-hidden rounded-xl border border-input bg-background focus-within:ring-2 focus-within:ring-key/40">
-                                <x-element-reference-chips :references="$draftBodyReferences" action="toggleDraftElementReference" class="px-2 pt-2" />
-                                <textarea wire:model="draftBody" rows="3" aria-label="Mark note" placeholder="Be specific — what feels off, and what would be better?"
-                                    class="block w-full resize-none border-0 bg-transparent px-3 py-2 text-base text-zinc-800 md:resize-y outline-none placeholder:text-zinc-500 sm:text-sm"
-                                    @if ($mode === 'owner')
-                                        x-on:input="if (! manualType) $wire.draftSeverity = window.rmSuggestMarkType($event.target.value)"
-                                    @endif
-                                    x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.savePin() }"></textarea>
-                                @if ($mode === 'owner')
-                                    <div class="px-2 pb-2">
-                                        <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true" />
-                                    </div>
-                                @endif
-                            </div>
+                            <x-element-reference-chips :references="$draftBodyReferences" action="toggleDraftElementReference" class="pb-1.5" />
+                            <textarea wire:model="draftBody" rows="2" aria-label="Mark note" enterkeyhint="send"
+                                placeholder="Be specific — what feels off, and what would be better?"
+                                x-bind:placeholder="$wire.draftAsk ? 'Add why, if it helps' : 'Be specific — what feels off, and what would be better?'"
+                                class="field-sizing-content block max-h-48 min-h-11 w-full resize-none border-0 bg-transparent p-0 text-base text-zinc-800 outline-none placeholder:text-zinc-500 sm:text-sm"
+                                x-on:input="
+                                    if (manualType) return;
+                                    const type = window.rmSuggestMarkType($event.target.value);
+                                    $wire.draftSeverity = $wire.draftAsk && type === '{{ \App\Models\Annotation::SEVERITY_KEEP }}' ? '{{ \App\Models\Annotation::SEVERITY_MUST_FIX }}' : type;
+                                "
+                                x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.savePin() }"></textarea>
                             <flux:error name="draftBody" />
                         </div>
                         @if ($mode === 'guest')
@@ -1321,14 +1373,13 @@
                                 <flux:error name="guestName" />
                             </div>
                         @endif
-                        <div class="flex flex-col gap-2 sm:flex-row">
-                            @if ($mode === 'guest')
-                                <flux:button size="sm" variant="primary" icon="chat-bubble-left-ellipsis" wire:click="savePin" class="w-full !rounded-full max-md:!h-11 sm:w-auto">Suggest</flux:button>
-                            @else
-                                <flux:button size="sm" variant="primary" icon="check" wire:click="savePin" class="w-full !rounded-full max-md:!h-11 sm:w-auto">Save mark</flux:button>
-                            @endif
-                            <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="cancelPin" class="w-full !rounded-full max-md:!hidden sm:w-auto">Cancel</flux:button>
+                        <div class="flex items-center justify-between gap-2">
+                            <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true; if ($event.target.value === '{{ \App\Models\Annotation::SEVERITY_KEEP }}') $wire.draftAsk = null" />
+                            <flux:button size="sm" variant="primary" wire:click="savePin" title="Or press Enter" class="shrink-0 !rounded-full max-md:!h-11">{{ $mode === 'guest' ? 'Suggest' : 'Save mark' }}</flux:button>
                         </div>
+                        @if ($pendingTarget)
+                            <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" class="max-md:hidden" />
+                        @endif
                     </div>
                 </div>
             </div>

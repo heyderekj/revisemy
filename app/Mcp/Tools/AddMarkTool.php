@@ -9,6 +9,7 @@ use App\Services\MarkLifecycleService;
 use App\Services\ReviewService;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
+use App\Support\MarkAsk;
 use App\Support\NormalizedArea;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -68,7 +69,10 @@ class AddMarkTool extends Tool
             'selector' => 'nullable|string|max:300',
             'snap' => 'nullable|boolean',
             'severity' => 'required|in:'.implode(',', Annotation::severities()),
-            'body' => FeedbackText::bodyRules(),
+            'body' => ['required_without:ask', ...array_diff(FeedbackText::bodyRules(), ['required'])],
+            'ask' => 'nullable|in:'.implode(',', array_keys(MarkAsk::labels())),
+            'move_to' => 'nullable|integer|min:0',
+            'move_place' => 'nullable|in:'.implode(',', array_keys(MarkAsk::PLACES)),
             'element_references' => 'sometimes|array|max:'.ElementTarget::MAX_REFERENCES,
             'element_references.*' => 'regex:/^\d+(?::[A-Za-z ]{1,24})?$/D',
         ]);
@@ -93,7 +97,14 @@ class AddMarkTool extends Tool
             return Response::error('Replace the failed screenshot before adding a mark.');
         }
 
-        $body = FeedbackText::sanitizeBody($data['body']);
+        $ask = $data['severity'] === Annotation::SEVERITY_KEEP ? null : MarkAsk::make(
+            $data['ask'] ?? null,
+            $screenshot,
+            isset($data['move_to']) ? (int) $data['move_to'] : null,
+            $data['move_place'] ?? null,
+            isset($data['element']) ? ['index' => (int) $data['element']] : null,
+        );
+        $body = MarkAsk::body($ask, FeedbackText::sanitizeBody($data['body'] ?? ''));
 
         if ($body === '') {
             return Response::error('Leave a note on this spot.');
@@ -116,6 +127,7 @@ class AddMarkTool extends Tool
                 'element' => isset($data['element']) ? (int) $data['element'] : ($data['selector'] ?? null),
                 'snap' => (bool) ($data['snap'] ?? true),
                 'element_references' => ElementTarget::references($screenshot, $data['element_references'] ?? []),
+                'ask' => $ask,
             ],
         );
 
@@ -136,7 +148,10 @@ class AddMarkTool extends Tool
             'area' => $schema->object()->description('Optional normalized rectangle {x, y, w, h} (top-left origin)'),
             'severity' => $schema->string()->enum(Annotation::severities())->description('must-fix, nit, question, or keep')->required(),
             'element_references' => $schema->array()->items($schema->string())->description('Captured Inspect references in index:property format'),
-            'body' => $schema->string()->description('The human note for this mark')->required(),
+            'body' => $schema->string()->description('The human note for this mark. Optional with an ask'),
+            'ask' => $schema->string()->enum(array_keys(MarkAsk::labels()))->description('What the person asks for without typing it'),
+            'move_to' => $schema->integer()->description('For ask move: index of the element it goes next to, from get_shot_elements'),
+            'move_place' => $schema->string()->enum(array_keys(MarkAsk::PLACES))->description('For ask move: which side of that element'),
             'element' => $schema->integer()->description('Optional index of the element the person picked, from get_shot_elements; the mark snaps to its box'),
             'selector' => $schema->string()->description('Optional selector of the picked element, when there is no index'),
             'snap' => $schema->boolean()->description('False keeps the mark free of any element (default true)'),

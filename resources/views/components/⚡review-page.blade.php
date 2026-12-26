@@ -14,6 +14,7 @@ use App\Services\ReviewService;
 use App\Services\SecondOpinionService;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
+use App\Support\MarkAsk;
 use App\Support\MarkBrief;
 use App\Support\NormalizedArea;
 use App\Support\ReviewFingerprint;
@@ -49,6 +50,13 @@ new class extends Component
     public array $draftBodyReferences = [];
 
     public string $draftSeverity = Annotation::SEVERITY_MUST_FIX;
+
+    /** What the note asks for in one press (MarkAsk), or null. */
+    public ?string $draftAsk = null;
+
+    /** @var array<string, mixed>|null Where a moved part goes, once it's been pointed at. */
+    #[Locked]
+    public ?array $pendingMove = null;
 
     public ?float $pendingX = null;
 
@@ -447,6 +455,39 @@ new class extends Component
         $this->draftBody = '';
         $this->draftBodyReferences = [];
         $this->draftSeverity = Annotation::SEVERITY_MUST_FIX;
+        $this->draftAsk = null;
+        $this->pendingMove = null;
+    }
+
+    /**
+     * Move it: the pending mark's part goes on this side of another one.
+     */
+    public function placePendingMove(int $element, string $place): bool
+    {
+        if ($this->pendingX === null || (! $this->isOwner() && ! $this->review->allowsGuestAccess())) {
+            return false;
+        }
+
+        $move = MarkAsk::make(MarkAsk::MOVE, $this->activeScreenshot(), $element, $place, $this->pendingTarget);
+
+        if ($move === null) {
+            return false;
+        }
+
+        $this->pendingMove = $move;
+        $this->draftAsk = MarkAsk::MOVE;
+
+        return true;
+    }
+
+    /** @return array<string, mixed>|null */
+    protected function pendingAsk(): ?array
+    {
+        return match (true) {
+            $this->draftSeverity === Annotation::SEVERITY_KEEP => null,
+            $this->draftAsk === MarkAsk::MOVE => $this->pendingMove,
+            default => MarkAsk::make($this->draftAsk),
+        };
     }
 
     /**
@@ -464,6 +505,11 @@ new class extends Component
 
         $box = ElementTarget::area(['box' => $map['elements'][$parent]['box']], $screenshot->cssSize());
         $this->targetPending(ElementTarget::fromMap($map, $screenshot->cssSize(), $box['x'] + $box['w'] / 2, $box['y'] + $box['h'] / 2, null, $parent), $screenshot);
+
+        // The bigger part may hold the one it was moving next to.
+        if ($this->draftAsk === MarkAsk::MOVE) {
+            $this->draftAsk = $this->pendingMove = null;
+        }
     }
 
     public function startPdfPin(int $shotId, string $kind, string $quote, array $rects): void
@@ -610,6 +656,8 @@ new class extends Component
         $this->pendingParent = null;
         $this->draftBody = '';
         $this->draftBodyReferences = [];
+        $this->draftAsk = null;
+        $this->pendingMove = null;
     }
 
     public function savePin(): void
@@ -625,8 +673,11 @@ new class extends Component
         $this->draftBody = FeedbackText::sanitizeBody($this->draftBody);
         $this->guestName = FeedbackText::sanitizeName($this->guestName);
 
+        $ask = $this->pendingAsk();
+
         $rules = [
-            'draftBody' => FeedbackText::bodyRules(),
+            // An ask says enough on its own.
+            'draftBody' => $ask ? ['nullable', 'string', 'max:2000'] : FeedbackText::bodyRules(),
             'draftSeverity' => ['required', 'in:'.implode(',', Annotation::severities())],
         ];
 
@@ -635,10 +686,8 @@ new class extends Component
         ];
 
         if (! $this->isOwner()) {
-            $this->draftSeverity = Annotation::SEVERITY_MUST_FIX;
             FeedbackText::throttleGuest($this->review->id);
             $rules['guestName'] = FeedbackText::nameRules();
-            unset($rules['draftSeverity']);
             $messages = array_merge($messages, FeedbackText::nameMessages('guestName'), [
                 'guestName.required' => 'Add your name so the owner knows who suggested this.',
             ]);
@@ -652,6 +701,7 @@ new class extends Component
             return;
         }
 
+        $body = MarkAsk::body($ask, $this->draftBody);
         $hasRegion = $this->pendingPdfAnchor !== null || ($this->pendingW !== null && $this->pendingH !== null
             && $this->pendingW >= NormalizedArea::MIN_MARK_SIDE && $this->pendingH >= NormalizedArea::MIN_MARK_SIDE);
 
@@ -674,12 +724,13 @@ new class extends Component
                 $this->pendingY,
                 $area,
                 $this->draftSeverity,
-                $this->draftBody,
+                $body,
                 [
                     'source' => Annotation::SOURCE_HUMAN,
                     'target' => $this->pendingTarget,
                     'pdf_anchor' => $this->pendingPdfAnchor,
                     'element_references' => $this->draftBodyReferences ?: null,
+                    'ask' => $ask,
                 ],
             );
         } else {
@@ -687,13 +738,14 @@ new class extends Component
                 'source' => Finding::SOURCE_GUEST,
                 'author' => $this->guestName,
                 'severity' => $this->draftSeverity,
-                'body' => $this->draftBody,
+                'body' => $body,
                 'x' => $this->pendingX,
                 'y' => $this->pendingY,
                 'area' => $area,
                 'target' => $this->pendingTarget,
                 'pdf_anchor' => $this->pendingPdfAnchor,
                 'element_references' => $this->draftBodyReferences ?: null,
+                'ask' => $ask,
                 'status' => Finding::STATUS_OPEN,
             ]);
         }
@@ -1134,7 +1186,7 @@ new class extends Component
             ]
             // A guest's pick carries over as it was; a hint that points
             // nowhere on the page is tied to no element.
-            + ['element_references' => $finding->element_references]
+            + ['element_references' => $finding->element_references, 'ask' => $severity === Annotation::SEVERITY_KEEP ? null : $finding->ask]
             + ($finding->target !== null || ($area === null && $finding->x === null) ? ['target' => $finding->target] : []),
         );
 
@@ -1718,6 +1770,8 @@ new class extends Component
                 finding: null,
                 mark: null,
                 from: null,
+                {{-- Move it: the open note waits while the person points at where the part goes. --}}
+                placing: false,
                 open(id, from = 'canvas', toggle = true) {
                     this.finding = null;
                     if (toggle && this.mark === id) { this.close(); return; }

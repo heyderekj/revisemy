@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Annotation;
+use App\Support\MarkAsk;
 use App\Support\MarkFocus;
 use GdImage;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -43,6 +44,7 @@ class MarkCrop
 
         app(PdfReviewService::class)->ensurePageImage($shot);
         $focus = MarkFocus::forMark($mark);
+        $focus['line'] = $this->moveLine($mark, $focus['window']);
         $disk = Storage::disk($shot->disk ?: ScreenshotStorage::diskName());
 
         $source = $this->fromShot($shot->path, (int) $shot->width * (int) $shot->height, $disk)
@@ -237,9 +239,33 @@ class MarkCrop
     }
 
     /**
-     * The mark as the person drew it: their box, or a dot where they clicked.
+     * Where a moved part goes, inside the band, or null when that's elsewhere
+     * on the page.
      *
-     * @param  array{overlay: ?array{x: float, y: float, w: float, h: float}, point: ?array{x: float, y: float}}  $focus
+     * @param  array{x: float, y: float, w: float, h: float}  $window
+     * @return array{x: float, y: float, w: float, h: float}|null
+     */
+    protected function moveLine(Annotation $mark, array $window): ?array
+    {
+        $line = MarkAsk::line($mark->ask, $mark->screenshot->cssSize());
+
+        if ($line === null || $line['y'] < $window['y'] || $line['y'] + $line['h'] > $window['y'] + $window['h']) {
+            return null;
+        }
+
+        return [
+            'x' => ($line['x'] - $window['x']) / $window['w'],
+            'y' => ($line['y'] - $window['y']) / $window['h'],
+            'w' => $line['w'] / $window['w'],
+            'h' => $line['h'] / $window['h'],
+        ];
+    }
+
+    /**
+     * The mark as the person drew it: their box, or a dot where they clicked,
+     * and the line it moves to.
+     *
+     * @param  array{overlay: ?array{x: float, y: float, w: float, h: float}, point: ?array{x: float, y: float}, line?: ?array{x: float, y: float, w: float, h: float}}  $focus
      */
     protected function drawMark(GdImage $image, array $focus, int $width, int $height, float $kept): void
     {
@@ -247,6 +273,14 @@ class MarkCrop
         $ink = imagecolorallocate($image, 0x14, 0x13, 0x12);
         $stroke = max(3, (int) round(min($width, $height) / 200));
         $y = fn (float $fraction) => (int) round(($fraction / max($kept, 0.0001)) * $height);
+
+        if ($line = $focus['line'] ?? null) {
+            $x1 = (int) round($line['x'] * $width);
+            $x2 = (int) round(($line['x'] + $line['w']) * $width);
+            [$y1, $y2] = [$y($line['y']), $y($line['y'] + $line['h'])];
+            imagefilledrectangle($image, $x1 - $stroke, $y1 - $stroke, $x2 + $stroke, $y2 + $stroke, $ink);
+            imagefilledrectangle($image, $x1 - $stroke + 2, $y1 - $stroke + 2, $x2 + $stroke - 2, $y2 + $stroke - 2, $key);
+        }
 
         if ($focus['overlay']) {
             $o = $focus['overlay'];

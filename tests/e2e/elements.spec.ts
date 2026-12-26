@@ -38,7 +38,7 @@ test('a click marks the element under it, and the agent is told which', async ({
     // A click on its label picks the button, not the words inside it.
     await page.mouse.click(button.x, button.y);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
-    await expect(note.getByText('Leave a note', { exact: true })).toBeVisible();
+    await expect(note).toBeVisible();
     await expect(note.locator('[data-element-chip]')).toContainText('Button');
     await note.getByText('Inspect').click();
     await expect(note.locator('[data-element-inspect]')).toContainText('200 × 60');
@@ -131,10 +131,45 @@ test('a tap on a phone marks the element under it @phone', async ({ page }) => {
     const button = await at(page, 200, 230);
     await page.touchscreen.tap(button.x, button.y);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
-    await expect(note.getByText('Leave a note', { exact: true })).toBeVisible();
+    await expect(note).toBeVisible();
     await note.getByPlaceholder(/Be specific/).fill('Bigger tap target.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
     expect((await pins(api, review.id))[0].element).toMatchObject({ selector: '#buy', via: 'picked' });
+});
+
+test('a part is moved by pointing at where it goes, and the agent is told', async ({ page }) => {
+    const { review, api } = await seedReview('Move a part', { elements: true });
+    await open(page, review.review_url);
+
+    const button = await at(page, 200, 230);
+    await page.mouse.click(button.x, button.y);
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+    await note.getByRole('button', { name: 'Move it', exact: true }).click();
+
+    // The note steps aside; the line follows the pointer to the heading's top half.
+    await expect(note).toBeHidden();
+    const heading = await at(page, 300, 110);
+    await page.mouse.move(heading.x, heading.y);
+    await expect(page.locator('[data-drop-line]')).toContainText('Above Heading “Plans for every team”');
+
+    // Escape goes back to the note, not out of it.
+    await page.keyboard.press('Escape');
+    await expect(note).toBeVisible();
+    await note.getByRole('button', { name: 'Move it', exact: true }).click();
+    await expect(note).toBeHidden();
+    await page.mouse.click(heading.x, heading.y);
+    await expect(note.locator('[data-pending-move]')).toContainText('Move it above Heading “Plans for every team”');
+    await expect(page.locator('[data-move-path]')).toBeVisible();
+
+    // No words needed.
+    await expect(note.getByRole('textbox', { name: 'Mark note' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(note).toBeHidden();
+    await expect.poll(async () => (await pins(api, review.id))[0]).toMatchObject({
+        body: 'Move this above Heading “Plans for every team”.',
+        element: { selector: '#buy' },
+        ask: { do: 'move', place: 'above', to: { selector: '#hero > h1' } },
+    });
 });

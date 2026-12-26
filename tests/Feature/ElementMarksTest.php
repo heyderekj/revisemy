@@ -13,6 +13,7 @@ use App\Models\Finding;
 use App\Models\Review;
 use App\Models\User;
 use App\Services\Capture\CaptureSettleScript;
+use App\Services\MarkCrop;
 use App\Services\TryTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -228,6 +229,94 @@ class ElementMarksTest extends TestCase
         Livewire::test('review-page', ['token' => $review->token])->call('acceptFinding', $finding->id);
 
         $this->assertSame('picked', Annotation::query()->firstOrFail()->target['via']);
+    }
+
+    public function test_an_ask_needs_no_words_and_the_agent_gets_it_exactly(): void
+    {
+        [, $review] = $this->setUpReview();
+        $buy = [100 / 1200, 200 / 800, 200 / 1200, 60 / 800, 2];
+
+        $page = Livewire::test('review-page', ['token' => $review->token])
+            ->call('startPin', ...$buy)
+            ->set('draftAsk', 'remove')
+            ->call('savePin')
+            ->assertHasNoErrors()
+            ->assertSet('draftAsk', null)
+            // Moving it: next to another part, never next to itself.
+            ->call('startPin', ...$buy)
+            ->call('placePendingMove', 2, 'above')
+            ->assertSet('draftAsk', null)
+            ->call('placePendingMove', 1, 'above')
+            ->assertSee('Move it above Heading “Plans for every team”')
+            ->set('draftBody', 'People should see it first.')
+            ->call('savePin')
+            ->assertHasNoErrors();
+
+        // A part can't move next to something inside it.
+        $page->call('startPin', 60 / 1200, 60 / 800, 600 / 1200, 300 / 800, 0)
+            ->call('placePendingMove', 1, 'below')
+            ->assertSet('pendingMove', null);
+
+        [$remove, $move] = Annotation::query()->orderBy('number')->get()->all();
+        $this->assertSame('Remove this.', $remove->body);
+        $this->assertSame('Move this above Heading “Plans for every team”. People should see it first.', $move->body);
+
+        // The picture the agent looks at shows where it goes: key yellow above the heading.
+        $crop = app(MarkCrop::class)->for($move);
+        $colour = imagecolorsforindex($image = imagecreatefromstring($crop['jpeg']), imagecolorat($image, (int) (0.25 * $crop['width']), (int) (100 / 1200 * $crop['width'])));
+        $this->assertGreaterThan(200, $colour['red']);
+        $this->assertLessThan(120, $colour['blue']);
+
+        $payload = $review->fresh()->toAgentPayload();
+        [$first, $second] = $payload['work_packets']['pins'];
+        $this->assertSame(['do' => 'remove'], $first['ask']);
+        $this->assertSame(['move', 'above', '#hero > h1'], [$second['ask']['do'], $second['ask']['place'], $second['ask']['to']['selector']]);
+        $this->assertEqualsWithDelta(100 / 800, $second['ask']['line']['y'], 0.0001);
+        $this->assertStringContainsString('- Move it above: Heading “Plans for every team” · `#hero > h1`', $page->instance()->markBrief());
+    }
+
+    public function test_keep_this_and_an_ask_do_not_go_together(): void
+    {
+        [, $review] = $this->setUpReview();
+
+        Livewire::test('review-page', ['token' => $review->token])
+            ->call('startPin', 0.1, 0.1, 0.2, 0.2)
+            ->set('draftAsk', 'bigger')
+            ->set('draftSeverity', Annotation::SEVERITY_KEEP)
+            ->call('savePin')
+            ->assertHasErrors('draftBody');
+    }
+
+    public function test_a_guest_can_ask_and_say_what_kind_and_both_carry_over(): void
+    {
+        [, $review] = $this->setUpReview();
+
+        Livewire::test('review-page', ['token' => $review->share_token])
+            ->call('startPin', 100 / 1200, 200 / 800, 200 / 1200, 60 / 800, 2)
+            ->call('placePendingMove', 1, 'below')
+            ->set('draftSeverity', Annotation::SEVERITY_NIT)
+            ->set('guestName', 'Sam')
+            ->call('savePin')
+            ->assertHasNoErrors();
+
+        Livewire::test('review-page', ['token' => $review->token])->call('acceptFinding', Finding::query()->sole()->id);
+
+        $mark = Annotation::query()->sole();
+        $this->assertSame(Annotation::SEVERITY_NIT, $mark->severity);
+        $this->assertSame('Move this below Heading “Plans for every team”.', $mark->body);
+        $this->assertSame('#hero > h1', $mark->ask['to']['selector']);
+    }
+
+    public function test_add_mark_takes_an_ask_instead_of_words(): void
+    {
+        [$user, $review] = $this->setUpReview();
+        $spot = ['review_id' => $review->public_id, 'screenshot_id' => $review->screenshots()->first()->id, 'x' => 0.2, 'y' => 0.3, 'element' => 2, 'severity' => 'must-fix'];
+
+        ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, $spot)->assertHasErrors();
+        ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, $spot + ['ask' => 'move', 'move_to' => 2, 'move_place' => 'above'])->assertHasErrors();
+        ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, $spot + ['ask' => 'move', 'move_to' => 1, 'move_place' => 'above'])->assertHasNoErrors();
+
+        $this->assertSame('Move this above Heading “Plans for every team”.', Annotation::query()->sole()->body);
     }
 
     public function test_the_agent_gets_the_element_with_each_pin_and_slimmer_copies_in_the_buckets(): void

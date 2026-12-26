@@ -21,22 +21,22 @@ test('a person marks a region and sends it back for changes', async ({ page }) =
 
     const note = page.getByRole('dialog', { name: 'Leave a note' });
     await expect(note).toBeVisible();
-    const markType = note.getByRole('combobox', { name: 'Kind of mark' });
+    const markType = note.getByRole('radiogroup', { name: 'Kind of mark' });
     const body = note.getByPlaceholder(/Be specific/);
     // Praise is a keep, a polite request is still a fix, and only a real question waits for an answer.
     for (const [words, type] of [
-        ['These sections are great!', 'keep'],
-        ['Love this! But move it further down.', 'must-fix'],
-        ['Too faint to read. Can we make it darker?', 'must-fix'],
-        ['Can you explain what this does?', 'question'],
-        ['Is this the right photo?', 'question'],
+        ['These sections are great!', 'Keep this'],
+        ['Love this! But move it further down.', 'Must fix'],
+        ['Too faint to read. Can we make it darker?', 'Must fix'],
+        ['Can you explain what this does?', 'Question'],
+        ['Is this the right photo?', 'Question'],
     ]) {
         await body.fill(words);
-        await expect(markType).toHaveValue(type);
+        await expect(markType.getByRole('radio', { name: type })).toBeChecked();
     }
-    await markType.selectOption('must-fix');
+    await markType.getByTitle('Must fix').click();
     await body.fill('Should this crowd the headline?');
-    await expect(markType).toHaveValue('must-fix');
+    await expect(markType.getByRole('radio', { name: 'Must fix' })).toBeChecked();
     await body.fill('The headline crowds the nav.');
 
     await note.getByRole('button', { name: 'Save mark' }).click();

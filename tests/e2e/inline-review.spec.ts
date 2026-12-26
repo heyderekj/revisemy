@@ -125,17 +125,18 @@ test('the inline review marks the element under a click, as the web does', async
     await page.mouse.click(x, y);
     const pending = newer.locator('[data-pending-element]');
     await expect(pending.locator('[data-element-chip]')).toContainText('Button');
-    await pending.getByText('Inspect').click();
-    await expect(pending.locator('[data-element-inspect]')).toContainText('#2563eb');
-    await pending.getByRole('button', { name: /Reference Background #2563eb/ }).click();
-    await pending.getByText('More properties', { exact: true }).click();
-    await pending.getByRole('button', { name: 'Reference Line height 24px' }).click();
+    const inspect = newer.locator('[data-element-inspect]:visible');
+    await inspect.getByText('Inspect').click();
+    await expect(inspect).toContainText('#2563eb');
+    await inspect.getByRole('button', { name: /Reference Background #2563eb/ }).click();
+    await inspect.getByText('More properties', { exact: true }).click();
+    await inspect.getByRole('button', { name: 'Reference Line height 24px' }).click();
     await expect(newer.getByRole('button', { name: /Remove reference to Background/ })).toBeVisible();
 
     await newer.getByPlaceholder('What should change here?').fill('Optional: make the button more specific.');
-    await expect(newer.getByRole('combobox', { name: 'Kind of mark' })).toHaveValue('nit');
+    await expect(newer.getByRole('radio', { name: 'Nice to have' })).toBeChecked();
     await newer.getByPlaceholder('What should change here?').fill('Make the button say what you get.');
-    await newer.getByRole('button', { name: 'Add mark' }).click();
+    await newer.getByRole('button', { name: 'Save mark' }).click();
 
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins
         .find((p: any) => p.body === 'Make the button say what you get.')).toMatchObject({
@@ -238,4 +239,30 @@ test('the inline board reviews a fix with before and after evidence', async ({ p
     await expect(detail.getByRole('img', { name: 'After — submitted screenshot of the fix' })).toBeVisible();
     await detail.getByRole('button', { name: 'Verify & next' }).click();
     await expect(newer.getByText('All ready fixes reviewed.')).toBeVisible();
+});
+
+test('the inline review moves a part by pointing at where it goes', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline move', { elements: true });
+    await expect(newer.getByRole('button', { name: 'Snap' })).toBeVisible();
+
+    const shot = newer.locator('[x-ref="overlay"]');
+    await shot.scrollIntoViewIfNeeded();
+    const at = async (x: number, y: number) => {
+        const box = (await shot.boundingBox())!;
+        return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
+    };
+    await page.mouse.click(...(await at(200, 230)));
+    await newer.getByRole('button', { name: 'Move it', exact: true }).click();
+    await shot.scrollIntoViewIfNeeded();
+    await page.mouse.move(...(await at(300, 110)));
+    await expect(newer.locator('[data-drop-line]')).toContainText('Above Heading “Plans for every team”');
+    await page.mouse.click(...(await at(300, 110)));
+    await expect(newer.locator('[data-pending-move]')).toContainText('Move it above Heading “Plans for every team”');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+
+    await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins
+        .find((p: any) => p.ask)).toMatchObject({
+        body: 'Move this above Heading “Plans for every team”.',
+        ask: { do: 'move', place: 'above', to: { selector: '#hero > h1' } },
+    });
 });

@@ -226,9 +226,14 @@
                             <option value="actual">Actual size</option>
                         </select>
                     </div>
+                    <div data-placing-hint x-show="placing" x-cloak
+                        class="absolute inset-x-3 bottom-3 z-40 mx-auto flex w-fit items-center gap-1 rounded-full bg-foreground py-1 pr-1 pl-4 text-sm font-medium text-background shadow-md">
+                        <span x-text="coarse ? 'Tap where it goes' : 'Click where it goes'"></span>
+                        <button type="button" class="h-7 rounded-full px-3 transition-colors hover:bg-white/10" @click="placing = false; drop = null">Back</button>
+                    </div>
                     <button type="button" data-mark-toggle
                         class="absolute bottom-3 left-3 z-30 inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold shadow-md shadow-black/[0.12] transition-colors"
-                        x-show="coarse && isPending" x-cloak
+                        x-show="coarse && isPending && !placing" x-cloak
                         :class="marking ? 'bg-foreground text-background' : 'bg-key text-accent-contrast'"
                         :aria-pressed="marking.toString()"
                         @click="marking = ! marking; hover = null; if (marking) closeDetail()"
@@ -240,7 +245,8 @@
                             <div class="absolute inset-0 cursor-crosshair" x-ref="overlay"
                                 :class="marking ? 'touch-none ring-2 ring-key/60 rounded-lg [&_button]:pointer-events-none' : 'touch-pan-y'"
                                 @pointerdown="startDraw($event)" @pointermove="moveDraw($event)"
-                                @pointerup="endDraw($event)" @pointercancel="cancelDraw()" @pointerleave="cancelDraw(); hover = null">
+                                @click.capture="if (placing) { $event.stopPropagation(); choosePlace($event); }"
+                                @pointerup="endDraw($event)" @pointercancel="cancelDraw()" @pointerleave="cancelDraw(); hover = null; drop = null">
 
                                 {{-- human marks: key-coloured region + M# badge (review page classes) --}}
                                 <template x-for="pin in (activeShot()?.pins || [])" :key="'p'+pin.id">
@@ -279,7 +285,22 @@
                                 <div class="pointer-events-none absolute z-[15] rounded-md border-2 border-dashed border-key bg-key/15"
                                     x-show="draft.drawing && draft.w > 0.01" :style="draftRectStyle()"></div>
                                 <div class="pointer-events-none absolute z-[18] rounded-md border-2 border-dashed border-key bg-key/15"
-                                    x-show="composer.open && composer.area" :style="composer.area ? rectStyle(composer.area) : ''"></div>
+                                    x-show="composer.open && composer.area" :style="composer.area ? rectStyle(composer.area) : ''"><span class="rm-strike absolute inset-0 rounded-sm" x-show="composer.ask === 'remove' && !placing"></span></div>
+                                {{-- Move it: the line a part goes to, and an arrow from where it is (js/element-pick, as on the page) --}}
+                                <template x-if="shownMove()">
+                                    <div aria-hidden="true" data-move-path class="pointer-events-none absolute inset-0 z-[17]">
+                                        <div class="absolute rounded-full bg-key ring-2 ring-white" :style="window.rmLineStyle(shownMove().line)"></div>
+                                        <svg :view-box.camel="'0 0 ' + moveSize().w + ' ' + moveSize().h" preserveAspectRatio="none" fill="none" stroke-linecap="round" stroke-linejoin="round" class="absolute inset-0 size-full overflow-visible">
+                                            <path class="stroke-white" stroke-width="6" vector-effect="non-scaling-stroke" :d="window.rmPick.arrow(shownMove().from, shownMove().line, moveSize().w, moveSize().h)" />
+                                            <path class="stroke-ink" stroke-width="2.5" vector-effect="non-scaling-stroke" :d="window.rmPick.arrow(shownMove().from, shownMove().line, moveSize().w, moveSize().h)" />
+                                        </svg>
+                                    </div>
+                                </template>
+                                <div data-drop-line aria-hidden="true" class="pointer-events-none absolute z-[22] rounded-full bg-key ring-2 ring-white"
+                                    x-show="placing && drop" :style="drop ? window.rmLineStyle(drop.line) : ''">
+                                    <span class="absolute bottom-full left-1/2 mb-2 max-w-[min(18rem,80vw)] -translate-x-1/2 truncate rounded-full bg-foreground px-2.5 py-1 text-xs font-medium whitespace-nowrap text-background shadow-sm"
+                                        x-text="drop ? placeLabel(drop).charAt(0).toUpperCase() + placeLabel(drop).slice(1) : ''"></span>
+                                </div>
                                 <div class="pointer-events-none absolute z-20 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent text-xs font-semibold text-ink shadow-lg ring-2 ring-white"
                                     x-show="composer.open && !composer.area" :style="pinStyle(composer)">+</div>
                             </div>
@@ -311,32 +332,39 @@
                     <p class="mt-2 text-center text-xs text-muted-foreground" x-text="!isPending ? 'Click a numbered mark to read it.' : (elementsFor(activeShot()) ? 'Click a part to mark it, drag for an area, or Alt-click for a spot.' : 'Drag to mark a region, or click for a point.')"></p>
 
                     {{-- mark composer --}}
-                    <div class="mt-3 rounded-2xl bg-card px-3 py-3 sm:px-4" x-show="composer.open" @keydown.escape="closeComposer()">
+                    <div class="mt-3 rounded-2xl bg-card px-3 py-3 sm:px-4" x-show="composer.open && !placing" @keydown.escape="closeComposer()">
                         {{-- What the mark is tied to; your agent gets the same. --}}
-                        <div class="mb-2 space-y-1.5" x-show="composer.target" data-pending-element>
-                            <div class="flex items-center gap-1">
-                                @include('mcp.partials.element-chip', ['source' => 'composer.target', 'class' => 'min-w-0 flex-1', 'quiet' => true])
-                                <button type="button" class="h-6 shrink-0 rounded-md px-1.5 text-[11px] font-medium text-zinc-500 transition hover:bg-chip hover:text-zinc-900"
-                                    x-show="composer.target && composer.target.parent !== null && composer.element !== null" @click="widen()" title="Mark the part around it instead">Wider</button>
-                                <button type="button" class="h-6 shrink-0 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900"
-                                    @click="dropElement()" title="Keep the marked area and detach the element">Use area</button>
-                            </div>
-                            @include('mcp.partials.element-inspect', ['source' => 'composer.target', 'references' => 'composer.references'])
+                        <div class="mb-2 flex items-center gap-1" x-show="composer.target" data-pending-element>
+                            @include('mcp.partials.element-chip', ['source' => 'composer.target', 'class' => 'min-w-0 flex-1', 'quiet' => true])
+                            <button type="button" class="h-6 shrink-0 rounded-md px-1.5 text-[11px] font-medium text-zinc-500 transition hover:bg-chip hover:text-zinc-900"
+                                x-show="composer.target && composer.target.parent !== null && composer.element !== null" @click="widen()" title="Mark the part around it instead">Wider</button>
+                            <button type="button" class="h-6 shrink-0 rounded-md px-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900"
+                                @click="dropElement()" title="Keep the marked area and detach the element">Use area</button>
                         </div>
-                        <div class="overflow-hidden rounded-xl border border-input bg-background focus-within:ring-2 focus-within:ring-key/40">
-                            @include('mcp.partials.element-reference-chips', ['references' => 'composer.references', 'removable' => true])
-                            <textarea x-model="composer.body" rows="3" aria-label="Mark note" placeholder="What should change here?"
-                                @input="if (!composer.manualType) composer.severity = window.rmSuggestMarkType($event.target.value)"
-                                class="block w-full resize-y border-0 bg-transparent px-3 py-2 text-sm text-zinc-800 outline-none placeholder:text-zinc-500"></textarea>
-                            <div class="flex items-center px-2 pb-2">
-                                <x-mark-type-picker x-model="composer.severity" x-on:change="composer.manualType = true" />
+                        <div class="space-y-3">
+                            <x-mark-ask-picker x-show="composer.area" model="composer.ask" severity="composer.severity" move="placing = true" can-move="elementsFor(activeShot())" />
+                            <p class="flex items-center gap-1 rounded-lg bg-well py-1 pr-1 pl-2.5 text-xs text-zinc-700" data-pending-move x-show="composer.ask === 'move' && composer.move">
+                                <span class="min-w-0 flex-1 truncate" x-text="composer.move && 'Move it ' + composer.move.label"></span>
+                                <button type="button" class="h-6 shrink-0 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900" @click="placing = true">Change</button>
+                            </p>
+                            <div>
+                                @include('mcp.partials.element-reference-chips', ['references' => 'composer.references', 'removable' => true])
+                                <textarea x-model="composer.body" rows="2" aria-label="Mark note" enterkeyhint="send"
+                                    :placeholder="composer.ask ? 'Add why, if it helps' : 'What should change here?'"
+                                    @input="suggestType($event.target.value)"
+                                    @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); if (!busy) saveMark(); }"
+                                    class="field-sizing-content block max-h-48 min-h-11 w-full resize-none border-0 bg-transparent p-0 text-sm text-zinc-800 outline-none placeholder:text-zinc-500"></textarea>
                             </div>
-                        </div>
-                        <div class="mt-2 flex flex-wrap items-center gap-2">
-                            <button type="button" class="inline-flex h-8 items-center btn-lit rounded-full px-3 text-sm font-medium disabled:opacity-50"
-                                :disabled="busy || !composer.body.trim()" @click="saveMark()">Add mark</button>
-                            <button type="button" class="inline-flex h-8 items-center rounded-full bg-chip px-3 text-sm font-medium text-zinc-700 transition hover:bg-chip-hover"
-                                @click="closeComposer()">Cancel</button>
+                            <div class="flex items-center gap-2">
+                                <x-mark-type-picker x-model="composer.severity" x-on:change="composer.manualType = true; if ($event.target.value === 'keep') composer.ask = null" />
+                                <button type="button" class="ml-auto inline-flex h-8 shrink-0 items-center rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900"
+                                    @click="closeComposer()">Cancel</button>
+                                <button type="button" class="inline-flex h-8 shrink-0 items-center btn-lit rounded-full px-3 text-sm font-medium disabled:opacity-50"
+                                    :disabled="busy || (!composer.body.trim() && !composer.ask)" @click="saveMark()">Save mark</button>
+                            </div>
+                            <div x-show="composer.target">
+                                @include('mcp.partials.element-inspect', ['source' => 'composer.target', 'references' => 'composer.references'])
+                            </div>
                         </div>
                         <p class="mt-2 text-sm text-problem-ink" x-show="error" x-text="error"></p>
                     </div>
@@ -790,7 +818,10 @@
             decidingTimer: null,
             previousOpen: false,
             draft: { drawing: false, x0: 0, y0: 0, x: 0, y: 0, w: 0, h: 0 },
-            composer: { references: [], open: false, x: 0, y: 0, area: null, severity: 'must-fix', manualType: false, body: '', element: null, snap: true, target: null },
+            composer: { references: [], open: false, x: 0, y: 0, area: null, severity: 'must-fix', manualType: false, body: '', element: null, snap: true, target: null, ask: null, move: null },
+            // Move it: the note waits while the person points at where the part goes.
+            placing: false,
+            drop: null,
             // Element picking: each shot's element list (from get_shot_elements),
             // the one under the pointer, a touch tap in progress, and whether
             // clicks snap. Hit-testing is window.rmPick, shared with the web.
@@ -1295,7 +1326,7 @@
             },
 
             startDraw(e) {
-                if (!this.isPending) return;
+                if (!this.isPending || this.placing) return;
                 this.hover = null;
                 // Touch scrolls the capture viewport and never marks, until Mark is on.
                 if (e.pointerType === 'touch' && ! this.marking) return;
@@ -1305,6 +1336,10 @@
                 this.draft = { drawing: true, x0: p.x, y0: p.y, x: p.x, y: p.y, w: 0, h: 0 };
             },
             moveDraw(e) {
+                if (this.placing) {
+                    if (e.pointerType !== 'touch') this.drop = this.dropAt(e);
+                    return;
+                }
                 if (!this.draft.drawing) {
                     if (e.pointerType !== 'touch' && this.isPending && !this.composer.open) this.hover = this.pickAt(e);
                     return;
@@ -1402,6 +1437,8 @@
                 const parent = this.composer.target && this.composer.target.parent;
                 if (parent === null || parent === undefined) return;
                 this.composer.element = parent;
+                // The bigger part may hold the one it was moving next to.
+                if (this.composer.ask === 'move') this.composer.ask = this.composer.move = null;
                 this.describeElement({ element: parent });
             },
             dropElement() {
@@ -1413,11 +1450,48 @@
             openComposer(x, y, area, opts = {}) {
                 this.closeDetail();
                 this.hover = null;
-                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [] };
+                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [], ask: null, move: null };
+                this.placing = false;
                 // A phone caps the inline frame's height: mark in full screen.
                 if (this.platform === 'mobile' && this.canFullscreen && this.displayMode !== 'fullscreen') this.toggleFullscreen();
             },
-            closeComposer() { this.composer.open = false; this.composer.body = ''; },
+            closeComposer() { this.composer.open = false; this.composer.body = ''; this.composer.ask = null; this.composer.move = null; this.placing = false; },
+
+            // Guessed from the words until they pick one. Someone who asked for a change isn't saying keep it.
+            suggestType(words) {
+                if (this.composer.manualType) return;
+                const type = window.rmSuggestMarkType(words);
+                this.composer.severity = this.composer.ask && type === 'keep' ? 'must-fix' : type;
+            },
+            dropAt(e) {
+                const list = this.elementsFor(this.activeShot());
+                const p = list && this.norm(e);
+                return p ? window.rmPick.drop(list, p.x, p.y, this.composer.element ?? this.composer.target?.index ?? null) : null;
+            },
+            placeLabel(drop) {
+                return @js(\App\Support\MarkAsk::PLACES)[drop.place] + ' ' + window.rmPick.name(this.elementsFor(this.activeShot()), drop.index);
+            },
+            choosePlace(e) {
+                const drop = this.dropAt(e);
+                if (!drop) return;
+                this.composer.move = { ...drop, label: this.placeLabel(drop) };
+                this.composer.ask = 'move';
+                if (this.composer.severity === 'keep') this.composer.severity = 'must-fix';
+                this.placing = false;
+                this.drop = null;
+            },
+            // The move to draw: the one being written, or the open mark's.
+            shownMove() {
+                if (this.composer.open) {
+                    return this.composer.ask === 'move' && this.composer.move && !this.placing ? { from: this.composer.area, line: this.composer.move.line } : null;
+                }
+                const pin = this.activePin;
+                return pin?.area && pin.ask?.line && (this.activeShot()?.pins || []).some((other) => other.id === pin.id) ? { from: pin.area, line: pin.ask.line } : null;
+            },
+            moveSize() {
+                const shot = this.activeShot();
+                return { w: shot?.width || 1200, h: shot?.height || 800 };
+            },
 
             toggleElementReference(references, option) {
                 if (references.some(item => item.key === option.key)) {
@@ -1428,7 +1502,7 @@
 
             async saveMark() {
                 const shot = this.activeShot();
-                if (!shot || !this.composer.body.trim()) return;
+                if (!shot || (!this.composer.body.trim() && !this.composer.ask)) return;
                 const ok = await this.run(() => window.mcpBridge.callTool('add_mark', {
                     review_id: this.payload.id,
                     screenshot_id: shot.id,
@@ -1438,6 +1512,9 @@
                     area: this.composer.area ? { x: +this.composer.area.x, y: +this.composer.area.y, w: +this.composer.area.w, h: +this.composer.area.h } : undefined,
                     severity: this.composer.severity,
                     body: this.composer.body.trim(),
+                    ask: this.composer.ask ?? undefined,
+                    move_to: this.composer.ask === 'move' ? this.composer.move.index : undefined,
+                    move_place: this.composer.ask === 'move' ? this.composer.move.place : undefined,
                     element: this.composer.element ?? undefined,
                     snap: this.composer.snap,
                     element_references: this.composer.references.map(item => item.key),

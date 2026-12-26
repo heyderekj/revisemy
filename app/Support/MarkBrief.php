@@ -194,6 +194,10 @@ class MarkBrief
             $lines[] = '- On: '.self::element($element);
         }
 
+        if (is_array($to = $pin['ask']['to'] ?? null)) {
+            $lines[] = '- Move it '.MarkAsk::PLACES[$pin['ask']['place']].': '.self::element($to);
+        }
+
         foreach ($pin['element_references'] ?? [] as $reference) {
             $lines[] = '- Also points at: '.self::element($reference);
         }

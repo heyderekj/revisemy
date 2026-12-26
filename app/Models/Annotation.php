@@ -399,6 +399,7 @@ class Annotation extends Model
 
     protected $fillable = [
         'element_references',
+        'ask',
         'screenshot_id',
         'x',
         'y',
@@ -424,6 +425,7 @@ class Annotation extends Model
     {
         return [
             'element_references' => 'array',
+            'ask' => 'array',
             'x' => 'float',
             'y' => 'float',
             'area' => 'array',
