@@ -34,6 +34,7 @@ class Finding extends Model
         'element_references',
         'ask',
         'pointing',
+        'example_screenshot_id',
         'screenshot_id',
         'source',
         'author',
@@ -66,6 +67,12 @@ class Finding extends Model
     public function screenshot(): BelongsTo
     {
         return $this->belongsTo(Screenshot::class);
+    }
+
+    /** The picture a guest added to show what they mean. */
+    public function example(): BelongsTo
+    {
+        return $this->belongsTo(Screenshot::class, 'example_screenshot_id');
     }
 
     public function isOpen(): bool

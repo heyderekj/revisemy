@@ -15,6 +15,7 @@
             <span class="inline-flex" x-show="agentSet(pin)"><x-agent-tag /></span>
             <span class="text-xs tabular-nums text-zinc-400" x-show="pin.comment_count > 0" x-text="pin.comment_count + (pin.comment_count === 1 ? ' comment' : ' comments')"></span>
             <span class="text-xs text-zinc-400" x-show="pin.awaiting_reply">Waiting on your agent</span>
+            <span class="text-xs font-medium text-attention-ink" x-show="(pin.timeline || []).some((entry) => entry.options)">Needs your answer</span>
         </div>
         <div class="mb-1.5" x-show="pin.element">@include('mcp.partials.element-chip', ['source' => 'pin.element'])</div>
         <p class="text-sm leading-relaxed text-zinc-700" x-text="pin.body"></p>

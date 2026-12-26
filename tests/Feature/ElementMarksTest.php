@@ -419,6 +419,36 @@ class ElementMarksTest extends TestCase
         $this->assertNull($whole->target);
     }
 
+    public function test_a_note_can_come_with_an_example(): void
+    {
+        [$user, $review] = $this->setUpReview();
+
+        $guest = Livewire::test('review-page', ['token' => $review->share_token])
+            ->set('guestName', 'Sam')
+            ->call('startPin', 0.2, 0.2)
+            ->set('draftBody', 'Like this.')
+            ->call('savePin', 'data:image/png;base64,'.base64_encode('not a picture, whatever it says it is'))
+            ->assertHasErrors('draftBody')
+            // An address is never fetched.
+            ->call('savePin', 'https://example.com/picture.png')
+            ->assertHasNoErrors()
+            ->call('startPin', 0.2, 0.2)
+            ->set('draftBody', 'Like this.')
+            ->call('savePin', $this->png(60, 40))
+            ->assertHasNoErrors();
+
+        [$plain, $shown] = Finding::query()->orderBy('id')->get()->all();
+        $this->assertNull($plain->example_screenshot_id);
+        $guest->assertSeeHtml('The example added to this suggestion');
+        Livewire::test('review-page', ['token' => $review->token])->call('acceptFinding', $shown->id);
+
+        // It goes with the mark, and never counts as one of the review's screenshots.
+        $this->assertSame(1, $review->screenshots()->count());
+        $pin = $review->fresh()->toAgentPayload()['screenshots'][0]['pins'][0];
+        $this->get($pin['example_url'])->assertOk()->assertHeader('Content-Type', 'image/png');
+        ReviseMyServer::actingAs($user)->tool(LookAtMarksTool::class, ['id' => $review->public_id])->assertSee('The example the person added to M1');
+    }
+
     public function test_a_size_that_was_pulled_only_goes_with_the_ask_it_fits(): void
     {
         [, $review] = $this->setUpReview();

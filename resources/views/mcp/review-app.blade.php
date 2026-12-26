@@ -381,12 +381,16 @@
                             </p>
                             <div>
                                 @include('mcp.partials.element-reference-chips', ['references' => 'composer.references', 'removable' => true])
+                                <div class="flex items-start gap-1">
                                 <textarea x-model="composer.body" rows="2" aria-label="Mark note" enterkeyhint="send"
                                     :placeholder="composer.ask ? 'Add why, if it helps' : 'What should change here?'"
                                     @input="suggestType($event.target.value)"
                                     @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); if (!busy) saveMark(); }"
                                     class="field-sizing-content block max-h-48 min-h-11 w-full resize-none border-0 bg-transparent p-0 text-sm text-zinc-800 outline-none placeholder:text-zinc-500"></textarea>
+                                <x-mark-example model="composer.example" class="-mt-1.5 -mr-1.5" />
+                                </div>
                             </div>
+                            <x-mark-example model="composer.example" show />
                             <div class="flex items-center gap-2">
                                 <x-mark-type-picker x-model="composer.severity" x-on:change="composer.manualType = true; if ($event.target.value === 'keep') composer.ask = null" />
                                 <button type="button" class="ml-auto inline-flex h-8 shrink-0 items-center rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900"
@@ -1605,12 +1609,12 @@
             openComposer(x, y, area, opts = {}) {
                 this.closeDetail();
                 this.hover = null;
-                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [], ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [], words: null, whole: false };
+                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [], ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [], words: null, whole: false, example: null };
                 this.placing = false;
                 // A phone caps the inline frame's height: mark in full screen.
                 if (this.platform === 'mobile' && this.canFullscreen && this.displayMode !== 'fullscreen') this.toggleFullscreen();
             },
-            closeComposer() { this.composer.open = false; this.composer.body = ''; this.composer.ask = null; this.composer.move = null; this.composer.scale = null; this.composer.parts = []; this.composer.strokes = []; this.composer.words = null; this.composer.whole = false; this.placing = false; },
+            closeComposer() { this.composer.open = false; this.composer.body = ''; this.composer.ask = null; this.composer.move = null; this.composer.scale = null; this.composer.parts = []; this.composer.strokes = []; this.composer.words = null; this.composer.whole = false; this.composer.example = null; this.placing = false; },
 
             // Guessed from the words until they pick one. Someone who asked for a change isn't saying keep it.
             suggestType(words) {
@@ -1733,6 +1737,7 @@
                     strokes: this.composer.strokes.length ? this.composer.strokes.map((line) => line.map((point) => [...point])) : undefined,
                     words: this.composer.words ? [...this.composer.words.at] : undefined,
                     whole_page: this.composer.whole || undefined,
+                    example: this.composer.example || undefined,
                     element: this.composer.element ?? undefined,
                     snap: this.composer.snap,
                     element_references: this.composer.references.map(item => item.key),
@@ -1749,6 +1754,12 @@
                 }));
                 // Keep what was typed if the server refused it.
                 if (ok) { this.replyBody = ''; this.replyReferences = []; }
+            },
+
+            // Tap one of the answers your agent offered: it's sent as your reply.
+            async pickOption(pin, option) {
+                if (!pin || this.busy) return;
+                await this.run(() => window.mcpBridge.callTool('add_comment', { review_id: this.payload.id, mark_id: pin.id, body: option }));
             },
 
             async react(entry, reaction, selected) {
@@ -1929,4 +1940,5 @@
 </script>
 <script>{!! $picker ?? '' !!}</script>
 <script>{!! $markType ?? '' !!}</script>
+<script>{!! $examplePicture ?? '' !!}</script>
 <script type="module">{!! $script !!}</script>

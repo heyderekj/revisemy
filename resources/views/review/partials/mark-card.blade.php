@@ -16,7 +16,9 @@
                 <span class="line-clamp-2 text-sm leading-snug text-zinc-800">{{ $pin->body }}</span>
                 <span class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                     <span @class(['font-medium text-zinc-700' => $pin->awaitsVerification()])>{{ $pin->awaitsVerification() && $mode === 'owner' ? 'Ready to check' : $pin->statusLabel() }}</span>
-                    @if ($pin->comments->isNotEmpty())
+                    @if ($mode === 'owner' && $pin->needsAnswer())
+                        <span class="font-medium text-attention-ink">Needs your answer</span>
+                    @elseif ($pin->comments->isNotEmpty())
                         <span>{{ $pin->comments->count() }} {{ Str::plural('reply', $pin->comments->count()) }}</span>
                     @endif
                     @if ($shotLabel)

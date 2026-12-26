@@ -42,6 +42,7 @@ class ReviewApp extends AppResource
             // Element picking and mark type suggestions use the same source as the web review. Inlined as
             // source: a module import here would point at a chunk the sandbox can't load.
             'picker' => str_ireplace('</script', '<\\/script', (string) rescue(fn () => file_get_contents(resource_path('js/element-pick.js')), '', report: false)),
+            'examplePicture' => str_ireplace('</script', '<\\/script', (string) rescue(fn () => file_get_contents(resource_path('js/example-picture.js')), '', report: false)),
             'markType' => str_ireplace('</script', '<\\/script', (string) rescue(fn () => file_get_contents(resource_path('js/mark-type.js')), '', report: false)),
         ]);
     }

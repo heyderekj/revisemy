@@ -46,6 +46,12 @@
         @elseif (isset($mark->pointing['whole']))
             <div><dt class="text-xs font-medium text-muted-foreground">On the whole page</dt></div>
         @endif
+        @if ($mark->example)
+            <div>
+                <dt class="text-xs text-muted-foreground">Example</dt>
+                <dd class="mt-1"><a href="{{ $mark->example->url() }}" target="_blank" rel="noopener" class="inline-block max-w-full"><img src="{{ $mark->example->url() }}" alt="The example added to this mark" loading="lazy" class="max-h-40 max-w-full rounded-lg bg-white object-contain ring-1 ring-black/[0.07]"></a></dd>
+            </div>
+        @endif
         @if ($mark->suggested_copy)
             <div>
                 <dt class="text-xs text-muted-foreground">Suggested copy</dt>

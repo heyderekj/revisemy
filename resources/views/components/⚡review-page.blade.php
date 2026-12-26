@@ -24,6 +24,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Renderless;
@@ -199,7 +200,7 @@ new class extends Component
     {
         $review = Review::query()
             ->where(fn ($q) => $q->where('token', $this->token)->orWhere('share_token', $this->token))
-            ->with(['screenshots.annotations.comments', 'screenshots.annotations.afterScreenshot', 'screenshots.annotations.events.afterScreenshot', 'screenshots.findings'])
+            ->with(['screenshots.annotations.comments', 'screenshots.annotations.afterScreenshot', 'screenshots.annotations.example', 'screenshots.annotations.events.afterScreenshot', 'screenshots.findings.example'])
             ->firstOrFail();
 
         $this->mode = hash_equals((string) $review->token, $this->token) ? 'owner' : 'guest';
@@ -212,6 +213,7 @@ new class extends Component
             $review->load([
                 'parent.screenshots.annotations.comments',
                 'parent.screenshots.annotations.afterScreenshot',
+                'parent.screenshots.annotations.example',
                 'parent.screenshots.annotations.events.afterScreenshot',
             ]);
         }
@@ -757,7 +759,8 @@ new class extends Component
         $this->pendingPointing = null;
     }
 
-    public function savePin(): void
+    /** @param  ?string  $example  a picture to go with the note, as a data URL */
+    public function savePin(?string $example = null): void
     {
         if ($this->mode === 'guest' && ! $this->review->allowsGuestAccess()) {
             return;
@@ -799,6 +802,15 @@ new class extends Component
         }
 
         $body = MarkAsk::body($ask, $this->draftBody, $this->pendingParts());
+
+        try {
+            $example = app(MarkLifecycleService::class)->storeExample($screenshot, $example);
+        } catch (ValidationException) {
+            $this->addError('draftBody', 'That example isn’t a picture we can read. Try another one.');
+
+            return;
+        }
+
         $hasRegion = $this->pendingPdfAnchor !== null || ($this->pendingW !== null && $this->pendingH !== null
             && $this->pendingW >= NormalizedArea::MIN_MARK_SIDE && $this->pendingH >= NormalizedArea::MIN_MARK_SIDE);
 
@@ -829,6 +841,7 @@ new class extends Component
                     'element_references' => $this->draftBodyReferences ?: null,
                     'ask' => $ask,
                     'pointing' => $this->pendingPointing,
+                    'example_screenshot_id' => $example?->id,
                 ],
             );
         } else {
@@ -845,6 +858,7 @@ new class extends Component
                 'element_references' => $this->draftBodyReferences ?: null,
                 'ask' => $ask,
                 'pointing' => $this->pendingPointing,
+                'example_screenshot_id' => $example?->id,
                 'status' => Finding::STATUS_OPEN,
             ]);
         }
@@ -1131,6 +1145,16 @@ new class extends Component
         $this->loadReview();
     }
 
+    /** Tap one of the answers the agent offered. */
+    public function pickOption(int $annotationId, int $commentId, int $at, MarkLifecycleService $lifecycle): void
+    {
+        $mark = $this->isOwner() && $this->review->allowsComments() ? $this->ownedAnnotation($annotationId) : null;
+
+        if ($mark && $lifecycle->pickOption($mark, $commentId, $at)) {
+            $this->loadReview();
+        }
+    }
+
     public function setCommentReaction(int $commentId, string $reaction, bool $selected): void
     {
         if (! $this->review->allowsComments() || (! $this->isOwner() && ! $this->review->allowsGuestAccess())) {
@@ -1285,7 +1309,7 @@ new class extends Component
             ]
             // A guest's pick carries over as it was; a hint that points
             // nowhere on the page is tied to no element.
-            + ['element_references' => $finding->element_references, 'ask' => $severity === Annotation::SEVERITY_KEEP ? null : $finding->ask, 'pointing' => $finding->pointing]
+            + ['element_references' => $finding->element_references, 'ask' => $severity === Annotation::SEVERITY_KEEP ? null : $finding->ask, 'pointing' => $finding->pointing, 'example_screenshot_id' => $finding->example_screenshot_id]
             + ($finding->target !== null || ($area === null && $finding->x === null) ? ['target' => $finding->target] : []),
         );
 

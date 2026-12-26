@@ -429,6 +429,7 @@ class Annotation extends Model
         'status_by',
         'resolution_note',
         'after_screenshot_id',
+        'example_screenshot_id',
         'resolved_at',
         'verified_at',
     ];
@@ -505,7 +506,7 @@ class Annotation extends Model
 
     public function comments(): HasMany
     {
-        return $this->hasMany(AnnotationComment::class)->orderBy('created_at');
+        return $this->hasMany(AnnotationComment::class)->orderBy('created_at')->orderBy('id');
     }
 
     /**
@@ -514,6 +515,18 @@ class Annotation extends Model
     public function afterScreenshot(): BelongsTo
     {
         return $this->belongsTo(Screenshot::class, 'after_screenshot_id');
+    }
+
+    /** The picture the person added to show what they mean. */
+    public function example(): BelongsTo
+    {
+        return $this->belongsTo(Screenshot::class, 'example_screenshot_id');
+    }
+
+    /** Whether the agent has asked something with answers to tap, and nobody has replied. */
+    public function needsAnswer(): bool
+    {
+        return (bool) $this->comments->last()?->options;
     }
 
     public function events(): HasMany

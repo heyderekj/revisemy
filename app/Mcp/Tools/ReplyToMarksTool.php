@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('reply_to_marks')]
 #[Title('Reply on marks')]
-#[Description('Reply in a mark\'s thread: answer a question mark, explain what you changed or why you didn\'t, or ask before guessing. The human and any guests see the reply, labelled as your agent\'s. A reply never changes a mark — set progress with resolve_marks, and the human still verifies. Works while the review waits on the human or after they ask for changes.')]
+#[Description('Reply in a mark\'s thread: answer a question mark, explain what you changed or why you didn\'t, or ask before guessing, with 2 to 4 short options they can tap to answer. The human and any guests see the reply, labelled as your agent\'s. A reply never changes a mark — set progress with resolve_marks, and the human still verifies. Works while the review waits on the human or after they ask for changes.')]
 #[IsDestructive(false)]
 #[IsOpenWorld(false)]
 #[IsReadOnly(false)]
@@ -45,6 +45,8 @@ class ReplyToMarksTool extends Tool
             'replies' => 'required|array|min:1|max:20',
             'replies.*.id' => 'required|integer',
             'replies.*.body' => 'required|string|max:2000',
+            'replies.*.options' => 'sometimes|nullable|array|min:2|max:4',
+            'replies.*.options.*' => 'required|string|max:80',
         ]);
 
         $review = $this->reviews->findForWorkspace($workspace, $data['id']);
@@ -105,7 +107,7 @@ class ReplyToMarksTool extends Tool
                 ->items($schema->object())
                 ->min(1)
                 ->max(20)
-                ->description('List of {id, body}. id is the mark id from work_packets.pins[].id (not the M# number). body is your reply, up to 2000 characters, in plain words for the human.')
+                ->description('List of {id, body, options?}. id is the mark id from work_packets.pins[].id (not the M# number). body is your reply, up to 2000 characters, in plain words for the human. options: when you are asking them to choose, 2 to 4 short answers (80 characters each) they can tap; the one they pick comes back as their reply.')
                 ->required(),
         ];
     }

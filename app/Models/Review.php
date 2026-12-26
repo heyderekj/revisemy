@@ -969,6 +969,7 @@ class Review extends Model
 
         collect($chain)->each(fn (Review $review) => $review->loadMissing([
             'screenshots.annotations.afterScreenshot',
+            'screenshots.annotations.example',
         ]));
 
         return collect($chain)->map(function (Review $review) {
@@ -997,8 +998,8 @@ class Review extends Model
     {
         $this->load([
             'screenshots.findings',
-            'screenshots.annotations' => fn ($query) => $query->withCount('comments')->with(['comments', 'afterScreenshot', 'events.afterScreenshot']),
-            'parent.screenshots.annotations' => fn ($query) => $query->withCount('comments')->with(['comments', 'afterScreenshot', 'events.afterScreenshot']),
+            'screenshots.annotations' => fn ($query) => $query->withCount('comments')->with(['comments', 'afterScreenshot', 'example', 'events.afterScreenshot']),
+            'parent.screenshots.annotations' => fn ($query) => $query->withCount('comments')->with(['comments', 'afterScreenshot', 'example', 'events.afterScreenshot']),
             'parent.parent',
         ]);
 
@@ -1296,6 +1297,7 @@ class Review extends Model
             'status_by' => $annotation->status_by,
             'resolution_note' => $annotation->resolution_note,
             'after_screenshot_url' => $annotation->afterScreenshot?->url(),
+            ...($annotation->example_screenshot_id ? ['example_url' => $annotation->example?->url()] : []),
             'comment_count' => (int) ($annotation->comments_count ?? $annotation->comments()->count()),
             // The element the mark is on, as the page described it when it
             // was captured: what to change in the source, not only where.

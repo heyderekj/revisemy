@@ -26,6 +26,7 @@ class AnnotationComment extends Model
 
     protected $fillable = [
         'element_references',
+        'options',
         'annotation_id',
         'author',
         'author_type',
@@ -37,6 +38,7 @@ class AnnotationComment extends Model
     {
         return [
             'element_references' => 'array',
+            'options' => 'array',
             'from_owner' => 'boolean',
             'reactions' => 'array',
         ];

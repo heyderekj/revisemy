@@ -127,6 +127,9 @@
             </div>
 
             <div class="shrink-0 border-t border-border px-4 pb-2 md:px-3.5 md:pt-1 md:pb-3">
+                @if ($mode === 'owner' && $review->allowsComments())
+                    <x-mark-question :mark="$open" class="py-2" />
+                @endif
                 @include('review.partials.mark-actions', ['pin' => $open, 'previous' => false, 'inPopover' => true])
             </div>
         </div>

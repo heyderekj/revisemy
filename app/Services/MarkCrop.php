@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Annotation;
+use App\Models\Screenshot;
 use App\Support\MarkAsk;
 use App\Support\MarkFocus;
 use GdImage;
@@ -60,6 +61,26 @@ class MarkCrop
         [$image, $from, $span] = $source;
 
         return $this->render($image, $focus, $from, $span);
+    }
+
+    /**
+     * A small picture as it is, such as an example someone added to a note.
+     */
+    public function whole(Screenshot $shot): ?string
+    {
+        $image = $this->decode(Storage::disk($shot->disk ?: ScreenshotStorage::diskName()), $shot->path);
+
+        if (! $image) {
+            return null;
+        }
+
+        $scale = min(1.0, self::LONG_EDGE / max(imagesx($image), imagesy($image)));
+        $out = $scale < 1.0 ? imagescale($image, max(1, (int) round(imagesx($image) * $scale))) : $image;
+
+        ob_start();
+        imagejpeg($out ?: $image, null, self::QUALITY);
+
+        return (string) ob_get_clean() ?: null;
     }
 
     /**

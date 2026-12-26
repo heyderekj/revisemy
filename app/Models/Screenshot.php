@@ -26,6 +26,9 @@ class Screenshot extends Model
 
     public const KIND_AFTER = 'after';
 
+    /** A picture someone added to a note to show what they mean. */
+    public const KIND_EXAMPLE = 'example';
+
     /**
      * Meta keys that point at the app's own storage. The agent can't fetch
      * them, so its payload leaves them out.

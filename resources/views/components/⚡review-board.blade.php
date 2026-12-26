@@ -59,7 +59,7 @@ new class extends Component
         // Owner token only — the board is an owner tool, not a guest view.
         $this->review = Review::query()
             ->where('token', $this->token)
-            ->with(['screenshots.annotations.comments', 'screenshots.annotations.afterScreenshot', 'screenshots.annotations.events.afterScreenshot', 'parent.screenshots.annotations.comments', 'parent.screenshots.annotations.afterScreenshot', 'parent.screenshots.annotations.events.afterScreenshot'])
+            ->with(['screenshots.annotations.comments', 'screenshots.annotations.afterScreenshot', 'screenshots.annotations.example', 'screenshots.annotations.events.afterScreenshot', 'parent.screenshots.annotations.comments', 'parent.screenshots.annotations.afterScreenshot', 'parent.screenshots.annotations.events.afterScreenshot'])
             ->firstOrFail();
         $this->liveVersion = ReviewFingerprint::for($this->review);
 
@@ -214,7 +214,7 @@ new class extends Component
         }
 
         return $this->ownedAnnotation($this->selectedMarkId)
-            ?->loadMissing(['screenshot.review', 'afterScreenshot', 'comments', 'events.afterScreenshot']);
+            ?->loadMissing(['screenshot.review', 'afterScreenshot', 'example', 'comments', 'events.afterScreenshot']);
     }
 
     public function toggleBoardElementReference(string $key): void
@@ -246,6 +246,16 @@ new class extends Component
         $this->commentBody = '';
         $this->commentBodyReferences = [];
         $this->loadBoard();
+    }
+
+    /** Tap one of the answers the agent offered. */
+    public function pickOption(int $annotationId, int $commentId, int $at, MarkLifecycleService $lifecycle): void
+    {
+        $mark = $this->review->allowsComments() ? $this->ownedAnnotation($annotationId) : null;
+
+        if ($mark && $lifecycle->pickOption($mark, $commentId, $at)) {
+            $this->loadBoard();
+        }
     }
 
     public function setCommentReaction(int $commentId, string $reaction, bool $selected): void
@@ -698,6 +708,7 @@ new class extends Component
 
                     @if ($review->allowsComments())
                         <div class="mt-4 space-y-2">
+                            <x-mark-question :mark="$selectedMark" />
                             <x-element-reference-chips :references="$commentBodyReferences" action="toggleBoardElementReference" />
                             <flux:textarea
                                 wire:model="commentBody"

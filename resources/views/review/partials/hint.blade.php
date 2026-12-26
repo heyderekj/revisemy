@@ -58,4 +58,7 @@
         @endif
     </div>
     <p class="text-sm leading-relaxed text-zinc-700">{{ $finding->body }}</p>
+    @if ($finding->example)
+        <img src="{{ $finding->example->url() }}" alt="The example added to this suggestion" loading="lazy" class="mt-2 max-h-28 max-w-full rounded-lg bg-white object-contain ring-1 ring-black/[0.07]">
+    @endif
 </li>

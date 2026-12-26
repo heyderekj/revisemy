@@ -49,6 +49,12 @@
             <blockquote class="mt-1 border-l-2 border-key px-2 text-sm text-zinc-700" x-text="activePin?.words?.quote"></blockquote>
         </div>
         <p class="text-xs font-medium text-muted-foreground" x-show="activePin?.whole_page">On the whole page</p>
+        <template x-if="activePin?.example_url">
+            <div>
+                <p class="text-xs text-muted-foreground">Example</p>
+                <img class="mt-1 max-h-40 max-w-full rounded-lg bg-white object-contain ring-1 ring-black/[0.07]" :src="activePin.example_url" alt="The example added to this mark" loading="lazy">
+            </div>
+        </template>
         <div x-show="activePin && activePin.suggested_copy">
             <p class="text-xs text-muted-foreground">Suggested copy</p>
             <p class="mt-1 rounded-lg bg-well px-2.5 py-1.5 font-mono text-xs leading-relaxed text-zinc-700" x-text="activePin && activePin.suggested_copy"></p>

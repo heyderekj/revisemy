@@ -227,6 +227,10 @@ class MarkBrief
             $lines[] = sprintf('- Where: a point %d%% from the left and %d%% from the top', (int) round($pin['x'] * 100), (int) round($pin['y'] * 100));
         }
 
+        if (filled($pin['example_url'] ?? null)) {
+            $lines[] = '- They added a picture of what they mean: '.$pin['example_url'];
+        }
+
         $lines[] = '- Picture: '.self::pictureUrl((int) $pin['id'], $until);
 
         if (filled($pin['resolution_note'])) {

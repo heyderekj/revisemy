@@ -335,3 +335,22 @@ test('the inline review points at words, and at the whole page', async ({ page }
     await newer.getByRole('button', { name: 'Save mark' }).click();
     await expect.poll(async () => (await pins()).map((pin: any) => pin.whole_page)).toContain(true);
 });
+
+test('the inline review sends an example, and answers the agent with a tap', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline example', { elements: true });
+    const pins = async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+
+    await newer.locator('[data-tool=page]').click();
+    await newer.getByLabel('Pick a picture').setInputFiles(resolve(ROOT, 'tests/e2e/fixtures/shot.png'));
+    await expect(newer.getByRole('img', { name: 'Your example' })).toBeVisible();
+    await newer.getByRole('textbox', { name: 'Mark note' }).fill('Closer to this.');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+    await expect.poll(async () => (await pins()).some((pin: any) => pin.example_url)).toBe(true);
+
+    const mark = (await pins()).find((pin: any) => ! pin.example_url);
+    await mcp(api, 'tools/call', { name: 'reply_to_marks', arguments: { id: review.id, replies: [{ id: mark.id, body: 'Which one?', options: ['Buy now', 'Get started'] }] } });
+    await expect(newer.getByText('Needs your answer').first()).toBeVisible({ timeout: 15000 });
+    await newer.getByRole('button', { name: 'M1', exact: true }).click();
+    await newer.getByRole('button', { name: 'Get started' }).first().click();
+    await expect.poll(async () => (await pins()).find((pin: any) => pin.id === mark.id).awaiting_reply).toBe(true);
+});

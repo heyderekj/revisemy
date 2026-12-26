@@ -14,6 +14,7 @@ use App\Support\MarkPointing;
 use App\Support\NormalizedArea;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -82,6 +83,7 @@ class AddMarkTool extends Tool
             'words' => 'nullable|array|size:4',
             'words.*' => 'integer|min:0',
             'whole_page' => 'nullable|boolean',
+            'example' => 'nullable|string|starts_with:data:image/|max:1000000',
             'element_references' => 'sometimes|array|max:'.ElementTarget::MAX_REFERENCES,
             'element_references.*' => 'regex:/^\d+(?::[A-Za-z ]{1,24})?$/D',
         ]);
@@ -127,6 +129,12 @@ class AddMarkTool extends Tool
             return Response::error('Leave a note on this spot.');
         }
 
+        try {
+            $example = $this->lifecycle->storeExample($screenshot, $data['example'] ?? null);
+        } catch (ValidationException) {
+            return Response::error('That example isn\'t a picture I can read. Try another one.');
+        }
+
         $mark = $this->lifecycle->createMark(
             $screenshot,
             (float) $data['x'],
@@ -146,6 +154,7 @@ class AddMarkTool extends Tool
                 ...($words ? ['target' => $words['target']] : []),
                 'element_references' => ElementTarget::references($screenshot, $data['element_references'] ?? []),
                 'ask' => $ask,
+                'example_screenshot_id' => $example?->id,
                 'pointing' => match (true) {
                     $whole => ['whole' => true],
                     $words !== null => ['words' => Arr::only($words, ['quote', 'rects'])],
@@ -180,6 +189,7 @@ class AddMarkTool extends Tool
             'strokes' => $schema->array()->description('Lines drawn by hand: each a list of [x, y] points (0–1)'),
             'words' => $schema->array()->items($schema->integer())->description('The words pointed at, as [line, word, line, word] in the shot\'s list'),
             'whole_page' => $schema->boolean()->description('True when the note is about the whole page, not one place'),
+            'example' => $schema->string()->description('A picture that shows what the person means, as a data URL'),
             'element' => $schema->integer()->description('Optional index of the element the person picked, from get_shot_elements; the mark snaps to its box'),
             'selector' => $schema->string()->description('Optional selector of the picked element, when there is no index'),
             'snap' => $schema->boolean()->description('False keeps the mark free of any element (default true)'),

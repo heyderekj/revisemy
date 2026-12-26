@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { path, seedReview } from './support/app';
+import { mcp, path, seedReview } from './support/app';
 
 /** A point on the fixture shot (1200×800), in page coordinates. */
 async function at(page: Page, x: number, y: number) {
@@ -309,4 +309,30 @@ test('the collector finds each word, a line at a time', async ({ page }) => {
     const own = map.lines.filter((line) => line[0] === paragraph);
     expect(own.length).toBeGreaterThan(1);
     for (const [, , , spans, words] of own) expect(spans.length).toBe(2 * words.split(' ').length);
+});
+
+test('a note can come with an example, and a question from the agent is answered with a tap', async ({ page }) => {
+    const { review, api } = await seedReview('Show and answer', { elements: true });
+    await open(page, review.review_url);
+
+    const spot = await at(page, 300, 120);
+    await page.mouse.click(spot.x, spot.y);
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+    await note.getByLabel('Pick a picture').setInputFiles('tests/e2e/fixtures/shot.png');
+    await expect(note.getByRole('img', { name: 'Your example' })).toBeVisible();
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Closer to this.');
+    await note.getByRole('textbox', { name: 'Mark note' }).press('Enter');
+    await expect(note).toBeHidden();
+    await expect.poll(async () => (await pins(api, review.id))[0]?.example_url).toContain('/shots/');
+
+    const [mark] = await pins(api, review.id);
+    await mcp(api, 'tools/call', { name: 'reply_to_marks', arguments: { id: review.id, replies: [{ id: mark.id, body: 'Which size?', options: ['The big one', 'The small one'] }] } });
+    await page.reload();
+    await expect(page.getByText('Needs your answer')).toBeVisible();
+    await page.getByRole('button', { name: 'Open mark M1' }).click();
+    const detail = page.getByRole('dialog', { name: 'Mark M1' });
+    await expect(detail.getByRole('img', { name: 'The example added to this mark' })).toBeVisible();
+    await detail.getByRole('button', { name: 'The small one' }).click();
+    await expect(detail.getByRole('button', { name: 'The big one' })).toHaveCount(0);
+    await expect.poll(async () => (await pins(api, review.id))[0].awaiting_reply).toBe(true);
 });

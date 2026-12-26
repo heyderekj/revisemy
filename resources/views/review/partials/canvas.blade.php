@@ -1348,6 +1348,8 @@
                 class="pointer-events-none fixed inset-0 z-50"
                 x-data="{
                     manualType: false,
+                    {{-- A picture to go with the note, as a data URL. --}}
+                    example: null,
                     left: null,
                     top: null,
                     origin: 'left center',
@@ -1554,6 +1556,7 @@
                         </p>
                         <div x-ref="note">
                             <x-element-reference-chips :references="$draftBodyReferences" action="toggleDraftElementReference" class="pb-1.5" />
+                            <div class="flex items-start gap-1">
                             <textarea wire:model="draftBody" rows="2" aria-label="Mark note" enterkeyhint="send"
                                 placeholder="Be specific — what feels off, and what would be better?"
                                 x-bind:placeholder="$wire.draftAsk ? 'Add why, if it helps' : 'Be specific — what feels off, and what would be better?'"
@@ -1563,7 +1566,9 @@
                                     const type = window.rmSuggestMarkType($event.target.value);
                                     $wire.draftSeverity = $wire.draftAsk && type === '{{ \App\Models\Annotation::SEVERITY_KEEP }}' ? '{{ \App\Models\Annotation::SEVERITY_MUST_FIX }}' : type;
                                 "
-                                x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.savePin() }"></textarea>
+                                x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.savePin(example) }"></textarea>
+                            <x-mark-example model="example" class="-mt-2 -mr-2 md:-mt-1.5 md:-mr-1.5" />
+                            </div>
                             <flux:error name="draftBody" />
                         </div>
                         @if ($mode === 'guest')
@@ -1590,9 +1595,10 @@
                                 <flux:error name="guestName" />
                             </div>
                         @endif
+                        <x-mark-example model="example" show />
                         <div class="flex items-center justify-between gap-2">
                             <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true; if ($event.target.value === '{{ \App\Models\Annotation::SEVERITY_KEEP }}') $wire.draftAsk = null" />
-                            <flux:button size="sm" variant="primary" wire:click="savePin" title="Or press Enter" class="shrink-0 !rounded-full max-md:!h-11">{{ $mode === 'guest' ? 'Suggest' : 'Save mark' }}</flux:button>
+                            <flux:button size="sm" variant="primary" x-on:click="$wire.savePin(example)" title="Or press Enter" class="shrink-0 !rounded-full max-md:!h-11">{{ $mode === 'guest' ? 'Suggest' : 'Save mark' }}</flux:button>
                         </div>
                         @if ($pendingTarget && ! $pendingPointing)
                             <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" class="max-md:hidden" />
