@@ -447,18 +447,22 @@ return [
             'icon' => 'cursor-arrow-rays',
             'mark_icon' => 'm',
             'title' => 'Mark and inspect page elements with ReviseMy',
-            'description' => 'Pin a spot, draw a region, or mark a whole element and send its captured styles to your agent.',
+            'description' => 'Click a part, pick out words, draw, move or resize it, and your agent gets exactly what you pointed at.',
             'keywords' => ['design annotation', 'element inspection', 'design feedback'],
             'headline' => 'Show your agent exactly what to change',
             'subheadline' => 'Attach feedback to a spot, an area, or a captured element so your agent can find the right part of the page.',
             'problem' => 'A note like “give the button more space” can leave your agent guessing which button you mean and what spacing it starts with.',
             'loop_steps' => [
                 ['text' => 'Open a review and click a spot or drag around an area. When the capture includes an element map, you can select the whole button, heading, or card.'],
+                ['text' => 'Pick a tool for anything a click can’t say: one note on several parts, move or resize a part, put it inside another, match one to another, draw, or mark the whole page. Drag across words to mark just those.'],
+                ['text' => 'Press an ask like Remove it, Bigger or Smaller, or type a note. Add a picture when you have an example in mind.'],
                 ['text' => 'Use Inspect to see captured values like font size, colour, and padding. Attach the relevant value to your mark or reply.'],
                 ['text' => 'Ask for changes. Your agent gets your note and, when available, the element’s selector, text, and styles.'],
             ],
             'faq' => [
                 ['q' => 'Can I mark a plain screenshot?', 'a' => 'Yes. Spot and area marks work on screenshots. Element selection and style inspection require a capture with a matching element map.'],
+                ['q' => 'Does a mark cover the phone version too?', 'a' => 'When the page was captured at several sizes, a mark on the widest one covers the same part on the others. You can keep it to one size in the note. All sizes shows them side by side.'],
+                ['q' => 'What does “Found on this page” mean?', 'a' => 'While the page is being captured, ReviseMy looks for pictures that didn’t load, scripts that stopped, text that’s hard to read, one button with two names, and pages that scroll sideways. Your agent sees the list, and you can turn any of them into a mark.'],
             ],
         ],
 

@@ -14,7 +14,9 @@
        matches, Snap toggle, Wider, Inspect ↔ resources/js/element-pick.js (shared),
        ElementTarget, components/element-chip + element-inspect; chip colour
        ↔ Annotation::ELEMENT_CHIP
-     Intentionally web-only: guest-link settings, drag columns, second-opinion
+     - Words, whole page, examples, answers to tap, found on this page, sizes
+       ↔ MarkPointing, mark-example, mark-question, PageProblems, MarkSizes
+     Intentionally web-only: All sizes side by side, guest-link settings, drag columns, second-opinion
      accept/dismiss, pan, editable title.
 
      Styles and Alpine are compiled from resources/css/mcp-app.css and
