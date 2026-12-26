@@ -46,7 +46,7 @@ class MarkFocus
         if ($region) {
             $focusX = $region['x'] + ($region['w'] / 2);
             $focusY = $region['y'] + ($region['h'] / 2);
-            $window = self::windowFromRegion($region, $shot);
+            $window = self::windowAround($mark, $region);
             $overlay = self::toCropLocal($region, $window);
             $point = null;
         } else {
@@ -64,9 +64,61 @@ class MarkFocus
             'window' => $window,
             'overlay' => $overlay,
             'point' => $point,
+            ...self::drawnIn($mark, $window),
             'ratio' => $ratio,
             'bg_style' => self::backgroundStyle($url, $window),
         ];
+    }
+
+    /**
+     * The band around a mark: all its parts when they fit in one, else the
+     * part it sits on.
+     *
+     * @param  array{x: float, y: float, w: float, h: float}  $region
+     * @return array{x: float, y: float, w: float, h: float}
+     */
+    protected static function windowAround(Annotation $mark, array $region): array
+    {
+        $areas = $mark->screenshot ? MarkPointing::areas($mark->pointing, $mark->screenshot->cssSize()) : [];
+
+        if ($areas !== []) {
+            $top = min($region['y'], ...array_column($areas, 'y'));
+            $bottom = max($region['y'] + $region['h'], ...array_map(fn (array $area) => $area['y'] + $area['h'], $areas));
+            $window = self::windowFromRegion(['y' => $top, 'h' => $bottom - $top] + $region, $mark->screenshot);
+
+            if ($window['y'] <= $top + 0.0001 && $bottom - 0.0001 <= $window['y'] + $window['h']) {
+                return $window;
+            }
+        }
+
+        return self::windowFromRegion($region, $mark->screenshot);
+    }
+
+    /**
+     * The mark's other parts and drawn lines that fall in the band, in the
+     * band's own shares.
+     *
+     * @param  array{x: float, y: float, w: float, h: float}  $window
+     * @return array{parts?: list<array{x: float, y: float, w: float, h: float, n: int}>, strokes?: list<list<array{0: float, 1: float}>>}
+     */
+    protected static function drawnIn(Annotation $mark, array $window): array
+    {
+        $drawing = $mark->pointing ? $mark->drawing() : null;
+        $parts = [];
+
+        foreach ($drawing['parts'] ?? [] as $at => $part) {
+            if ($part['y'] >= $window['y'] - 0.0001 && $part['y'] + $part['h'] <= $window['y'] + $window['h'] + 0.0001) {
+                $parts[] = self::toCropLocal($part, $window) + ['n' => $at + 1];
+            }
+        }
+
+        return array_filter([
+            'parts' => $parts,
+            'strokes' => array_map(fn (array $line) => array_map(fn (array $point) => [
+                round(($point[0] - $window['x']) / $window['w'], 4),
+                round(($point[1] - $window['y']) / $window['h'], 4),
+            ], $line), $drawing['strokes'] ?? []),
+        ]);
     }
 
     /** @return array{window: array{x: float, y: float, w: float, h: float}, ratio: float} */

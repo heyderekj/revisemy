@@ -161,7 +161,7 @@ test('a part is moved by pointing at where it goes, and the agent is told', asyn
     await expect(note).toBeHidden();
     await page.mouse.click(heading.x, heading.y);
     await expect(note.locator('[data-pending-move]')).toContainText('Move it above Heading “Plans for every team”');
-    await expect(page.locator('[data-move-path]')).toBeVisible();
+    await expect(page.locator('[data-mark-drawing] path').first()).toHaveAttribute('d', /^M/);
 
     // No words needed.
     await expect(note.getByRole('textbox', { name: 'Mark note' })).toBeFocused();
@@ -172,4 +172,100 @@ test('a part is moved by pointing at where it goes, and the agent is told', asyn
         element: { selector: '#buy' },
         ask: { do: 'move', place: 'above', to: { selector: '#hero > h1' } },
     });
+});
+
+test('one note covers several parts, in the order they were clicked', async ({ page }) => {
+    const { review, api } = await seedReview('Several parts', { elements: true });
+    await open(page, review.review_url);
+
+    await page.getByRole('button', { name: 'Several', exact: true }).click();
+    for (const [x, y] of [[200, 230], [300, 120]]) {
+        const part = await at(page, x, y);
+        await page.mouse.click(part.x, part.y);
+    }
+    await expect(page.locator('[data-drawn-part]')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Write a note' }).click();
+
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+    await expect(note.locator('[data-pending-parts]')).toContainText('2 parts');
+    await note.getByRole('button', { name: 'In this order' }).click();
+    await note.getByRole('button', { name: 'Save mark' }).click();
+    await expect(note).toBeHidden();
+
+    await expect.poll(async () => (await pins(api, review.id))[0]).toMatchObject({
+        body: 'Put these in this order: 1. Button “Buy now”, 2. Heading “Plans for every team”.',
+        ask: { do: 'order' },
+        parts: [{ selector: '#buy' }, { selector: '#hero > h1' }],
+    });
+    await expect(page.locator('[data-drawn-part]')).toHaveCount(2);
+});
+
+test('the Match tool goes straight from the part to the one it should look like', async ({ page }) => {
+    const { review, api } = await seedReview('Same look', { elements: true });
+    await open(page, review.review_url);
+
+    // Match first: the press that picks the button must not also pick its match.
+    await page.getByRole('button', { name: 'Match', exact: true }).click();
+    const [button, heading] = [await at(page, 200, 230), await at(page, 300, 120)];
+    await page.mouse.click(button.x, button.y);
+    await expect(page.locator('[data-placing-hint]')).toContainText('Click the one it should look like');
+    await page.mouse.click(heading.x, heading.y);
+
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+    await expect(note.locator('[data-pending-move]')).toContainText('Make it look like Heading “Plans for every team”');
+    await note.getByRole('button', { name: 'Save mark' }).click();
+    await expect.poll(async () => (await pins(api, review.id))[0]).toMatchObject({
+        body: 'Make this look like Heading “Plans for every team”.',
+        ask: { do: 'match', to: { selector: '#hero > h1' } },
+    });
+});
+
+test('a part is pulled to the size the person means', async ({ page }) => {
+    const { review, api } = await seedReview('Pull to size', { elements: true });
+    await open(page, review.review_url);
+
+    await page.getByRole('button', { name: 'Size', exact: true }).click();
+    const button = await at(page, 200, 230);
+    await page.mouse.click(button.x, button.y);
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+    const handle = page.getByRole('button', { name: 'Pull to the size you mean' });
+    await expect(handle).toBeVisible();
+
+    // The button is 200 by 60 from (100, 200): half again as big ends at (400, 290).
+    const [from, to] = [await at(page, 300, 260), await at(page, 400, 290)];
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    await page.mouse.up();
+    await expect(note.getByRole('button', { name: 'Bigger' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(note.locator('[data-pending-scale]')).toContainText('150%');
+    await note.getByRole('button', { name: 'Save mark' }).click();
+
+    await expect.poll(async () => (await pins(api, review.id))[0]).toMatchObject({
+        body: 'Make this bigger, about 150% of the size it is now.',
+        ask: { do: 'bigger', scale: 150 },
+    });
+});
+
+test('a drawing keeps its lines and says what it goes over', async ({ page }) => {
+    const { review, api } = await seedReview('Draw on it', { elements: true });
+    await open(page, review.review_url);
+
+    await page.getByRole('button', { name: 'Draw', exact: true }).click();
+    const [from, by, to] = [await at(page, 200, 230), await at(page, 420, 190), await at(page, 300, 124)];
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(by.x, by.y, { steps: 5 });
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.press('Enter');
+
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+    await expect(note.locator('[data-pending-parts]')).toContainText('over Button, Heading');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Bring these closer together.');
+    await note.getByRole('button', { name: 'Save mark' }).click();
+    await expect(note).toBeHidden();
+
+    await expect.poll(async () => (await pins(api, review.id))[0]).toMatchObject({ drawn: true, parts: [{ selector: '#buy' }, { selector: '#hero > h1' }] });
+    await expect(page.locator('[data-ink]').last()).toHaveAttribute('d', /^M.+L/);
 });

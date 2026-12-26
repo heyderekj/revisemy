@@ -190,12 +190,22 @@ class MarkBrief
                 : '- Not answered yet. Ask the person before you change anything for this one.';
         }
 
-        if (is_array($element = $pin['element'] ?? null)) {
+        $parts = $pin['parts'] ?? [];
+
+        if ($pin['drawn'] ?? false) {
+            $lines[] = '- The person drew this on the page by hand: look at the picture to see it.';
+        }
+
+        if ($parts === [] && is_array($element = $pin['element'] ?? null)) {
             $lines[] = '- On: '.self::element($element);
         }
 
+        foreach ($parts as $at => $part) {
+            $lines[] = '- '.(($pin['drawn'] ?? false) ? 'Drawn over' : 'Part '.($at + 1)).': '.self::element($part);
+        }
+
         if (is_array($to = $pin['ask']['to'] ?? null)) {
-            $lines[] = '- Move it '.MarkAsk::PLACES[$pin['ask']['place']].': '.self::element($to);
+            $lines[] = '- '.($pin['ask']['do'] === MarkAsk::MATCH ? 'Make it look like' : 'Move it '.MarkAsk::PLACES[$pin['ask']['place']]).': '.self::element($to);
         }
 
         foreach ($pin['element_references'] ?? [] as $reference) {

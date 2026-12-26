@@ -7,6 +7,7 @@ use App\Services\ScreenshotStorage;
 use App\Support\ElementTarget;
 use App\Support\MarkAsk;
 use App\Support\MarkFocus;
+use App\Support\MarkPointing;
 use App\Support\MarkTimeline;
 use App\Support\PdfPageMatch;
 use App\Support\TasteLenses;
@@ -1078,7 +1079,7 @@ class Review extends Model
         // the mark minus its comment thread — the agent already has the full
         // record above, keyed by the same id.
         $bucket = fn (Collection $pins) => $pins
-            ->map(fn (array $pin) => Arr::except($pin, ['comments', 'timeline', 'element.styles', 'element.box', 'pdf_anchor.rects']))
+            ->map(fn (array $pin) => Arr::except($pin, ['comments', 'timeline', 'element.styles', 'element.box', 'pdf_anchor.rects', 'strokes']))
             ->values()
             ->all();
 
@@ -1301,10 +1302,12 @@ class Review extends Model
             'element' => ElementTarget::forAgent($annotation->target),
             'element_references' => ElementTarget::referencesForAgent($annotation->element_references),
             ...($annotation->ask ? ['ask' => MarkAsk::forAgent($annotation->ask, $annotation->screenshot->cssSize())] : []),
+            // Several parts under one note, or lines drawn by hand.
+            ...($annotation->pointing ? MarkPointing::forAgent($annotation->pointing, $annotation->screenshot->cssSize()) : []),
             // Geometry only. The inline app pairs this with the screenshot url
             // it already has rather than carrying a signed URL on every copy of
             // every mark; server-rendered previews call MarkFocus directly.
-            'focus_preview' => Arr::except(MarkFocus::forMark($annotation), 'bg_style'),
+            'focus_preview' => Arr::except(MarkFocus::forMark($annotation), ['bg_style', 'strokes']),
         ] + ($verbose ? [
             // Who last resolved it: "agent" or "owner" (the board's override).
             ...($annotation->after_screenshot_id ? ['comparison_preview' => MarkFocus::forComparison($annotation)] : []),

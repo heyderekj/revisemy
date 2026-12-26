@@ -33,6 +33,7 @@ class Finding extends Model
     protected $fillable = [
         'element_references',
         'ask',
+        'pointing',
         'screenshot_id',
         'source',
         'author',
@@ -52,6 +53,7 @@ class Finding extends Model
         return [
             'element_references' => 'array',
             'ask' => 'array',
+            'pointing' => 'array',
             'x' => 'float',
             'y' => 'float',
             'area' => 'array',

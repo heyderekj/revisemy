@@ -15,6 +15,7 @@ use App\Services\SecondOpinionService;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
 use App\Support\MarkAsk;
+use App\Support\MarkPointing;
 use App\Support\MarkBrief;
 use App\Support\NormalizedArea;
 use App\Support\ReviewFingerprint;
@@ -54,9 +55,16 @@ new class extends Component
     /** What the note asks for in one press (MarkAsk), or null. */
     public ?string $draftAsk = null;
 
-    /** @var array<string, mixed>|null Where a moved part goes, once it's been pointed at. */
+    /** How big the part should be, in percent of now, once it's been pulled. */
+    public ?int $draftScale = null;
+
+    /** @var array<string, mixed>|null Moving or matching (MarkAsk), once the other part's been pointed at. */
     #[Locked]
     public ?array $pendingMove = null;
+
+    /** @var array<string, mixed>|null Several parts, or a drawing (MarkPointing). */
+    #[Locked]
+    public ?array $pendingPointing = null;
 
     public ?float $pendingX = null;
 
@@ -421,14 +429,14 @@ new class extends Component
      * to its box. A drawn box is matched to the element it covers while
      * $snap is on. A spot is just a spot.
      */
-    public function startPin(float $x, float $y, ?float $w = null, ?float $h = null, ?int $element = null, bool $snap = true): void
+    public function startPin(float $x, float $y, ?float $w = null, ?float $h = null, ?int $element = null, bool $snap = true): bool
     {
         if ($this->mode === 'guest' && ! $this->review->allowsGuestAccess()) {
-            return;
+            return false;
         }
 
         if (! $this->review->isOpenForFeedback() || $this->activeScreenshot()?->captureFailed()) {
-            return;
+            return false;
         }
 
         $this->openMarkId = null;
@@ -455,27 +463,87 @@ new class extends Component
         $this->draftBody = '';
         $this->draftBodyReferences = [];
         $this->draftSeverity = Annotation::SEVERITY_MUST_FIX;
+        $this->clearAsk();
+        $this->pendingPointing = null;
+
+        return true;
+    }
+
+    protected function clearAsk(): void
+    {
         $this->draftAsk = null;
+        $this->draftScale = null;
         $this->pendingMove = null;
     }
 
     /**
-     * Move it: the pending mark's part goes on this side of another one.
+     * Several: open the note on more than one part, in the order they were
+     * clicked. The mark sits on the first.
      */
-    public function placePendingMove(int $element, string $place): bool
+    public function startParts(array $elements): void
+    {
+        $shot = $this->activeScreenshot();
+        $elements = array_values(array_filter($elements, 'is_int'));
+
+        if (! $shot || $elements === [] || ($map = $shot->hasElementTargets() ? $shot->elementMap() : null) === null || ! isset($map['elements'][$elements[0]])) {
+            return;
+        }
+
+        $box = ElementTarget::area($map['elements'][$elements[0]], $shot->cssSize());
+        $opened = $this->startPin($box['x'], $box['y'], $box['w'], $box['h'], $elements[0]);
+
+        if ($opened && $parts = MarkPointing::parts($shot, $elements)) {
+            $this->pendingPointing = ['parts' => $parts];
+            $this->pendingParent = null;
+        }
+    }
+
+    /**
+     * Draw: open the note on lines the person drew. The mark is the box
+     * around them, on whatever they go over.
+     */
+    public function startDrawing(array $strokes): void
+    {
+        $shot = $this->activeScreenshot();
+        $strokes = MarkPointing::strokes($strokes);
+
+        if (! $shot || $strokes === []) {
+            return;
+        }
+
+        $box = MarkPointing::bounds($strokes);
+        // A straight line has no height of its own.
+        [$w, $h] = [max($box['w'], 0.004), max($box['h'], 0.004)];
+
+        if ($this->startPin(min($box['x'], 1 - $w), min($box['y'], 1 - $h), $w, $h, snap: false)) {
+            $this->pendingPointing = array_filter(['strokes' => $strokes, 'parts' => MarkPointing::under($shot, $strokes)]);
+        }
+    }
+
+    /** @return list<array<string, mixed>> the parts of a mark on several */
+    protected function pendingParts(): array
+    {
+        return isset($this->pendingPointing['strokes']) ? [] : ($this->pendingPointing['parts'] ?? []);
+    }
+
+    /**
+     * Point at the other part: the pending mark's part moves to this place by
+     * it, or without a place, should look like it.
+     */
+    public function placePendingMove(int $element, ?string $place = null): bool
     {
         if ($this->pendingX === null || (! $this->isOwner() && ! $this->review->allowsGuestAccess())) {
             return false;
         }
 
-        $move = MarkAsk::make(MarkAsk::MOVE, $this->activeScreenshot(), $element, $place, $this->pendingTarget);
+        $move = MarkAsk::make($place === null ? MarkAsk::MATCH : MarkAsk::MOVE, $this->activeScreenshot(), $element, $place, $this->pendingTarget);
 
         if ($move === null) {
             return false;
         }
 
         $this->pendingMove = $move;
-        $this->draftAsk = MarkAsk::MOVE;
+        $this->draftAsk = $move['do'];
 
         return true;
     }
@@ -485,8 +553,8 @@ new class extends Component
     {
         return match (true) {
             $this->draftSeverity === Annotation::SEVERITY_KEEP => null,
-            $this->draftAsk === MarkAsk::MOVE => $this->pendingMove,
-            default => MarkAsk::make($this->draftAsk),
+            in_array($this->draftAsk, [MarkAsk::MOVE, MarkAsk::MATCH], true) => ($this->pendingMove['do'] ?? null) === $this->draftAsk ? $this->pendingMove : null,
+            default => MarkAsk::make($this->draftAsk, scale: $this->draftScale, several: $this->pendingParts() !== []),
         };
     }
 
@@ -506,9 +574,9 @@ new class extends Component
         $box = ElementTarget::area(['box' => $map['elements'][$parent]['box']], $screenshot->cssSize());
         $this->targetPending(ElementTarget::fromMap($map, $screenshot->cssSize(), $box['x'] + $box['w'] / 2, $box['y'] + $box['h'] / 2, null, $parent), $screenshot);
 
-        // The bigger part may hold the one it was moving next to.
-        if ($this->draftAsk === MarkAsk::MOVE) {
-            $this->draftAsk = $this->pendingMove = null;
+        // The bigger part may hold the one it was pointed at.
+        if ($this->pendingMove !== null) {
+            $this->clearAsk();
         }
     }
 
@@ -656,8 +724,8 @@ new class extends Component
         $this->pendingParent = null;
         $this->draftBody = '';
         $this->draftBodyReferences = [];
-        $this->draftAsk = null;
-        $this->pendingMove = null;
+        $this->clearAsk();
+        $this->pendingPointing = null;
     }
 
     public function savePin(): void
@@ -701,7 +769,7 @@ new class extends Component
             return;
         }
 
-        $body = MarkAsk::body($ask, $this->draftBody);
+        $body = MarkAsk::body($ask, $this->draftBody, $this->pendingParts());
         $hasRegion = $this->pendingPdfAnchor !== null || ($this->pendingW !== null && $this->pendingH !== null
             && $this->pendingW >= NormalizedArea::MIN_MARK_SIDE && $this->pendingH >= NormalizedArea::MIN_MARK_SIDE);
 
@@ -731,6 +799,7 @@ new class extends Component
                     'pdf_anchor' => $this->pendingPdfAnchor,
                     'element_references' => $this->draftBodyReferences ?: null,
                     'ask' => $ask,
+                    'pointing' => $this->pendingPointing,
                 ],
             );
         } else {
@@ -746,6 +815,7 @@ new class extends Component
                 'pdf_anchor' => $this->pendingPdfAnchor,
                 'element_references' => $this->draftBodyReferences ?: null,
                 'ask' => $ask,
+                'pointing' => $this->pendingPointing,
                 'status' => Finding::STATUS_OPEN,
             ]);
         }
@@ -1186,7 +1256,7 @@ new class extends Component
             ]
             // A guest's pick carries over as it was; a hint that points
             // nowhere on the page is tied to no element.
-            + ['element_references' => $finding->element_references, 'ask' => $severity === Annotation::SEVERITY_KEEP ? null : $finding->ask]
+            + ['element_references' => $finding->element_references, 'ask' => $severity === Annotation::SEVERITY_KEEP ? null : $finding->ask, 'pointing' => $finding->pointing]
             + ($finding->target !== null || ($area === null && $finding->x === null) ? ['target' => $finding->target] : []),
         );
 
@@ -1770,8 +1840,10 @@ new class extends Component
                 finding: null,
                 mark: null,
                 from: null,
-                {{-- Move it: the open note waits while the person points at where the part goes. --}}
+                {{-- The open note waits while the person points at another part: 'move', 'inside' or 'match'. --}}
                 placing: false,
+                {{-- The Size tool was used, so the note opens with the handle out. --}}
+                sizing: false,
                 open(id, from = 'canvas', toggle = true) {
                     this.finding = null;
                     if (toggle && this.mark === id) { this.close(); return; }

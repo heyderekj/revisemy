@@ -275,6 +275,96 @@ class ElementMarksTest extends TestCase
         $this->assertStringContainsString('- Move it above: Heading “Plans for every team” · `#hero > h1`', $page->instance()->markBrief());
     }
 
+    public function test_a_part_goes_inside_another_but_never_the_one_that_holds_it(): void
+    {
+        [, $review] = $this->setUpReview();
+        $shot = $review->screenshots()->first();
+        $elements = [...$this->elements()['elements'], ['selector' => '#foot', 'tag' => 'section', 'kind' => 'Section', 'text' => 'Talk to us', 'box' => ['x' => 0, 'y' => 700, 'w' => 1200, 'h' => 100], 'parent' => null]];
+        Storage::disk($shot->disk)->put($shot->meta['elements_path'], json_encode(['elements' => $elements] + $this->elements()));
+
+        $page = Livewire::test('review-page', ['token' => $review->token])
+            ->call('startPin', 100 / 1200, 200 / 800, 200 / 1200, 60 / 800, 2)
+            ->call('placePendingMove', 0, 'inside')
+            ->assertSet('draftAsk', null)
+            ->call('placePendingMove', 3, 'inside')
+            ->call('savePin')
+            ->assertHasNoErrors();
+
+        $pin = $review->fresh()->toAgentPayload()['work_packets']['pins'][0];
+        $this->assertSame('Move this inside Section “Talk to us”.', $pin['body']);
+        $this->assertArrayNotHasKey('line', $pin['ask']);
+        $this->assertEqualsWithDelta(700 / 800, $pin['ask']['landing']['y'], 0.0001);
+        $this->assertStringContainsString('- Move it inside: Section “Talk to us”', $page->instance()->markBrief());
+    }
+
+    public function test_one_mark_covers_several_parts_and_a_drawing_keeps_its_lines(): void
+    {
+        [, $review] = $this->setUpReview();
+
+        $page = Livewire::test('review-page', ['token' => $review->share_token])
+            ->set('guestName', 'Sam')
+            ->call('startParts', [2, 1, 99, 'x'])
+            ->assertSee('2 parts')
+            // Asks for one part don't fit a mark on two.
+            ->set('draftAsk', 'roomier')
+            ->call('savePin')
+            ->assertHasErrors('draftBody')
+            ->set('draftAsk', 'order')
+            ->call('savePin')
+            ->assertHasNoErrors()
+            // Not a line: nothing opens.
+            ->call('startDrawing', [[[0.1, 0.1]], 'x', [['a', 'b'], [0.2]]])
+            ->assertSet('pendingX', null)
+            ->call('startDrawing', [[[0.15, 0.28], [0.3, 0.4], [0.25, 0.15]]])
+            ->assertSee('over Button, Heading')
+            ->set('draftBody', 'Closer together.')
+            ->call('savePin')
+            ->assertHasNoErrors();
+
+        // A guest's parts and lines carry over when the owner accepts them.
+        $owner = Livewire::test('review-page', ['token' => $review->token]);
+        Finding::query()->orderBy('id')->get()->each(fn (Finding $finding) => $owner->call('acceptFinding', $finding->id));
+
+        [$several, $drawn] = Annotation::query()->orderBy('number')->get()->all();
+        $this->assertSame('Put these in this order: 1. Button “Buy now”, 2. Heading “Plans for every team”.', $several->body);
+
+        $payload = $review->fresh()->toAgentPayload();
+        $pins = $payload['screenshots'][0]['pins'];
+        $this->assertSame(['#buy', '#hero > h1'], array_column($pins[0]['parts'], 'selector'));
+        $this->assertTrue($pins[1]['drawn']);
+        $this->assertCount(3, $pins[1]['strokes'][0]);
+        $this->assertArrayNotHasKey('strokes', $payload['work_packets']['must_fix'][1]);
+
+        $brief = $owner->instance()->markBrief();
+        $this->assertStringContainsString('- Part 2: Heading “Plans for every team”', $brief);
+        $this->assertStringContainsString('The person drew this on the page by hand', $brief);
+
+        // The picture the agent looks at has the ink on it.
+        $crop = app(MarkCrop::class)->for($drawn);
+        $image = imagecreatefromstring($crop['jpeg']);
+        $dark = imagecolorsforindex($image, imagecolorat($image, (int) (0.3 * $crop['width']), (int) (0.4 * 800 / 1200 * $crop['width'])));
+        $this->assertLessThan(90, $dark['red']);
+    }
+
+    public function test_a_size_that_was_pulled_only_goes_with_the_ask_it_fits(): void
+    {
+        [, $review] = $this->setUpReview();
+
+        foreach ([['bigger', 150], ['smaller', 150], ['smaller', 5]] as [$ask, $scale]) {
+            Livewire::test('review-page', ['token' => $review->token])
+                ->call('startPin', 100 / 1200, 200 / 800, 200 / 1200, 60 / 800, 2)
+                ->set('draftAsk', $ask)
+                ->set('draftScale', $scale)
+                ->call('savePin')
+                ->assertHasNoErrors();
+        }
+
+        $this->assertSame(
+            ['Make this bigger, about 150% of the size it is now.', 'Make this smaller.', 'Make this smaller.'],
+            Annotation::query()->orderBy('number')->pluck('body')->all(),
+        );
+    }
+
     public function test_keep_this_and_an_ask_do_not_go_together(): void
     {
         [, $review] = $this->setUpReview();

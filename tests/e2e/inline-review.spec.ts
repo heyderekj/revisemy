@@ -266,3 +266,46 @@ test('the inline review moves a part by pointing at where it goes', async ({ pag
         ask: { do: 'move', place: 'above', to: { selector: '#hero > h1' } },
     });
 });
+
+test('the inline review points at several parts, matches one to another and keeps a drawing', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline tools', { elements: true });
+    const pins = async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+    const shot = newer.locator('[x-ref="overlay"]');
+    const at = async (x: number, y: number) => {
+        await shot.scrollIntoViewIfNeeded();
+        const box = (await shot.boundingBox())!;
+        return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
+    };
+    const tool = (name: string) => newer.locator(`[data-tool=${name}]`).click();
+    const save = async (body: string) => {
+        await newer.getByRole('button', { name: 'Save mark' }).click();
+        await expect.poll(async () => (await pins()).map((pin: any) => pin.body)).toContain(body);
+    };
+
+    await tool('several');
+    await page.mouse.click(...(await at(200, 230)));
+    await page.mouse.click(...(await at(300, 120)));
+    await newer.getByRole('button', { name: 'Write a note' }).click();
+    await newer.getByRole('button', { name: 'Line them up' }).click();
+    await save('Line these up.');
+
+    await tool('match');
+    await page.mouse.click(...(await at(200, 230)));
+    await page.mouse.click(...(await at(300, 120)));
+    await expect(newer.locator('[data-pending-move]')).toContainText('Make it look like Heading “Plans for every team”');
+    await save('Make this look like Heading “Plans for every team”.');
+
+    await tool('draw');
+    await page.mouse.move(...(await at(150, 230)));
+    await page.mouse.down();
+    await page.mouse.move(...(await at(300, 280)));
+    await page.mouse.move(...(await at(420, 124)));
+    await page.mouse.up();
+    await newer.getByRole('button', { name: 'Write a note' }).click();
+    await newer.getByRole('textbox', { name: 'Mark note' }).fill('Swap these.');
+    await save('Swap these.');
+
+    expect((await pins()).map((pin: any) => [pin.ask?.do, pin.parts?.length, pin.drawn])).toEqual(
+        expect.arrayContaining([['align', 2, undefined], ['match', undefined, undefined], [undefined, 2, true]]),
+    );
+});

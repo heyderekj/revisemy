@@ -101,8 +101,74 @@
                             $store.rmFocus.finding = null;
                             return $wire.selectScreenshot(index).then(() => $nextTick(() => document.querySelector('[data-shot-picker]')?.focus({ preventScroll: true })));
                         },
+                        {{-- Ways to point: the tool in hand, the parts clicked for one note, and the lines drawn so far. --}}
+                        tool: 'point',
+                        picked: [],
+                        strokes: [],
+                        stroke: null,
+                        {{-- The press that picked the part ends in a click, which isn't the one that says where it goes. --}}
+                        ownClick: false,
+                        setTool(tool) {
+                            this.tool = tool;
+                            this.picked = [];
+                            this.strokes = [];
+                            this.cancelDraw();
+                            this.$store.rmFocus?.close();
+                            if (this.coarse) this.marking = true;
+                        },
+                        toolHint() {
+                            const click = this.coarse ? 'Tap' : 'Click';
+                            if (this.tool === 'several' && this.picked.length) return this.picked.length + (this.picked.length === 1 ? ' part' : ' parts');
+                            if (this.tool === 'draw' && this.strokes.length) return this.strokes.length + (this.strokes.length === 1 ? ' line' : ' lines');
+                            return {
+                                several: click + ' each part, in order',
+                                move: click + ' the part to move',
+                                inside: click + ' the part to put inside another',
+                                match: click + ' the part to change',
+                                size: click + ' the part to resize',
+                                draw: 'Draw on the picture',
+                            }[this.tool] || '';
+                        },
+                        drawnSoFar() {
+                            const strokes = this.stroke?.length > 1 ? [...this.strokes, this.stroke] : this.strokes;
+                            return strokes.length || this.picked.length
+                                ? { strokes, parts: this.picked.map((index) => window.rmPick.box(this.elements, index)) }
+                                : null;
+                        },
+                        undoLast() {
+                            this.picked = this.picked.slice(0, -1);
+                            this.strokes = this.strokes.slice(0, -1);
+                        },
+                        writeNote() {
+                            const [parts, strokes] = [[...this.picked], this.strokes.map((line) => line.map((point) => [...point]))];
+                            if (! parts.length && ! strokes.length) return;
+                            (parts.length ? $wire.startParts(parts) : $wire.startDrawing(strokes)).then(() => this.setTool('point')).then(() => { this.marking = false; });
+                        },
+                        {{-- A click with a tool that needs a part under it. True when the tool took it. --}}
+                        useTool(e) {
+                            if (this.tool === 'point' && ! e.shiftKey) return false;
+                            const picked = this.elementAt(e);
+                            if (picked === null) return this.tool !== 'point';
+                            if (this.tool === 'several' || this.tool === 'point') {
+                                this.tool = 'several';
+                                this.picked = this.picked.includes(picked)
+                                    ? this.picked.filter((index) => index !== picked)
+                                    : [...this.picked, picked].slice(0, {{ \App\Support\MarkPointing::MAX_PARTS }});
+                                return true;
+                            }
+                            const b = window.rmPick.box(this.elements, picked);
+                            const focus = this.$store.rmFocus;
+                            this.ownClick = e.type === 'mouseup';
+                            focus.sizing = this.tool === 'size';
+                            focus.placing = focus.sizing ? false : this.tool;
+                            this.tool = 'point';
+                            $wire.startPin(b.x, b.y, b.w, b.h, picked).then((opened) => { if (! opened) focus.placing = focus.sizing = false; });
+                            return true;
+                        },
                         toggleMarking() {
-                            this.marking = ! this.marking;
+                            const marking = ! this.marking;
+                            this.setTool('point');
+                            this.marking = marking;
                             this.cancelDraw();
                             if (this.marking) this.$store.rmFocus?.close();
                         },
@@ -122,7 +188,8 @@
                             if (! image || touch.clientX < image.left || touch.clientX > image.right || touch.clientY < image.top || touch.clientY > image.bottom) return;
                             const p = this.norm(touch);
                             if (! p) return;
-                            this.updateTouchLens(touch, p);
+                            if (this.tool === 'draw') this.stroke = [[p.x, p.y]];
+                            else this.updateTouchLens(touch, p);
                             this.drawing = true;
                             this.hover = null;
                             this.startX = p.x;
@@ -139,7 +206,7 @@
                                 e.preventDefault();
                                 const touch = e.touches[0];
                                 this.moveDraw(touch);
-                                this.updateTouchLens(touch, this.norm(touch));
+                                if (! this.stroke) this.updateTouchLens(touch, this.norm(touch));
                             }
                         },
                         onTouchEnd(e) {
@@ -151,7 +218,7 @@
                             if (! this.drawing || ! this.marking) return;
                             {{-- No emulated mouse events or click after: this tap was a mark. --}}
                             e.preventDefault();
-                            this.marking = false;
+                            if (! ['several', 'draw'].includes(this.tool)) this.marking = false;
                             this.touchLens = null;
                             const touch = e.changedTouches[0];
                             this.moveDraw(touch);
@@ -301,16 +368,17 @@
                             });
                             window.rmPick?.load(this.elementsUrl).then((list) => { this.elements = list; });
                         },
-                        {{-- Move it: the note steps aside while the person points at where the part goes. --}}
+                        {{-- Move, put inside, match: the note steps aside while the person points at the other part. --}}
                         drop: null,
                         placing() {
-                            return !! this.$store.rmFocus?.placing;
+                            return this.$store.rmFocus?.placing || false;
                         },
                         trackDrop(e) {
                             const p = this.elements && e.target.closest?.('[data-shot-canvas]') ? this.norm(e) : null;
-                            this.drop = p && window.rmPick.drop(this.elements, p.x, p.y, $wire.pendingTarget?.index ?? null);
+                            this.drop = p && window.rmPick.drop(this.elements, p.x, p.y, $wire.pendingTarget?.index ?? null, this.placing() || 'move');
                         },
                         choosePlace(e) {
+                            if (this.ownClick) { this.ownClick = false; return; }
                             this.trackDrop(e);
                             if (! this.drop) return;
                             const { index, place } = this.drop;
@@ -318,11 +386,12 @@
                             $wire.placePendingMove(index, place).then(() => { this.$store.rmFocus.placing = false; });
                         },
                         dropStyle() {
-                            return this.drop ? window.rmLineStyle(this.drop.line) : 'display:none';
+                            if (! this.drop) return 'display:none';
+                            return this.drop.line ? window.rmLineStyle(this.drop.line) : window.rmBoxStyle(this.drop.landing);
                         },
                         dropLabel() {
                             if (! this.drop) return '';
-                            const side = @js(\App\Support\MarkAsk::PLACES)[this.drop.place];
+                            const side = this.drop.mode === 'match' ? 'like' : @js(\App\Support\MarkAsk::PLACES)[this.drop.place];
                             return side.charAt(0).toUpperCase() + side.slice(1) + ' ' + window.rmPick.name(this.elements, this.drop.index);
                         },
                         togglePick() {
@@ -331,7 +400,7 @@
                             try { localStorage.setItem('rm-pick', this.pickOn ? 'on' : 'off'); } catch (e) {}
                         },
                         canPick(e) {
-                            return this.pickOn && this.elements && window.rmPick && ! (e && e.altKey);
+                            return (this.pickOn || ! ['point', 'draw'].includes(this.tool)) && this.elements && window.rmPick && ! (e && e.altKey);
                         },
                         {{-- The element under the pointer, or null when it's off the shot. --}}
                         elementAt(e) {
@@ -346,7 +415,7 @@
                             this.hoverFrame = requestAnimationFrame(() => {
                                 this.hoverFrame = null;
                                 if (this.placing()) { this.hover = null; this.touchedRecently() || this.trackDrop(e); return; }
-                                this.hover = this.drawing || this.spaceHeld || this.touchedRecently() || $wire.pendingX !== null ? null : this.elementAt(e);
+                                this.hover = this.drawing || this.tool === 'draw' || this.spaceHeld || this.touchedRecently() || $wire.pendingX !== null ? null : this.elementAt(e);
                             });
                         },
                         hoverStyle() {
@@ -555,7 +624,7 @@
                             }
                             if (e.button !== 0) return;
                             if (this.placing()) { e.preventDefault(); return; }
-                            if (e.target.closest('[data-finding], [data-pin], [data-zoom-controls]')) return;
+                            if (this.tool === 'point' && e.target.closest('[data-finding], [data-pin]')) return;
                             {{-- With a mark open, a click on the shot first puts it away. --}}
                             if (this.$store.rmFocus?.mark) {
                                 this.$store.rmFocus.close();
@@ -569,12 +638,17 @@
                             this.startX = p.x;
                             this.startY = p.y;
                             this.draft = { x: p.x, y: p.y, w: 0, h: 0 };
+                            this.stroke = this.tool === 'draw' ? [[p.x, p.y]] : null;
                             e.preventDefault();
                         },
                         moveDraw(e) {
                             if (! this.drawing) return;
                             const p = this.norm(e);
                             if (! p) return;
+                            if (this.stroke) {
+                                this.stroke = [...this.stroke, [p.x, p.y]];
+                                return;
+                            }
                             const x = Math.min(this.startX, p.x);
                             const y = Math.min(this.startY, p.y);
                             this.draft = {
@@ -589,7 +663,13 @@
                             this.drawing = false;
                             const draft = this.draft;
                             this.draft = null;
-                            if (! draft) return;
+                            if (this.stroke) {
+                                const line = window.rmPick.trim(this.stroke, 0.0015, this.naturalHeight / (this.naturalWidth || 1));
+                                this.stroke = null;
+                                if (line.length > 1 && this.strokes.length < {{ \App\Support\MarkPointing::MAX_STROKES }}) this.strokes = [...this.strokes, line];
+                                return;
+                            }
+                            if (! draft || this.useTool(e)) return;
                             {{-- A drag of a few screen pixels is a box; anything less is a click. --}}
                             const rect = this.$refs.shotImg?.getBoundingClientRect();
                             if (rect && draft.w * rect.width >= minDrag && draft.h * rect.height >= minDrag) {
@@ -609,6 +689,7 @@
                             this.touchLens = null;
                             this.drawing = false;
                             this.draft = null;
+                            this.stroke = null;
                             this.panning = false;
                             this.hover = null;
                         }
@@ -774,7 +855,8 @@
                         'relative flex min-h-0 flex-1 flex-col',
                     ])>
                         {{-- Touch: put away while the feedback drawer is up, where it sat on the marks. Fingers pinch to zoom. --}}
-                        <div data-zoom-controls x-show="!live && ! placing() && @js(! $shot->captureFailed()) && ! (coarse && $store.rmPanel.open)" class="absolute bottom-3 left-3 z-30 flex items-center gap-0.5 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur md:left-1/2 md:-translate-x-1/2">
+                        <div x-show="!live && ! placing() && @js(! $shot->captureFailed()) && ! (coarse && $store.rmPanel.open)" class="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex flex-wrap-reverse items-center gap-2 md:justify-center">
+                        <div data-zoom-controls class="pointer-events-auto flex items-center gap-0.5 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur">
                             <template x-if="elements">
                                 <div class="flex items-center">
                                     <button
@@ -819,6 +901,11 @@
                                 aria-label="Zoom in"
                             >+</button>
                         </div>
+                        @if ($review->isOpenForFeedback() && ($mode === 'owner' || $review->allowsGuestAccess()))
+                            {{-- Touch: they come up with Mark, so they never crowd the shot. --}}
+                            <x-mark-tools x-show="! coarse || marking" class="pointer-events-auto rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur max-md:order-last max-md:mx-auto md:order-first" />
+                        @endif
+                        </div>
 
                         @if ($review->isOpenForFeedback() && ($mode === 'owner' || $review->allowsGuestAccess()))
                             @if ($this->activeMarks->isEmpty() && $this->openGuestSuggestions->isEmpty())
@@ -829,8 +916,16 @@
                             {{-- Move it: the note is out of the way until the person has pointed. --}}
                             <div data-placing-hint x-show="placing()" x-cloak x-transition.opacity.duration.120ms
                                 class="absolute inset-x-3 bottom-4 z-40 mx-auto flex w-fit items-center gap-1 rounded-full bg-foreground py-1 pr-1 pl-4 text-sm font-medium text-background shadow-md">
-                                <span x-text="coarse ? 'Tap where it goes' : 'Click where it goes'">Click where it goes</span>
+                                <span x-text="(coarse ? 'Tap ' : 'Click ') + { move: 'where it goes', inside: 'the part it goes in', match: 'the one it should look like' }[placing()]">Click where it goes</span>
                                 <button type="button" class="h-9 rounded-full px-3 transition-colors hover:bg-white/10 md:h-7" x-on:click="$store.rmFocus.placing = false">Back</button>
+                            </div>
+                            {{-- What the tool in hand is waiting for, and the way on to the note. --}}
+                            <div data-tool-hint x-show="tool !== 'point' && ! live && ! placing()" x-cloak
+                                class="absolute inset-x-3 top-3 z-40 mx-auto flex w-fit max-w-full items-center gap-1 rounded-full bg-foreground py-1 pr-1 pl-4 text-sm font-medium text-background shadow-md">
+                                <span class="mr-1 min-w-0 truncate" x-text="toolHint()" aria-live="polite"></span>
+                                <button type="button" x-show="picked.length || strokes.length" class="h-9 shrink-0 rounded-full px-3 transition-colors hover:bg-white/10 md:h-7" x-on:click="undoLast()">Undo</button>
+                                <button type="button" x-show="picked.length || strokes.length" class="h-9 shrink-0 rounded-full bg-key px-3 text-accent-contrast md:h-7" x-on:click="writeNote()">Write a note</button>
+                                <button type="button" x-show="! picked.length && ! strokes.length" class="h-9 shrink-0 rounded-full px-3 transition-colors hover:bg-white/10 md:h-7" x-on:click="setTool('point'); marking = false">Cancel</button>
                             </div>
                             {{-- Touch: the way in to marking, so a scroll or a stray tap never leaves a mark. --}}
                             <button
@@ -849,10 +944,10 @@
                             </button>
                             <p
                                 data-marking-hint
-                                x-show="marking && ! drawing"
+                                x-show="marking && tool === 'point' && ! drawing"
                                 x-cloak
                                 x-transition.opacity.duration.120ms
-                                class="pointer-events-none absolute inset-x-3 bottom-[4.25rem] z-30 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-foreground px-3 py-1.5 text-center text-xs font-medium text-background shadow-md"
+                                class="pointer-events-none absolute inset-x-3 top-3 z-30 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-foreground px-3 py-1.5 text-center text-xs font-medium text-background shadow-md"
                                 x-text="elements && pickOn ? 'Tap an element or drag to outline it' : 'Tap a spot or drag to outline an area'"
                             ></p>
                         @endif
@@ -939,10 +1034,11 @@
                             class="relative mx-auto max-w-full select-none rounded-lg bg-raised shadow-[0_1px_3px_rgba(0,0,0,0.06),0_8px_24px_rgba(0,0,0,0.05)]"
                             x-bind:style="canvasStyle()"
                             @if ($review->isOpenForFeedback())
-                                x-bind:class="(zoom > 1 || fit === 'actual' ? '!max-w-none ' : '') + (! spaceHeld ? 'cursor-crosshair ' : '') + (marking ? '[&_[data-pin]]:pointer-events-none [&_[data-finding]]:pointer-events-none ring-2 ring-key/60' : '')"
+                                x-bind:class="(zoom > 1 || fit === 'actual' ? '!max-w-none ' : '') + (! spaceHeld ? 'cursor-crosshair ' : '') + (marking || tool !== 'point' ? '[&_[data-pin]]:pointer-events-none [&_[data-finding]]:pointer-events-none ' : '') + (marking ? 'ring-2 ring-key/60' : '')"
                                 x-on:mousedown="beginDraw($event)"
                                 x-on:click.capture="if (placing()) { $event.stopPropagation(); $event.preventDefault(); choosePlace($event); }"
-                                x-on:keydown.escape.window="cancelDraw()"
+                                x-on:keydown.escape.window="cancelDraw(); if (tool !== 'point' && ! $event.target.closest('input, textarea')) { setTool('point'); marking = false; }"
+                                x-on:keydown.enter.window="if ((picked.length || strokes.length) && ($event.target.closest('[data-mark-tools]') || ! $event.target.closest('input, textarea, button, a'))) { $event.preventDefault(); writeNote(); }"
                             @else
                                 x-bind:class="zoom > 1 || fit === 'actual' ? '!max-w-none' : ''"
                             @endif
@@ -960,7 +1056,7 @@
                             />
                             @if ($pdfPage)
                                 <div wire:ignore x-ref="pdfLayer" data-pdf-layer class="rm-pdf-layer absolute inset-0"
-                                    x-bind:class="!pdfReady ? 'pointer-events-none opacity-0' : pdfSelectText && !marking ? 'select-text' : 'pointer-events-none select-none'"
+                                    x-bind:class="!pdfReady ? 'pointer-events-none opacity-0' : pdfSelectText && !marking && tool === 'point' ? 'select-text' : 'pointer-events-none select-none'"
                                     x-on:mousedown.stop x-on:touchstart.stop x-on:touchmove.stop>
                                     <canvas aria-hidden="true" class="pointer-events-none block size-full rounded-lg"></canvas>
                                     <div class="textLayer" aria-label="PDF page text"></div>
@@ -1111,8 +1207,10 @@
                                         M{{ $annotation->number }}
                                     </button>
                                 @endif
-                                @if ($region && $line = \App\Support\MarkAsk::line($annotation->ask, $shot->cssSize()))
-                                    <x-move-path wire:key="move-{{ $annotation->id }}" :shot="$shot" :line="$line" :from="$region" x-cloak x-show="$store.rmFocus?.mark === {{ $annotation->id }}" />
+                                @if ($region && $drawing = $annotation->drawing())
+                                    <div wire:key="drawing-{{ $annotation->id }}" class="contents" x-data="{ drawn: @js(['from' => $region] + $drawing), size: @js($shot->cssSize()) }">
+                                        <x-mark-drawing source="drawn" size="size" on="$store.rmFocus?.mark === {{ $annotation->id }}" class="{{ $markState }}" />
+                                    </div>
                                 @endif
                             @endforeach
 
@@ -1129,9 +1227,13 @@
                                 ></span>
                             </div>
 
-                            {{-- Move it: where the part would land. --}}
+                            {{-- The parts clicked and the lines drawn for the note to come. --}}
+                            <x-mark-drawing source="drawnSoFar()" size="({ w: naturalWidth || 1200, h: naturalHeight || 800 })" class="z-[19]" />
+
+                            {{-- Move, put inside, match: the other part, and where on it. --}}
                             <div data-drop-line aria-hidden="true" x-cloak
-                                class="pointer-events-none absolute z-[22] rounded-full bg-key shadow-md ring-2 ring-white"
+                                class="pointer-events-none absolute z-[22] shadow-md ring-2 ring-white"
+                                x-bind:class="drop?.landing ? 'rounded-md border-2 border-dashed border-ink bg-key/20' : 'rounded-full bg-key'"
                                 x-show="drop && placing()" x-bind:style="dropStyle()">
                                 <span class="absolute bottom-full left-1/2 mb-2 max-w-[min(18rem,80vw)] -translate-x-1/2 truncate rounded-full bg-foreground px-2.5 py-1 text-xs font-medium whitespace-nowrap text-background shadow-sm"
                                     x-text="dropLabel()"></span>
@@ -1151,11 +1253,20 @@
                                         class="pointer-events-none absolute z-[18] rounded-md border-2 border-dashed {{ $mode === 'guest' ? 'border-zinc-400 bg-zinc-400/15' : 'border-key bg-key/15' }}"
                                         style="left: {{ ($pendingX - $pendingW / 2) * 100 }}%; top: {{ ($pendingY - $pendingH / 2) * 100 }}%; width: {{ $pendingW * 100 }}%; height: {{ $pendingH * 100 }}%;"
                                     ><span class="rm-strike absolute inset-0 rounded-sm" x-cloak x-show="$wire.draftAsk === '{{ \App\Support\MarkAsk::REMOVE }}' && ! $store.rmFocus.placing"></span></div>
-                                    @if ($line = \App\Support\MarkAsk::line($pendingMove, $shot->cssSize()))
-                                        <x-move-path wire:key="pending-move-{{ md5(json_encode([$pendingX, $pendingY, $line])) }}" :shot="$shot" :line="$line"
-                                            :from="['x' => $pendingX - $pendingW / 2, 'y' => $pendingY - $pendingH / 2, 'w' => $pendingW, 'h' => $pendingH]"
-                                            x-show="$wire.draftAsk === '{{ \App\Support\MarkAsk::MOVE }}' && ! $store.rmFocus.placing" />
-                                    @endif
+                                    @php($pendingDrawing = \App\Support\MarkPointing::drawing($pendingMove, $pendingPointing, $shot->cssSize()) ?? [])
+                                    <div wire:key="pending-drawing-{{ md5(json_encode([$pendingX, $pendingY, $pendingDrawing])) }}" class="contents"
+                                        x-data="{
+                                            drawn: @js($pendingDrawing),
+                                            from: @js(['x' => $pendingX - $pendingW / 2, 'y' => $pendingY - $pendingH / 2, 'w' => $pendingW, 'h' => $pendingH]),
+                                            size: @js($shot->cssSize()),
+                                            pending() {
+                                                const asked = ! $store.rmFocus.placing && $wire.draftAsk === @js($pendingMove['do'] ?? '');
+                                                const sized = ['bigger', 'smaller'].includes($wire.draftAsk) ? $wire.draftScale : null;
+                                                return { ...this.drawn, from: this.from, scale: sized, line: asked ? this.drawn.line : null, landing: asked ? this.drawn.landing : null };
+                                            },
+                                        }">
+                                        <x-mark-drawing source="pending()" size="size" />
+                                    </div>
                                 @else
                                     <div
                                         data-pending-mark
@@ -1163,12 +1274,14 @@
                                         style="left: {{ $pendingX * 100 }}%; top: {{ $pendingY * 100 }}%;"
                                     ></div>
                                 @endif
+                                @unless ($pendingPointing)
                                 <div
                                     class="absolute z-20 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-xs font-semibold shadow-lg ring-2 ring-white {{ $mode === 'guest' ? 'border-2 border-dashed border-zinc-400 bg-white text-zinc-700' : 'bg-key text-accent-contrast' }}"
                                     style="left: {{ $pendingX * 100 }}%; top: {{ $pendingY * 100 }}%;"
                                 >
                                     {{ $mode === 'guest' ? 'G' : '+' }}
                                 </div>
+                                @endunless
                             @endif
                         </div>
                     </div>
@@ -1200,6 +1313,34 @@
                     revealed: false,
                     anchorHeight: null,
                     _placeScheduled: false,
+                    unhook: null,
+                    {{-- Not a function returned from x-init: Alpine would call that right away. --}}
+                    destroy() {
+                        this.$store.rmFocus.placing = this.$store.rmFocus.sizing = false;
+                        this.unhook?.();
+                    },
+                    {{-- Where the marked part is on screen, for the handle that pulls it bigger or smaller. --}}
+                    part: null,
+                    pulling: false,
+                    canPull() {
+                        return this.part && ($store.rmFocus.sizing || ['bigger', 'smaller'].includes($wire.draftAsk)) && ! {{ $pendingPointing || $pendingPdfAnchor || $pendingW === null ? 'true' : 'false' }};
+                    },
+                    pull(e) {
+                        const scale = window.rmPick.scaleTo(this.part, e.clientX, e.clientY);
+                        this.setScale(scale > 97 && scale < 103 ? null : scale);
+                    },
+                    setScale(scale) {
+                        $wire.draftScale = scale;
+                        if (scale) $wire.draftAsk = scale > 100 ? 'bigger' : 'smaller';
+                        if (scale && $wire.draftSeverity === '{{ \App\Models\Annotation::SEVERITY_KEEP }}') $wire.draftSeverity = '{{ \App\Models\Annotation::SEVERITY_MUST_FIX }}';
+                    },
+                    nudge(by) {
+                        this.setScale(Math.min(400, Math.max(10, ($wire.draftScale || 100) + by)));
+                    },
+                    handleStyle() {
+                        const scale = ($wire.draftScale || 100) / 100;
+                        return 'left:' + (this.part.left + this.part.width * scale) + 'px;top:' + (this.part.top + this.part.height * scale) + 'px';
+                    },
                     mobile() {
                         return window.matchMedia('(max-width: 767px)').matches;
                     },
@@ -1215,6 +1356,7 @@
                     place() {
                         const panel = this.$refs.panel;
                         if (! panel) return false;
+                        this.part = document.querySelector('[data-pending-mark]')?.getBoundingClientRect() ?? null;
 
                         if (this.mobile()) {
                             this.left = null;
@@ -1235,7 +1377,9 @@
                             this.anchorHeight = panel.offsetHeight || 280;
                         }
                         // Mark not laid out yet: null, so we retry rather than pin to the top-left.
-                        const at = window.rmPlaceBeside(mark.getBoundingClientRect(), panel.offsetWidth || 320, this.anchorHeight);
+                        const { left, top, width, height } = mark.getBoundingClientRect();
+                        const scale = this.canPull() ? Math.max(1, ($wire.draftScale || 100) / 100) : 1;
+                        const at = window.rmPlaceBeside(new DOMRect(left, top, width * scale, height * scale), panel.offsetWidth || 320, this.anchorHeight);
                         if (! at) return false;
                         this.left = at.left;
                         this.top = at.top;
@@ -1277,9 +1421,8 @@
                 }"
                 x-init="
                     $nextTick(() => placeWhenReady());
-                    let unhook = window.Livewire?.hook?.('morph.updated', () => schedulePlace());
+                    unhook = window.Livewire?.hook?.('morph.updated', () => schedulePlace());
                     $watch('$store.rmFocus.placing', (placing) => { if (! placing) $nextTick(() => { place(); focusNote(); }); });
-                    return () => { $store.rmFocus.placing = false; if (typeof unhook === 'function') unhook(); };
                 "
                 x-show="! $store.rmFocus.placing"
                 x-on:resize.window.debounce.50ms="place()"
@@ -1292,16 +1435,37 @@
                     aria-label="Dismiss note"
                 ></button>
 
+                {{-- Pull the corner to the size you mean, or use the arrow keys. --}}
+                <button type="button" data-size-handle x-show="canPull()" x-cloak aria-label="Pull to the size you mean"
+                    class="pointer-events-auto fixed z-[45] flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize touch-none items-center justify-center"
+                    x-bind:style="canPull() ? handleStyle() : ''"
+                    x-on:pointerdown.prevent="pulling = true; $el.setPointerCapture($event.pointerId)"
+                    x-on:pointermove="pulling && pull($event)"
+                    x-on:pointerup="pulling = false; place()" x-on:pointercancel="pulling = false"
+                    x-on:keydown.right.prevent="nudge(5)" x-on:keydown.up.prevent="nudge(5)"
+                    x-on:keydown.left.prevent="nudge(-5)" x-on:keydown.down.prevent="nudge(-5)">
+                    <span class="size-5 rounded-full border-[3px] border-key bg-white shadow-md"></span>
+                    <span x-show="$wire.draftScale" class="absolute top-full left-1/2 -translate-x-1/2 rounded-full bg-foreground px-2 py-0.5 text-xs font-semibold text-background tabular-nums" x-text="$wire.draftScale + '%'"></span>
+                </button>
+
                 <div
                     x-ref="panel"
                     x-bind:style="panelStyle"
+                    {{-- Out of the way of the corner being pulled. --}}
+                    x-bind:class="pulling && 'md:opacity-0'"
                     class="rm-note-composer pointer-events-auto fixed inset-x-0 bottom-0 z-50 max-h-[min(78svh,34rem)] overflow-y-auto rounded-t-2xl bg-lift p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-3.5 shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:rounded-2xl md:p-3.5 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
                     role="dialog"
                     aria-label="{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}"
                     x-on:keydown.escape.window="$store.rmFocus.placing ? $store.rmFocus.placing = false : $wire.cancelPin()"
                 >
                     <div class="mb-2 flex max-md:-mt-1.5 items-center gap-1">
-                        @if ($pendingTarget)
+                        @if ($pendingPointing)
+                            @php($names = collect($pendingPointing['parts'] ?? [])->map(fn ($part) => $part['kind'] ?? 'Element')->implode(', '))
+                            <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground" data-pending-parts>
+                                <span class="font-semibold text-zinc-700">{{ isset($pendingPointing['strokes']) ? 'Drawing' : count($pendingPointing['parts']).' parts' }}</span>
+                                {{ isset($pendingPointing['strokes']) && $names !== '' ? 'over '.$names : $names }}
+                            </p>
+                        @elseif ($pendingTarget)
                             {{-- What the mark is tied to; the agent gets the same. --}}
                             <x-element-chip :target="$pendingTarget" quiet class="min-w-0 flex-1" />
                             @if ($pendingParent !== null)
@@ -1327,14 +1491,20 @@
                             <blockquote class="border-l-2 border-key px-2 text-sm text-zinc-700">{{ $pendingPdfAnchor['quote'] }}</blockquote>
                         @endif
                         @if ($pendingW !== null && ! $pendingPdfAnchor)
-                            <x-mark-ask-picker model="$wire.draftAsk" severity="$wire.draftSeverity" move="$store.rmFocus.placing = true" :can-move="$shot->hasElementTargets() ? 'true' : 'false'" />
+                            <x-mark-ask-picker model="$wire.draftAsk" severity="$wire.draftSeverity" placing="$store.rmFocus.placing" place="$wire.pendingMove?.place"
+                                reset="$wire.draftScale = null" :can-point="$shot->hasElementTargets() && $pendingTarget ? 'true' : 'false'"
+                                :several="isset($pendingPointing['parts']) && ! isset($pendingPointing['strokes']) ? 'true' : 'false'" />
                         @endif
                         @if ($pendingMove)
-                            <p class="flex items-center gap-1 rounded-lg bg-well py-1 pr-1 pl-2.5 text-sm text-zinc-700 md:text-xs" data-pending-move x-show="$wire.draftAsk === '{{ \App\Support\MarkAsk::MOVE }}'">
-                                <span class="min-w-0 flex-1 truncate">Move it {{ \App\Support\MarkAsk::where($pendingMove) }}</span>
-                                <button type="button" class="h-9 shrink-0 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-6" x-on:click="$store.rmFocus.placing = true">Change</button>
+                            <p class="flex items-center gap-1 rounded-lg bg-well py-1 pr-1 pl-2.5 text-sm text-zinc-700 md:text-xs" data-pending-move x-show="$wire.draftAsk === '{{ $pendingMove['do'] }}'">
+                                <span class="min-w-0 flex-1 truncate">{{ $pendingMove['do'] === \App\Support\MarkAsk::MATCH ? 'Make it look like '.\App\Support\ElementTarget::summary($pendingMove['to']) : 'Move it '.\App\Support\MarkAsk::where($pendingMove) }}</span>
+                                <button type="button" class="h-9 shrink-0 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-6" x-on:click="$store.rmFocus.placing = '{{ $pendingMove['do'] === \App\Support\MarkAsk::MATCH ? 'match' : (($pendingMove['place'] ?? null) === \App\Support\MarkAsk::INSIDE ? 'inside' : 'move') }}'">Change</button>
                             </p>
                         @endif
+                        <p class="flex items-center gap-1 rounded-lg bg-well py-1 pr-1 pl-2.5 text-sm text-zinc-700 md:text-xs" x-cloak data-pending-scale x-show="$wire.draftScale && ['bigger', 'smaller'].includes($wire.draftAsk)">
+                            <span class="min-w-0 flex-1 truncate">About <span class="font-medium tabular-nums" x-text="$wire.draftScale + '%'"></span> of the size it is now</span>
+                            <button type="button" class="h-9 shrink-0 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-6" x-on:click="$wire.draftScale = null">Reset</button>
+                        </p>
                         <div x-ref="note">
                             <x-element-reference-chips :references="$draftBodyReferences" action="toggleDraftElementReference" class="pb-1.5" />
                             <textarea wire:model="draftBody" rows="2" aria-label="Mark note" enterkeyhint="send"
@@ -1377,7 +1547,7 @@
                             <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true; if ($event.target.value === '{{ \App\Models\Annotation::SEVERITY_KEEP }}') $wire.draftAsk = null" />
                             <flux:button size="sm" variant="primary" wire:click="savePin" title="Or press Enter" class="shrink-0 !rounded-full max-md:!h-11">{{ $mode === 'guest' ? 'Suggest' : 'Save mark' }}</flux:button>
                         </div>
-                        @if ($pendingTarget)
+                        @if ($pendingTarget && ! $pendingPointing)
                             <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" class="max-md:hidden" />
                         @endif
                     </div>

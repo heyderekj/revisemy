@@ -292,7 +292,7 @@ class MarkLifecycleService
      * $options['target'] carries one already resolved (a guest's pick).
      *
      * @param  array{x: float, y: float, w: float, h: float}|null  $area
-     * @param  array{source?: string, promoted_from_finding_id?: ?int, element?: int|string|null, snap?: bool, target?: ?array<string, mixed>, element_references?: array, ask?: ?array<string, mixed>}  $options
+     * @param  array{source?: string, promoted_from_finding_id?: ?int, element?: int|string|null, snap?: bool, target?: ?array<string, mixed>, element_references?: array, ask?: ?array<string, mixed>, pointing?: ?array<string, mixed>}  $options
      */
     public function createMark(
         Screenshot $screenshot,
@@ -335,6 +335,7 @@ class MarkLifecycleService
             'target' => is_array($target) ? $target : null,
             'element_references' => ($options['element_references'] ?? []) ?: null,
             'ask' => $options['ask'] ?? null,
+            'pointing' => ($options['pointing'] ?? null) ?: null,
             'severity' => $severity,
             'body' => $body,
             'pdf_anchor' => $options['pdf_anchor'] ?? null,

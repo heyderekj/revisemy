@@ -24,7 +24,8 @@
             <div class="relative w-full bg-no-repeat"
                 :style="'aspect-ratio:' + Math.max(activePin.focus_preview.ratio || 1.6, 0.01) + ';' + bgStyle(activePin)"
                 role="img" :aria-label="'Cropped screenshot focused on mark M' + activePin.number">
-                <template x-if="activePin.focus_preview.overlay">
+                <x-mark-drawing source="(activePin.parts || activePin.strokes ? cropDrawing(activePin) : null)" size="({ w: 1000, h: 1000 / Math.max(activePin.focus_preview.ratio || 1.6, 0.01) })" />
+                <template x-if="activePin.focus_preview.overlay && !activePin.parts && !activePin.drawn">
                     <div class="pointer-events-none absolute rounded-md border-2 border-key bg-key/15" :style="rectStyle(activePin.focus_preview.overlay)"></div>
                 </template>
                 <template x-if="activePin.focus_preview.point">

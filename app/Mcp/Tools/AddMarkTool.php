@@ -10,6 +10,7 @@ use App\Services\ReviewService;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
 use App\Support\MarkAsk;
+use App\Support\MarkPointing;
 use App\Support\NormalizedArea;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -70,9 +71,13 @@ class AddMarkTool extends Tool
             'snap' => 'nullable|boolean',
             'severity' => 'required|in:'.implode(',', Annotation::severities()),
             'body' => ['required_without:ask', ...array_diff(FeedbackText::bodyRules(), ['required'])],
-            'ask' => 'nullable|in:'.implode(',', array_keys(MarkAsk::labels())),
+            'ask' => 'nullable|in:'.implode(',', MarkAsk::all()),
             'move_to' => 'nullable|integer|min:0',
             'move_place' => 'nullable|in:'.implode(',', array_keys(MarkAsk::PLACES)),
+            'scale' => 'nullable|integer|between:'.MarkAsk::MIN_SCALE.','.MarkAsk::MAX_SCALE,
+            'parts' => 'nullable|array|max:'.MarkPointing::MAX_PARTS,
+            'parts.*' => 'integer|min:0',
+            'strokes' => 'nullable|array|max:'.MarkPointing::MAX_STROKES,
             'element_references' => 'sometimes|array|max:'.ElementTarget::MAX_REFERENCES,
             'element_references.*' => 'regex:/^\d+(?::[A-Za-z ]{1,24})?$/D',
         ]);
@@ -97,14 +102,19 @@ class AddMarkTool extends Tool
             return Response::error('Replace the failed screenshot before adding a mark.');
         }
 
+        $strokes = MarkPointing::strokes($data['strokes'] ?? null);
+        $parts = $strokes === [] ? MarkPointing::parts($screenshot, array_map('intval', $data['parts'] ?? [])) : [];
+
         $ask = $data['severity'] === Annotation::SEVERITY_KEEP ? null : MarkAsk::make(
             $data['ask'] ?? null,
             $screenshot,
             isset($data['move_to']) ? (int) $data['move_to'] : null,
             $data['move_place'] ?? null,
             isset($data['element']) ? ['index' => (int) $data['element']] : null,
+            isset($data['scale']) ? (int) $data['scale'] : null,
+            $parts !== [],
         );
-        $body = MarkAsk::body($ask, FeedbackText::sanitizeBody($data['body'] ?? ''));
+        $body = MarkAsk::body($ask, FeedbackText::sanitizeBody($data['body'] ?? ''), $parts);
 
         if ($body === '') {
             return Response::error('Leave a note on this spot.');
@@ -128,6 +138,7 @@ class AddMarkTool extends Tool
                 'snap' => (bool) ($data['snap'] ?? true),
                 'element_references' => ElementTarget::references($screenshot, $data['element_references'] ?? []),
                 'ask' => $ask,
+                'pointing' => array_filter(['strokes' => $strokes, 'parts' => $strokes === [] ? $parts : MarkPointing::under($screenshot, $strokes)]),
             ],
         );
 
@@ -149,9 +160,12 @@ class AddMarkTool extends Tool
             'severity' => $schema->string()->enum(Annotation::severities())->description('must-fix, nit, question, or keep')->required(),
             'element_references' => $schema->array()->items($schema->string())->description('Captured Inspect references in index:property format'),
             'body' => $schema->string()->description('The human note for this mark. Optional with an ask'),
-            'ask' => $schema->string()->enum(array_keys(MarkAsk::labels()))->description('What the person asks for without typing it'),
-            'move_to' => $schema->integer()->description('For ask move: index of the element it goes next to, from get_shot_elements'),
-            'move_place' => $schema->string()->enum(array_keys(MarkAsk::PLACES))->description('For ask move: which side of that element'),
+            'ask' => $schema->string()->enum(MarkAsk::all())->description('What the person asks for without typing it'),
+            'move_to' => $schema->integer()->description('For ask move or match: index of the other element, from get_shot_elements'),
+            'move_place' => $schema->string()->enum(array_keys(MarkAsk::PLACES))->description('For ask move: which side of that element, or inside it'),
+            'scale' => $schema->integer()->description('For ask bigger or smaller: the size it should be, in percent of now'),
+            'parts' => $schema->array()->items($schema->integer())->description('Indexes of every element, in order, when the mark is on several'),
+            'strokes' => $schema->array()->description('Lines drawn by hand: each a list of [x, y] points (0–1)'),
             'element' => $schema->integer()->description('Optional index of the element the person picked, from get_shot_elements; the mark snaps to its box'),
             'selector' => $schema->string()->description('Optional selector of the picked element, when there is no index'),
             'snap' => $schema->boolean()->description('False keeps the mark free of any element (default true)'),

@@ -23,7 +23,11 @@
         role="img"
         aria-label="Cropped screenshot focused on mark M{{ $mark->number }}"
     >
-        @if ($overlay)
+        @if (isset($focus['parts']) || isset($focus['strokes']))
+            <div class="contents" x-data="{ drawn: @js(\Illuminate\Support\Arr::only($focus, ['parts', 'strokes'])), size: { w: 1000, h: @js(1000 / $ratio) } }">
+                <x-mark-drawing source="drawn" size="size" />
+            </div>
+        @elseif ($overlay)
             <div
                 class="pointer-events-none absolute rounded-md border-2 border-key bg-key/15"
                 style="left: {{ $overlay['x'] * 100 }}%; top: {{ $overlay['y'] * 100 }}%; width: {{ $overlay['w'] * 100 }}%; height: {{ $overlay['h'] * 100 }}%;"

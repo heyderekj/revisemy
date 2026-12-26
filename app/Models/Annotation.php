@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\DecisionRecorder;
+use App\Support\MarkPointing;
 use App\Support\NormalizedArea;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -397,9 +398,20 @@ class Annotation extends Model
         return 'accent-[var(--key)]';
     }
 
+    /**
+     * What to draw on the picture for this mark beyond its box.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function drawing(): ?array
+    {
+        return $this->ask || $this->pointing ? MarkPointing::drawing($this->ask, $this->pointing, $this->screenshot->cssSize()) : null;
+    }
+
     protected $fillable = [
         'element_references',
         'ask',
+        'pointing',
         'screenshot_id',
         'x',
         'y',
@@ -426,6 +438,7 @@ class Annotation extends Model
         return [
             'element_references' => 'array',
             'ask' => 'array',
+            'pointing' => 'array',
             'x' => 'float',
             'y' => 'float',
             'area' => 'array',

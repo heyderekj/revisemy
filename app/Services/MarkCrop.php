@@ -44,7 +44,9 @@ class MarkCrop
 
         app(PdfReviewService::class)->ensurePageImage($shot);
         $focus = MarkFocus::forMark($mark);
-        $focus['line'] = $this->moveLine($mark, $focus['window']);
+        $css = $shot->cssSize();
+        $focus['line'] = $this->inBand(MarkAsk::line($mark->ask, $css), $focus['window']);
+        $focus['landing'] = $this->inBand(MarkAsk::landing($mark->ask, $css), $focus['window']);
         $disk = Storage::disk($shot->disk ?: ScreenshotStorage::diskName());
 
         $source = $this->fromShot($shot->path, (int) $shot->width * (int) $shot->height, $disk)
@@ -239,16 +241,15 @@ class MarkCrop
     }
 
     /**
-     * Where a moved part goes, inside the band, or null when that's elsewhere
-     * on the page.
+     * Where a part goes, or the one it should look like, inside the band, or
+     * null when that's elsewhere on the page.
      *
+     * @param  array{x: float, y: float, w: float, h: float}|null  $line
      * @param  array{x: float, y: float, w: float, h: float}  $window
      * @return array{x: float, y: float, w: float, h: float}|null
      */
-    protected function moveLine(Annotation $mark, array $window): ?array
+    protected function inBand(?array $line, array $window): ?array
     {
-        $line = MarkAsk::line($mark->ask, $mark->screenshot->cssSize());
-
         if ($line === null || $line['y'] < $window['y'] || $line['y'] + $line['h'] > $window['y'] + $window['h']) {
             return null;
         }
@@ -262,8 +263,9 @@ class MarkCrop
     }
 
     /**
-     * The mark as the person drew it: their box, or a dot where they clicked,
-     * and the line it moves to.
+     * The mark as the person drew it: their box, a dot where they clicked,
+     * the parts they picked or the lines they drew, and the other part or line
+     * it goes to.
      *
      * @param  array{overlay: ?array{x: float, y: float, w: float, h: float}, point: ?array{x: float, y: float}, line?: ?array{x: float, y: float, w: float, h: float}}  $focus
      */
@@ -282,8 +284,7 @@ class MarkCrop
             imagefilledrectangle($image, $x1 - $stroke + 2, $y1 - $stroke + 2, $x2 + $stroke - 2, $y2 + $stroke - 2, $key);
         }
 
-        if ($focus['overlay']) {
-            $o = $focus['overlay'];
+        $box = function (array $o, int $line, int $around) use ($image, $width, $stroke, $y) {
             $x1 = (int) round($o['x'] * $width);
             $y1 = $y($o['y']);
             $x2 = (int) round(($o['x'] + $o['w']) * $width);
@@ -292,11 +293,47 @@ class MarkCrop
 
             // Yellow on a light page is faint: a dark hairline either side keeps it readable.
             imagesetthickness($image, 1);
-            imagerectangle($image, $x1 - $edge, $y1 - $edge, $x2 + $edge, $y2 + $edge, $ink);
-            imagerectangle($image, $x1 + $edge, $y1 + $edge, $x2 - $edge, $y2 - $edge, $ink);
+            imagerectangle($image, $x1 - $edge, $y1 - $edge, $x2 + $edge, $y2 + $edge, $around);
+            imagerectangle($image, $x1 + $edge, $y1 + $edge, $x2 - $edge, $y2 - $edge, $around);
             imagesetthickness($image, $stroke);
-            imagerectangle($image, $x1, $y1, $x2, $y2, $key);
+            imagerectangle($image, $x1, $y1, $x2, $y2, $line);
             imagesetthickness($image, 1);
+        };
+
+        // The other part, in reverse: dark inside a yellow hairline.
+        if ($focus['landing'] ?? null) {
+            $box($focus['landing'], $ink, $key);
+        }
+
+        foreach ($focus['parts'] ?? [] as $part) {
+            $box($part, $key, $ink);
+            [$cx, $cy] = [(int) round(($part['x'] + $part['w']) * $width), $y($part['y'])];
+            imagefilledellipse($image, $cx, $cy, 26, 26, $ink);
+            imagestring($image, 5, $cx - 4, $cy - 8, (string) $part['n'], $key);
+        }
+
+        foreach ([[$stroke + 4, imagecolorallocate($image, 255, 255, 255)], [$stroke, $ink]] as [$thick, $colour]) {
+            foreach ($focus['strokes'] ?? [] as $points) {
+                foreach ($points as $at => $point) {
+                    [$px, $py] = [(int) round($point[0] * $width), $y($point[1])];
+                    imagefilledellipse($image, $px, $py, $thick, $thick, $colour);
+
+                    if ($at > 0) {
+                        imagesetthickness($image, $thick);
+                        imageline($image, (int) round($points[$at - 1][0] * $width), $y($points[$at - 1][1]), $px, $py, $colour);
+                    }
+                }
+            }
+        }
+
+        imagesetthickness($image, 1);
+
+        if (($focus['parts'] ?? []) !== [] || ($focus['strokes'] ?? []) !== []) {
+            return;
+        }
+
+        if ($focus['overlay']) {
+            $box($focus['overlay'], $key, $ink);
 
             return;
         }
