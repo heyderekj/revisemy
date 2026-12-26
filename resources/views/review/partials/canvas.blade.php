@@ -735,15 +735,18 @@
                 >
                     @if ($liveUrl || $multipleShots)
                         <div class="@container relative z-30 flex shrink-0 justify-center px-3 pt-1 md:px-6" data-canvas-toolbar>
-                            <div class="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-trough p-0.5 ring-1 ring-border/60"
+                            <div class="inline-flex min-w-0 items-center gap-2"
                                 role="group" aria-label="Preview controls">
+                                {{-- What you're looking at, then at which size: a track each, as in the header's Review and Board. --}}
+                                @if ($liveUrl || $sizeShots->isNotEmpty())
+                                <div class="inline-flex min-w-0 items-center gap-0.5 rounded-full bg-chip p-0.5">
                                 @if ($liveUrl)
                                     <div data-view-switch role="tablist" aria-label="View" class="hidden items-center gap-0.5 @min-[28rem]:flex">
                                         <button
                                             type="button"
                                             role="tab"
                                             class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
-                                            x-bind:class="! live && ! overview ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
+                                            x-bind:class="! live && ! overview ? 'bg-raised text-zinc-900 shadow-xs ring-1 ring-black/[0.06]' : 'text-zinc-600 hover:text-zinc-900'"
                                             x-bind:aria-selected="(! live && ! overview).toString()"
                                             x-on:click="overview = false; live && toggleLive()"
                                             title="The captured screenshot"
@@ -753,7 +756,7 @@
                                             role="tab"
                                             data-live-toggle
                                             class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
-                                            x-bind:class="live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
+                                            x-bind:class="live ? 'bg-raised text-zinc-900 shadow-xs ring-1 ring-black/[0.06]' : 'text-zinc-600 hover:text-zinc-900'"
                                             x-bind:aria-selected="live.toString()"
                                             x-on:click="overview = false; live || toggleLive()"
                                             title="The page’s code as captured: click a part to mark it"
@@ -762,7 +765,7 @@
                                     <div class="min-w-0 @min-[28rem]:hidden">
                                         <flux:dropdown position="bottom" align="start">
                                             <button type="button" aria-label="Preview mode"
-                                                class="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-zinc-800 transition-colors hover:bg-chip focus-visible:outline-key">
+                                                class="inline-flex h-10 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium text-zinc-800 md:h-7 transition-colors hover:bg-chip-hover focus-visible:outline-key">
                                                 <span x-text="live ? 'Page preview' : 'Screenshot'"></span>
                                                 <flux:icon.chevron-down variant="micro" class="size-3.5 shrink-0 text-muted-foreground" />
                                             </button>
@@ -775,25 +778,22 @@
                                 @endif
 
                                 @if ($sizeShots->isNotEmpty())
-                                    @if ($liveUrl)
-                                        <span class="h-4 w-px shrink-0 bg-border" aria-hidden="true"></span>
-                                    @endif
                                     <button type="button" data-all-sizes-toggle
-                                        class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors md:h-7 md:px-3"
-                                        x-bind:class="overview ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
+                                        class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors md:h-7 md:px-3"
+                                        x-bind:class="overview ? 'bg-raised text-zinc-900 shadow-xs ring-1 ring-black/[0.06]' : 'text-zinc-600 hover:text-zinc-900'"
                                         x-bind:aria-pressed="overview.toString()"
                                         x-on:click="if (live) toggleLive(); comparing = false; marking = false; cancelDraw(); overview = ! overview"
                                         title="Every size side by side"
                                         aria-label="All sizes"
                                     ><flux:icon.rectangle-group variant="micro" class="size-3.5" /><span class="hidden @min-[34rem]:inline">All sizes</span></button>
                                 @endif
+                                </div>
+                                @endif
 
                                 @if ($multipleShots)
-                                    @if ($liveUrl || $sizeShots->isNotEmpty())
-                                        <span class="h-4 w-px shrink-0 bg-border" aria-hidden="true"></span>
-                                    @endif
+                                    <div class="inline-flex min-w-0 items-center rounded-full bg-chip p-0.5" x-bind:class="overview && 'invisible'">
                                     <button type="button" aria-label="Previous screenshot"
-                                        class="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-chip disabled:opacity-30 md:hidden"
+                                        class="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-chip-hover disabled:opacity-30 md:hidden"
                                         @disabled($activeScreenshotIndex === 0)
                                         wire:loading.attr="disabled" wire:target="selectScreenshot"
                                         x-on:click="changeShot({{ $activeScreenshotIndex - 1 }})">
@@ -802,7 +802,7 @@
                                     <flux:dropdown position="bottom" align="end" class="min-w-0">
                                         <button type="button" data-shot-picker
                                             aria-label="{{ isset($shot->meta['viewport']) ? 'Viewport' : 'Screenshot' }}: {{ $shot->railLabel($activeScreenshotIndex) }}"
-                                            class="inline-flex h-10 max-w-full items-center gap-1 rounded-full px-1.5 md:px-2.5 text-sm font-medium text-zinc-800 transition-colors hover:bg-chip focus-visible:outline-key md:h-7 md:text-xs">
+                                            class="inline-flex h-10 max-w-full items-center gap-1 rounded-full px-1.5 md:px-2.5 text-sm font-medium text-zinc-800 transition-colors hover:bg-chip-hover focus-visible:outline-key md:h-7 md:text-xs">
                                             <span class="truncate">{{ $shot->railLabel($activeScreenshotIndex) }}</span>
                                             <flux:icon.chevron-down variant="micro" class="size-3.5 shrink-0 text-muted-foreground" />
                                         </button>
@@ -833,12 +833,13 @@
                                         </flux:menu>
                                     </flux:dropdown>
                                     <button type="button" aria-label="Next screenshot"
-                                        class="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-chip disabled:opacity-30 md:hidden"
+                                        class="inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-chip-hover disabled:opacity-30 md:hidden"
                                         @disabled($activeScreenshotIndex === $review->screenshots->count() - 1)
                                         wire:loading.attr="disabled" wire:target="selectScreenshot"
                                         x-on:click="changeShot({{ $activeScreenshotIndex + 1 }})">
                                         <flux:icon.chevron-right variant="micro" class="size-4" />
                                     </button>
+                                    </div>
                                 @endif
                             </div>
                         </div>
@@ -903,18 +904,21 @@
                     @endif
 
                     <div x-show="(!comparing || live) && !overview" @class([
-                        'relative flex min-h-0 flex-1 flex-col',
+                        '@container relative flex min-h-0 flex-1 flex-col',
                     ])>
                         {{-- Touch: put away while the feedback drawer is up, where it sat on the marks. Fingers pinch to zoom. --}}
-                        <div x-show="!live && ! placing() && @js(! $shot->captureFailed()) && ! (coarse && $store.rmPanel.open)" class="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex flex-wrap-reverse items-center gap-2 md:justify-center">
-                        <div data-zoom-controls class="pointer-events-auto flex items-center gap-0.5 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur">
+                        <div x-show="!live && ! placing() && @js(! $shot->captureFailed()) && ! (coarse && $store.rmPanel.open)" class="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex justify-center">
+                        {{-- One bar at md and up; on phones the tools sit on a row of their own above the zoom. --}}
+                        <div class="flex flex-wrap-reverse items-center gap-2 max-md:w-full md:pointer-events-auto md:gap-1 md:rounded-full md:bg-raised md:p-1 md:shadow-lg md:shadow-black/10 md:ring-1 md:ring-black/[0.08]">
+                        {{-- Phones: the room on its right is Mark and Cancel's, so the tools always take the row above. --}}
+                        <div data-zoom-controls class="pointer-events-auto flex items-center gap-0.5 max-md:mr-28 max-md:rounded-full max-md:bg-raised/95 max-md:p-0.5 max-md:shadow-md max-md:shadow-black/[0.06] max-md:ring-1 max-md:ring-black/[0.07] max-md:backdrop-blur">
                             <template x-if="elements">
                                 <div class="flex items-center">
                                     <button
                                         type="button"
                                         data-pick-toggle
                                         class="flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors md:h-7"
-                                        x-bind:class="pickOn ? 'bg-foreground text-background' : 'text-zinc-600 hover:bg-chip'"
+                                        x-bind:class="pickOn ? 'bg-chip text-foreground' : 'text-zinc-500 hover:bg-chip/60 hover:text-zinc-900'"
                                         x-bind:aria-pressed="pickOn.toString()"
                                         x-on:click="togglePick()"
                                         title="When on, a click marks the whole part of the page under it"
@@ -928,7 +932,7 @@
                                 x-on:click="zoomOut()"
                                 x-bind:disabled="zoom <= zoomMin"
                                 aria-label="Zoom out"
-                            >−</button>
+                            ><flux:icon.minus variant="micro" class="size-3.5" /></button>
                             <flux:dropdown position="top" align="center">
                                 <button
                                     type="button"
@@ -950,20 +954,16 @@
                                 x-on:click="zoomIn()"
                                 x-bind:disabled="zoom >= zoomMax"
                                 aria-label="Zoom in"
-                            >+</button>
+                            ><flux:icon.plus variant="micro" class="size-3.5" /></button>
                         </div>
                         @if ($review->isOpenForFeedback() && ($mode === 'owner' || $review->allowsGuestAccess()))
                             {{-- Touch: they come up with Mark, so they never crowd the shot. --}}
-                            <x-mark-tools x-show="! coarse || marking" class="pointer-events-auto rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] backdrop-blur max-md:order-last max-md:mx-auto md:order-first" />
+                            <x-mark-tools x-show="! coarse || marking" class="pointer-events-auto max-md:order-last max-md:rounded-full max-md:bg-raised/95 max-md:p-0.5 max-md:shadow-md max-md:shadow-black/[0.06] max-md:ring-1 max-md:ring-black/[0.07] max-md:backdrop-blur md:order-first md:border-r md:border-border md:pr-1" />
                         @endif
+                        </div>
                         </div>
 
                         @if ($review->isOpenForFeedback() && ($mode === 'owner' || $review->allowsGuestAccess()))
-                            @if ($this->activeMarks->isEmpty() && $this->openGuestSuggestions->isEmpty())
-                                <p x-show="! coarse && ! live" class="pointer-events-none absolute bottom-4 left-4 z-20 hidden text-xs text-muted-foreground xl:block">
-                                    {{ $mode === 'guest' ? 'Click the preview to suggest a change' : 'Click the preview to leave a mark' }}
-                                </p>
-                            @endif
                             {{-- Move it: the note is out of the way until the person has pointed. --}}
                             <div data-placing-hint x-show="placing()" x-cloak x-transition.opacity.duration.120ms
                                 class="absolute inset-x-3 bottom-4 z-40 mx-auto flex w-fit items-center gap-1 rounded-full bg-foreground py-1 pr-1 pl-4 text-sm font-medium text-background shadow-md">
@@ -1019,7 +1019,7 @@
                             x-show="live"
                             x-ref="liveViewport"
                             data-live-view
-                            class="absolute inset-0 z-20 overflow-auto overscroll-contain bg-well px-3 pt-3 pb-20 md:px-6"
+                            class="absolute inset-0 z-20 overflow-auto overscroll-contain bg-well px-3 pt-3 pb-20 md:pl-6 md:pr-[calc(1.5rem-var(--rm-bar,0px))] md:[scrollbar-gutter:stable]"
                         >
                             <p x-ref="snapshotNotice" class="mx-auto mb-2 max-w-full text-xs text-muted-foreground" x-bind:style="'width:' + (liveWidth * liveScale) + 'px'">
                                 @if ($previewSource === 'separate_load')
@@ -1056,7 +1056,7 @@
                         data-shot-scroller
                         @if ($shot->captureFailed()) hidden @endif
                         {{-- On phones an open note or mark covers the bottom, so there is room to scroll the last part above it. --}}
-                        class="relative min-h-0 flex-1 overflow-auto overscroll-contain px-3 pt-3 {{ $pendingX !== null || $openMarkId ? 'pb-[70svh] md:pb-20' : 'pb-20' }} md:px-6 md:pt-4"
+                        class="relative min-h-0 flex-1 overflow-auto overscroll-contain px-3 pt-3 {{ $pendingX !== null || $openMarkId ? 'pb-[70svh] md:pb-20' : 'pb-20' }} md:pl-6 md:pr-[calc(1.5rem-var(--rm-bar,0px))] md:[scrollbar-gutter:stable] md:pt-4"
                         x-bind:class="{
                             '[touch-action:none]': marking,
                             '[touch-action:pan-x_pan-y]': ! marking,
@@ -1530,7 +1530,7 @@
                     x-bind:style="panelStyle"
                     {{-- Out of the way of the corner being pulled. --}}
                     x-bind:class="pulling && 'md:opacity-0'"
-                    class="rm-note-composer pointer-events-auto fixed inset-x-0 bottom-0 z-50 max-h-[min(78svh,34rem)] overflow-y-auto rounded-t-2xl bg-lift p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-3.5 shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:rounded-2xl md:p-3.5 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
+                    class="rm-note-composer pointer-events-auto fixed inset-x-0 bottom-0 z-50 max-h-[min(78svh,34rem)] overflow-y-auto rounded-t-2xl bg-lift p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-3.5 shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:inset-x-auto md:bottom-auto md:w-[min(24rem,calc(100vw-1rem))] md:rounded-2xl md:p-3.5 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
                     role="dialog"
                     aria-label="{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}"
                     x-on:keydown.escape.window="$store.rmFocus.placing ? $store.rmFocus.placing = false : $wire.cancelPin()"
@@ -1565,7 +1565,7 @@
                             wire:click="cancelPin"
                             aria-label="Close note"
                         >
-                            <flux:icon.x-mark class="size-4" />
+                            <flux:icon.x-mark variant="micro" class="size-4" />
                         </button>
                     </div>
                     <div class="space-y-3">
@@ -1641,7 +1641,7 @@
                             <flux:button size="sm" variant="primary" x-on:click="$wire.savePin(example)" title="Or press Enter" class="shrink-0 !rounded-full max-md:!h-11">{{ $mode === 'guest' ? 'Suggest' : 'Save mark' }}</flux:button>
                         </div>
                         @if ($pendingTarget && ! $pendingPointing)
-                            <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" class="max-md:hidden" />
+                            <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" quiet class="!mt-2 max-md:hidden" />
                         @endif
                     </div>
                 </div>

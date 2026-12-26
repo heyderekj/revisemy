@@ -98,7 +98,7 @@
         x-bind:class="{ 'max-lg:hidden': ! $store.rmPanel.open }"
         x-bind:style="$store.rmPanel.full && $store.rmPanel.compact() ? 'height: 100svh' : ''"
     >
-        <div class="flex shrink-0 border-b border-border px-4" role="tablist" aria-label="Feedback type" x-on:keydown="tabKeys($event)">
+        <div class="flex shrink-0 gap-5 border-b border-border px-4" role="tablist" aria-label="Feedback type" x-on:keydown="tabKeys($event)">
             @foreach (['marks' => [$mode === 'owner' ? 'My marks' : 'Owner marks', $rows->count()], 'hints' => [$mode === 'owner' ? 'Hints' : 'Suggestions', $hintCount + collect($problems)->whereNull('mark')->count()], 'brief' => ['Brief', null]] as $name => [$label, $count])
                 <button
                     type="button"
@@ -110,7 +110,7 @@
                     x-bind:aria-selected="(tab === @js($name)).toString()"
                     x-bind:tabindex="tab === @js($name) ? 0 : -1"
                     x-on:click="selectTab(@js($name))"
-                    class="-mb-px flex min-h-10 flex-1 items-center justify-center gap-2 border-b-2 border-transparent px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key aria-selected:border-foreground aria-selected:text-foreground"
+                    class="-mb-px flex min-h-10 items-center gap-1.5 border-b-2 border-transparent text-sm whitespace-nowrap font-medium text-muted-foreground hover:text-foreground focus-visible:rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key aria-selected:border-foreground aria-selected:text-foreground"
                 >
                     {{ $label }}
                     @if ($count !== null)
@@ -120,7 +120,7 @@
             @endforeach
         </div>
 
-        <div x-ref="feedbackList" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 [scroll-padding-block:0.75rem]">
+        <div x-ref="feedbackList" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 [scroll-padding-block:0.75rem] lg:pr-[calc(1rem-var(--rm-bar,0px))] lg:[scrollbar-gutter:stable]">
             <section id="feedback-marks" role="tabpanel" aria-labelledby="feedback-tab-marks" tabindex="0" data-panel="marks" x-show="tab === 'marks'">
                 {{-- Guests who said they were done with the guest link. --}}
                 @foreach (array_slice($this->guestFinishes(), 0, 3) as $finish)

@@ -4,7 +4,7 @@
         </header>
     @else
     <header class="relative z-40 shrink-0 bg-well">
-        <div class="flex items-center gap-2 px-3 py-1.5 sm:gap-3 md:pr-3 md:pl-6">
+        <div class="flex items-center gap-2 px-3 py-1.5 sm:gap-3 md:pr-2 md:pl-6">
             <div class="flex shrink-0 items-center gap-1">
                 <a href="/" class="inline-flex shrink-0 items-center hover:opacity-90" aria-label="ReviseMy home">
                     <x-revisemy-logo size="sm" />
@@ -60,6 +60,7 @@
                     $domain = $review->sourceKind() === \App\Models\Review::SOURCE_URL ? $review->sourceDomain() : null;
                     $source = $domain ?: $review->sourceKindLabel();
                     $siteUrl = $domain && preg_match('#^https?://#i', $review->page_url ?? '') ? $review->page_url : null;
+                    $titled = $domain && strcasecmp(trim($review->title), $domain) === 0;
                     $capture = $this->activeScreenshot;
                     $captureStatus = $capture?->captureQuality()['status'] ?? null;
                     $captureState = $review->screenshots->count() === 1 ? ($capture?->meta['state'] ?? null) : null;
@@ -67,14 +68,12 @@
                         'failed' => 'Capture failed',
                         'partial' => 'Partial capture',
                         'unverified' => 'Capture unverified',
-                        'ready' => 'Capture ready',
                         default => null,
                     };
                     $captureIcon = match ($captureStatus) {
                         'failed' => 'x-circle',
                         'partial' => 'exclamation-triangle',
-                        'unverified' => 'question-mark-circle',
-                        default => 'check',
+                        default => 'question-mark-circle',
                     };
                 @endphp
                 <div class="flex min-w-0 items-center gap-2.5 whitespace-nowrap text-xs leading-4 text-muted-foreground">
@@ -108,9 +107,9 @@
                     @if ($siteUrl)
                         {{-- Phones drop it when the title already names the site, so the status keeps its words. --}}
                         <a href="{{ $siteUrl }}" target="_blank" rel="noopener noreferrer"
-                            class="group {{ strcasecmp(trim($review->title), $domain) === 0 ? 'max-sm:hidden' : '' }} inline-flex min-w-0 items-center gap-0.5 rounded transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-key"
+                            class="group {{ $titled ? 'max-sm:hidden' : '' }} inline-flex min-w-0 items-center gap-0.5 rounded transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-key"
                             aria-label="Open live site: {{ $domain }}" title="Open {{ $review->page_url }}">
-                            <span class="truncate">{{ $domain }}</span>
+                            <span class="truncate">{{ $titled ? 'Open site' : $domain }}</span>
                             <flux:icon.arrow-up-right variant="micro" class="size-3 shrink-0 opacity-60 group-hover:opacity-100" />
                         </a>
                     @else
@@ -119,6 +118,7 @@
                     @if ($captureState)
                         <span class="min-w-0 truncate" title="{{ $captureState }}">{{ $captureState }}</span>
                     @endif
+                    {{-- Only when something's off: a capture that worked says nothing. --}}
                     @if ($captureLabel)
                         <span data-capture-status role="status" title="{{ $captureLabel }}" @class([
                             'inline-flex shrink-0',

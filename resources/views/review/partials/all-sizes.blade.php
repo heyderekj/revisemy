@@ -1,6 +1,6 @@
 {{-- Every size of this page side by side, with its marks and the ones made on
      another size that cover the same part. Click a size to mark it up. --}}
-<div class="min-h-0 flex-1 overflow-auto overscroll-contain px-3 pt-3 pb-20 md:px-6" data-all-sizes x-show="overview" x-cloak x-on:keydown.escape.window="overview = false"
+<div class="min-h-0 flex-1 overflow-auto overscroll-contain px-3 pt-3 pb-20 md:pl-6 md:pr-[calc(1.5rem-var(--rm-bar,0px))] md:[scrollbar-gutter:stable]" data-all-sizes x-show="overview" x-cloak x-on:keydown.escape.window="overview = false"
     x-data="{ seen: [], init() { try { this.seen = JSON.parse(localStorage.getItem('rm-seen-{{ $review->public_id }}')) || []; } catch (e) {} } }">
     <div class="mx-auto flex w-max min-w-full items-start justify-center gap-4 md:w-auto md:gap-6">
         @foreach ($sizeShots as $sizeShot)

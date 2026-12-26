@@ -242,7 +242,7 @@ class CaptureQualityTest extends TestCase
             ->assertJsonPath('screenshots.1.capture_quality.status', 'partial');
 
         Livewire::test('review-page', ['token' => $review->token])
-            ->assertSee('Capture ready')
+            ->assertDontSee('data-capture-status', false)
             ->call('selectScreenshot', 1)
             ->assertSee('Partial capture')
             ->assertSee('Images did not load (1).');

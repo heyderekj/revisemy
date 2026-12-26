@@ -90,7 +90,7 @@
             x-ref="panel"
             x-bind:style="panelStyle"
             x-on:click.outside="if (! mobile() && ! $event.target.closest('[data-modal=feedback-requests]')) close()"
-            class="pointer-events-auto fixed inset-x-0 bottom-0 flex max-h-[min(68svh,36rem)] flex-col overflow-hidden rounded-t-2xl bg-lift shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:max-h-[min(70svh,40rem)] md:rounded-2xl md:pb-0 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
+            class="pointer-events-auto fixed inset-x-0 bottom-0 flex max-h-[min(68svh,36rem)] flex-col overflow-hidden rounded-t-2xl bg-lift shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-auto md:w-[min(24rem,calc(100vw-1rem))] md:max-h-[min(70svh,40rem)] md:rounded-2xl md:pb-0 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
             role="dialog"
             aria-label="Mark M{{ $open->number }}"
         >
@@ -106,17 +106,19 @@
                         <span class="rounded-md bg-chip px-1.5 py-0.5 text-[11px] font-medium text-zinc-600">{{ $open->sourceLabel() }}</span>
                     @endif
                 </div>
-                <div class="flex shrink-0 items-center gap-1">
+                <div class="-mr-1.5 flex shrink-0 items-center md:gap-0.5">
                     @if ($review->isOpenForFeedback() && $mode === 'owner')
-                        <button type="button" class="h-9 rounded-md px-2 text-xs text-zinc-400 transition-colors hover:text-zinc-900 md:h-7" wire:click="deletePin({{ $open->id }})">Remove</button>
+                        <button type="button" class="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-problem-ink md:size-7" wire:click="deletePin({{ $open->id }})" aria-label="Remove" title="Remove">
+                            <flux:icon.trash variant="micro" class="size-4" />
+                        </button>
                     @endif
                     <button
                         type="button"
-                        class="flex size-11 items-center justify-center rounded-md text-muted-foreground transition hover:bg-chip hover:text-foreground md:size-7"
+                        class="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-foreground md:size-7"
                         x-on:click="close()"
                         aria-label="Close mark"
                     >
-                        <flux:icon.x-mark class="size-4" />
+                        <flux:icon.x-mark variant="micro" class="size-4" />
                     </button>
                 </div>
             </div>
@@ -126,7 +128,7 @@
                 <x-mark-timeline :mark="$open" :owner-view="$mode === 'owner'" :can-react="$review->allowsComments()" class="mt-4" wire:key="popover-timeline-{{ $open->id }}-{{ $open->updated_at?->timestamp }}" />
             </div>
 
-            <div class="shrink-0 border-t border-border px-4 pb-2 md:px-3.5 md:pt-1 md:pb-3">
+            <div class="shrink-0 border-t border-border px-4 pb-2 md:px-3.5 md:pb-3.5">
                 @if ($mode === 'owner' && $review->allowsComments())
                     <x-mark-question :mark="$open" class="py-2" />
                 @endif
