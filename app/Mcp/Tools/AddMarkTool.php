@@ -13,6 +13,7 @@ use App\Support\MarkAsk;
 use App\Support\MarkPointing;
 use App\Support\NormalizedArea;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Arr;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -78,6 +79,9 @@ class AddMarkTool extends Tool
             'parts' => 'nullable|array|max:'.MarkPointing::MAX_PARTS,
             'parts.*' => 'integer|min:0',
             'strokes' => 'nullable|array|max:'.MarkPointing::MAX_STROKES,
+            'words' => 'nullable|array|size:4',
+            'words.*' => 'integer|min:0',
+            'whole_page' => 'nullable|boolean',
             'element_references' => 'sometimes|array|max:'.ElementTarget::MAX_REFERENCES,
             'element_references.*' => 'regex:/^\d+(?::[A-Za-z ]{1,24})?$/D',
         ]);
@@ -105,6 +109,9 @@ class AddMarkTool extends Tool
         $strokes = MarkPointing::strokes($data['strokes'] ?? null);
         $parts = $strokes === [] ? MarkPointing::parts($screenshot, array_map('intval', $data['parts'] ?? [])) : [];
 
+        $words = isset($data['words']) ? MarkPointing::words($screenshot, array_map('intval', $data['words'])) : null;
+        $whole = (bool) ($data['whole_page'] ?? false);
+
         $ask = $data['severity'] === Annotation::SEVERITY_KEEP ? null : MarkAsk::make(
             $data['ask'] ?? null,
             $screenshot,
@@ -124,21 +131,26 @@ class AddMarkTool extends Tool
             $screenshot,
             (float) $data['x'],
             (float) $data['y'],
-            isset($data['area']) ? [
+            $words ? MarkPointing::around($words['rects']) : (isset($data['area']) && ! $whole ? [
                 'x' => (float) $data['area']['x'],
                 'y' => (float) $data['area']['y'],
                 'w' => (float) $data['area']['w'],
                 'h' => (float) $data['area']['h'],
-            ] : null,
+            ] : null),
             $data['severity'],
             $body,
             [
                 'source' => Annotation::SOURCE_HUMAN,
                 'element' => isset($data['element']) ? (int) $data['element'] : ($data['selector'] ?? null),
-                'snap' => (bool) ($data['snap'] ?? true),
+                'snap' => ! $whole && ($data['snap'] ?? true),
+                ...($words ? ['target' => $words['target']] : []),
                 'element_references' => ElementTarget::references($screenshot, $data['element_references'] ?? []),
                 'ask' => $ask,
-                'pointing' => array_filter(['strokes' => $strokes, 'parts' => $strokes === [] ? $parts : MarkPointing::under($screenshot, $strokes)]),
+                'pointing' => match (true) {
+                    $whole => ['whole' => true],
+                    $words !== null => ['words' => Arr::only($words, ['quote', 'rects'])],
+                    default => array_filter(['strokes' => $strokes, 'parts' => $strokes === [] ? $parts : MarkPointing::under($screenshot, $strokes)]),
+                },
             ],
         );
 
@@ -166,6 +178,8 @@ class AddMarkTool extends Tool
             'scale' => $schema->integer()->description('For ask bigger or smaller: the size it should be, in percent of now'),
             'parts' => $schema->array()->items($schema->integer())->description('Indexes of every element, in order, when the mark is on several'),
             'strokes' => $schema->array()->description('Lines drawn by hand: each a list of [x, y] points (0–1)'),
+            'words' => $schema->array()->items($schema->integer())->description('The words pointed at, as [line, word, line, word] in the shot\'s list'),
+            'whole_page' => $schema->boolean()->description('True when the note is about the whole page, not one place'),
             'element' => $schema->integer()->description('Optional index of the element the person picked, from get_shot_elements; the mark snaps to its box'),
             'selector' => $schema->string()->description('Optional selector of the picked element, when there is no index'),
             'snap' => $schema->boolean()->description('False keeps the mark free of any element (default true)'),

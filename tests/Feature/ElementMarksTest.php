@@ -47,6 +47,11 @@ class ElementMarksTest extends TestCase
                 ['selector' => '#hero > h1', 'tag' => 'h1', 'kind' => 'Heading', 'text' => 'Plans for every team', 'box' => ['x' => 100, 'y' => 100, 'w' => 400, 'h' => 48], 'parent' => 0, 'styles' => ['fs' => 40, 'fw' => 700]],
                 ['selector' => '#buy', 'tag' => 'a', 'kind' => 'Button', 'text' => 'Buy now', 'role' => 'link', 'box' => ['x' => 100, 'y' => 200, 'w' => 200, 'h' => 60], 'parent' => 0, 'styles' => ['fs' => 18, 'c' => '#ffffff', 'bg' => '#2563eb', 'p' => [18, 32, 18, 32], 'r' => 10]],
             ],
+            'lines' => [
+                [1, 100, 24, [100, 90, 200, 50], 'Plans for'],
+                [1, 124, 24, [100, 90, 200, 90], 'every team'],
+                [2, 218, 24, [130, 40, 175, 35], 'Buy now'],
+            ],
         ];
     }
 
@@ -344,6 +349,74 @@ class ElementMarksTest extends TestCase
         $image = imagecreatefromstring($crop['jpeg']);
         $dark = imagecolorsforindex($image, imagecolorat($image, (int) (0.3 * $crop['width']), (int) (0.4 * 800 / 1200 * $crop['width'])));
         $this->assertLessThan(90, $dark['red']);
+    }
+
+    public function test_words_in_a_part_can_be_pointed_at(): void
+    {
+        [, $review] = $this->setUpReview();
+
+        $page = Livewire::test('review-page', ['token' => $review->share_token])
+            ->set('guestName', 'Sam')
+            // Two different texts, words that aren't there, and backwards: nothing opens.
+            ->call('startWords', [0, 0, 2, 0])
+            ->call('startWords', [0, 0, 1, 7])
+            ->call('startWords', [1, 0, 0, 0])
+            ->assertSet('pendingX', null)
+            ->call('startWords', [0, 1, 1, 0])
+            ->assertSee('for every')
+            ->set('draftBody', 'Say who it is for.')
+            ->call('savePin')
+            ->assertHasNoErrors();
+
+        $owner = Livewire::test('review-page', ['token' => $review->token])->call('acceptFinding', Finding::query()->sole()->id);
+        $pin = $review->fresh()->toAgentPayload()['screenshots'][0]['pins'][0];
+
+        $this->assertSame('for every', $pin['words']['quote']);
+        $this->assertCount(2, $pin['words']['rects']);
+        $this->assertEqualsWithDelta(200 / 1200, $pin['words']['rects'][0]['x'], 0.001);
+        $this->assertSame('#hero > h1', $pin['element']['selector']);
+        $this->assertSame('words', $pin['element']['via']);
+        // The mark is the words, not the whole heading.
+        $this->assertEqualsWithDelta(150 / 1200, $pin['area']['w'], 0.001);
+        $this->assertStringContainsString('- About these words: "for every"', $owner->instance()->markBrief());
+        $this->assertNotNull(app(MarkCrop::class)->for(Annotation::query()->sole()));
+    }
+
+    public function test_a_note_on_the_whole_page_has_no_place(): void
+    {
+        [, $review, $token] = $this->setUpReview();
+
+        Livewire::test('review-page', ['token' => $review->share_token])
+            ->set('guestName', 'Sam')
+            ->call('startWholePage')
+            ->set('draftBody', 'Feels crowded.')
+            ->call('savePin')
+            ->assertHasNoErrors();
+
+        $finding = Finding::query()->sole();
+        $this->assertNull($finding->x);
+        $owner = Livewire::test('review-page', ['token' => $review->token])->call('acceptFinding', $finding->id)->assertSee('Whole page');
+
+        $pin = $review->fresh()->toAgentPayload()['screenshots'][0]['pins'][0];
+        $this->assertTrue($pin['whole_page']);
+        $this->assertNull($pin['area']);
+        $this->assertNull($pin['element']);
+        $this->assertStringContainsString('- Where: the whole page', $owner->instance()->markBrief());
+    }
+
+    public function test_add_mark_takes_words_and_the_whole_page(): void
+    {
+        [$user, $review] = $this->setUpReview();
+        $mark = ['review_id' => $review->public_id, 'screenshot_id' => $review->screenshots()->value('id'), 'severity' => 'must-fix', 'x' => 0.5, 'y' => 0];
+
+        ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, $mark + ['body' => 'Shorter.', 'words' => [0, 0, 0, 1]])->assertHasNoErrors();
+        ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, $mark + ['body' => 'Calmer.', 'whole_page' => true])->assertHasNoErrors();
+
+        [$words, $whole] = Annotation::query()->orderBy('number')->get()->all();
+        $this->assertSame('Plans for', $words->pointing['words']['quote']);
+        $this->assertSame('#hero > h1', $words->target['selector']);
+        $this->assertSame(['whole' => true], $whole->pointing);
+        $this->assertNull($whole->target);
     }
 
     public function test_a_size_that_was_pulled_only_goes_with_the_ask_it_fits(): void

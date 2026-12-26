@@ -309,3 +309,29 @@ test('the inline review points at several parts, matches one to another and keep
         expect.arrayContaining([['align', 2, undefined], ['match', undefined, undefined], [undefined, 2, true]]),
     );
 });
+
+test('the inline review points at words, and at the whole page', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline words', { elements: true });
+    const pins = async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+    const note = newer.getByRole('textbox', { name: 'Mark note' });
+    const at = async (x: number, y: number) => {
+        await newer.locator('[x-ref="overlay"]').scrollIntoViewIfNeeded();
+        const box = (await newer.locator('[x-ref="overlay"]').boundingBox())!;
+        return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
+    };
+
+    await page.mouse.move(...(await at(225, 124)));
+    await page.mouse.down();
+    await page.mouse.move(...(await at(330, 126)), { steps: 4 });
+    await page.mouse.up();
+    await expect(newer.locator('[data-pending-words]')).toContainText('for every');
+    await note.fill('Say who it is for.');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+    await expect.poll(async () => (await pins()).map((pin: any) => pin.words?.quote)).toContain('for every');
+
+    await newer.locator('[data-tool=page]').click();
+    await expect(newer.locator('[data-pending-words]')).toContainText('Whole page');
+    await note.fill('Feels crowded.');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+    await expect.poll(async () => (await pins()).map((pin: any) => pin.whole_page)).toContain(true);
+});

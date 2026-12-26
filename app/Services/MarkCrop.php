@@ -264,7 +264,7 @@ class MarkCrop
 
     /**
      * The mark as the person drew it: their box, a dot where they clicked,
-     * the parts they picked or the lines they drew, and the other part or line
+     * the parts or words they picked or the lines they drew, and the other part or line
      * it goes to.
      *
      * @param  array{overlay: ?array{x: float, y: float, w: float, h: float}, point: ?array{x: float, y: float}, line?: ?array{x: float, y: float, w: float, h: float}}  $focus
@@ -305,6 +305,10 @@ class MarkCrop
             $box($focus['landing'], $ink, $key);
         }
 
+        foreach ($focus['words'] ?? [] as $line) {
+            $box($line, $key, $ink);
+        }
+
         foreach ($focus['parts'] ?? [] as $part) {
             $box($part, $key, $ink);
             [$cx, $cy] = [(int) round(($part['x'] + $part['w']) * $width), $y($part['y'])];
@@ -328,7 +332,7 @@ class MarkCrop
 
         imagesetthickness($image, 1);
 
-        if (($focus['parts'] ?? []) !== [] || ($focus['strokes'] ?? []) !== []) {
+        if (array_filter([$focus['parts'] ?? [], $focus['strokes'] ?? [], $focus['words'] ?? []])) {
             return;
         }
 

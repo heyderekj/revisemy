@@ -60,6 +60,10 @@ export const FIXTURE_ELEMENTS = {
         { selector: '#buy', tag: 'a', kind: 'Button', text: 'Buy now', role: 'link', box: { x: 100, y: 200, w: 200, h: 60 }, parent: 0, styles: { fs: 18, lh: 24, fw: 600, ff: 'Inter', c: '#ffffff', bg: '#2563eb', p: [18, 32, 18, 32], r: 10 } },
         { selector: '#buy > span', tag: 'span', kind: 'Text', text: 'Buy now', box: { x: 130, y: 218, w: 80, h: 24 }, parent: 2, styles: { fs: 18, fw: 600, c: '#ffffff' } },
     ],
+    lines: [
+        [1, 100, 48, [100, 100, 210, 60, 280, 100, 390, 100], 'Plans for every team'],
+        [2, 218, 24, [130, 38, 172, 38], 'Buy now'],
+    ],
 };
 
 export async function seedReview(title = 'Pricing page', { elements = false, shots = 1 }: { elements?: boolean; shots?: number } = {}): Promise<Seeded> {

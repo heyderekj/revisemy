@@ -84,6 +84,59 @@
         return best;
     }
 
+    /**
+     * The word nearest (nx, ny), as [line, word], or null when none is close.
+     * `owner` keeps to one element's words, however far off the pointer is
+     * inside its box.
+     */
+    function wordAt(list, nx, ny, owner = null) {
+        const [x, y] = [nx * list.w, ny * list.h];
+        let best = null;
+        let bestGap = owner === null ? 3 : 28;
+        (list.l || []).forEach(([element, top, height, spans], line) => {
+            if (owner !== null && element !== owner) {
+                return;
+            }
+            const up = Math.max(top - y, y - top - height, 0);
+            for (let i = 0; i < spans.length; i += 2) {
+                const gap = up * 4 + Math.max(spans[i] - x, x - spans[i] - spans[i + 1], 0) * (owner === null ? 1 : 0.1);
+                if (up <= bestGap && gap <= bestGap * (owner === null ? 1 : 8) && (best === null || gap < best.gap)) {
+                    best = { at: [line, i / 2], gap };
+                }
+            }
+        });
+        return best && best.at;
+    }
+
+    /**
+     * The words from the one at (ax, ay) to the one at (bx, by), when both are
+     * in the same text: what they say, and a box for each line. Null means the
+     * drag is a box, not a run of words.
+     */
+    function words(list, ax, ay, bx, by) {
+        const from = list && list.l ? wordAt(list, ax, ay) : null;
+        const owner = from && list.l[from[0]][0];
+        const to = from && wordAt(list, bx, by, owner);
+        if (! to) {
+            return null;
+        }
+        const [first, last] = from[0] < to[0] || (from[0] === to[0] && from[1] <= to[1]) ? [from, to] : [to, from];
+        const quote = [];
+        const rects = [];
+        for (let line = first[0]; line <= last[0]; line++) {
+            const [element, y, h, spans, text] = list.l[line];
+            if (element !== owner) {
+                continue;
+            }
+            const start = line === first[0] ? first[1] : 0;
+            const end = line === last[0] ? last[1] : spans.length / 2 - 1;
+            const x = spans[start * 2];
+            quote.push(...text.split(' ').slice(start, end + 1));
+            rects.push({ x: x / list.w, y: y / list.h, w: (spans[end * 2] + spans[end * 2 + 1] - x) / list.w, h: h / list.h });
+        }
+        return { at: [...first, ...last], element: owner, quote: quote.join(' '), rects };
+    }
+
     /** The element's box as shares of the image. */
     function box(list, index) {
         const [, x, y, w, h] = list.e[index];
@@ -263,5 +316,5 @@
 
     window.rmBoxStyle = (b) => `left:${b.x * 100}%;top:${b.y * 100}%;width:${b.w * 100}%;height:${b.h * 100}%`;
 
-    window.rmPick = { load, at, box, drop, arrow, ink, trim, scaled, scaleTo, name, label, kind: kindOf };
+    window.rmPick = { load, at, box, words, drop, arrow, ink, trim, scaled, scaleTo, name, label, kind: kindOf };
 })();

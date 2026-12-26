@@ -261,7 +261,7 @@
                                     <div>
                                         <x-mark-drawing source="pinDrawing(pin)" size="moveSize()" on="activePin?.id === pin.id" />
                                         <div class="pointer-events-none absolute rounded-md border-2 border-key/80 bg-key/10"
-                                            x-show="pin.area && !pin.parts && !pin.drawn"
+                                            x-show="pin.area && !pin.parts && !pin.drawn && !pin.words"
                                             :class="{ 'opacity-50': isSettled(pin) }" :style="pin.area ? rectStyle(pin.area) : ''"></div>
                                         <button type="button"
                                             class="pointer-events-auto absolute z-10 flex h-7 min-w-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full px-1 text-xs font-semibold shadow-lg ring-2 ring-white transition before:absolute before:-inset-2 before:content-['']"
@@ -292,9 +292,9 @@
 
                                 {{-- draft rectangle / pending composer pin (dashed key, like the page) --}}
                                 <div class="pointer-events-none absolute z-[15] rounded-md border-2 border-dashed border-key bg-key/15"
-                                    x-show="draft.drawing && draft.w > 0.01" :style="draftRectStyle()"></div>
+                                    x-show="draft.drawing && !words && draft.w > 0.01" :style="draftRectStyle()"></div>
                                 <div class="pointer-events-none absolute z-[18] rounded-md border-2 border-dashed border-key bg-key/15"
-                                    x-show="composer.open && composer.area" :style="composer.area ? rectStyle(composer.area) : ''"><span class="rm-strike absolute inset-0 rounded-sm" x-show="composer.ask === 'remove' && !placing && !composer.parts.length"></span></div>
+                                    x-show="composer.open && composer.area && !composer.words" :style="composer.area ? rectStyle(composer.area) : ''"><span class="rm-strike absolute inset-0 rounded-sm" x-show="composer.ask === 'remove' && !placing && !composer.parts.length"></span></div>
                                 {{-- What the note being written shows: its other parts, drawn lines, and where the part goes (as on the page) --}}
                                 <x-mark-drawing source="composerDrawing()" size="moveSize()" class="z-[19]" />
                                 <div data-drop-line aria-hidden="true" class="pointer-events-none absolute z-[22] ring-2 ring-white"
@@ -304,7 +304,8 @@
                                         x-text="drop ? placeLabel(drop).charAt(0).toUpperCase() + placeLabel(drop).slice(1) : ''"></span>
                                 </div>
                                 <div class="pointer-events-none absolute z-20 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-accent text-xs font-semibold text-ink shadow-lg ring-2 ring-white"
-                                    x-show="composer.open && !composer.area" :style="pinStyle(composer)">+</div>
+                                    x-show="composer.open && !composer.area && !composer.whole" :style="pinStyle(composer)">+</div>
+                                <div class="pointer-events-none absolute inset-0 z-[18] rounded-lg border-2 border-dashed border-key" x-show="composer.open && composer.whole" data-pending-whole></div>
                                 {{-- Pull the corner to the size you mean, or use the arrow keys (as on the page) --}}
                                 <button type="button" data-size-handle x-show="canPull()" x-cloak aria-label="Pull to the size you mean"
                                     class="pointer-events-auto absolute z-[23] flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize touch-none items-center justify-center"
@@ -355,6 +356,10 @@
                         <p class="mb-2 truncate text-xs text-muted-foreground" x-show="composer.parts.length || composer.strokes.length" data-pending-parts>
                             <span class="font-semibold text-zinc-700" x-text="composer.strokes.length ? 'Drawing' : composer.parts.length + ' parts'"></span>
                             <span x-text="partKinds()"></span>
+                        </p>
+                        <p class="mb-2 truncate text-xs text-muted-foreground" x-show="composer.words || composer.whole" data-pending-words>
+                            <span class="font-semibold text-zinc-700" x-text="composer.whole ? 'Whole page' : 'Words'"></span>
+                            <span x-text="composer.words?.quote"></span>
                         </p>
                         <div class="mb-2 flex items-center gap-1" x-show="composer.target && !composer.parts.length" data-pending-element>
                             @include('mcp.partials.element-chip', ['source' => 'composer.target', 'class' => 'min-w-0 flex-1', 'quiet' => true])
@@ -850,6 +855,8 @@
             tool: 'point',
             picked: [],
             strokes: [],
+            // The words a drag has gone across so far (rmPick.words).
+            words: null,
             stroke: null,
             pulling: false,
             // The press that picked the part ends in a click, which isn't the one that says where it goes.
@@ -1306,6 +1313,11 @@
             },
 
             pinStyle(p) {
+                // Notes on the whole page sit in its corner, side by side.
+                if (p?.whole_page) {
+                    const at = (this.activeShot()?.pins || []).filter((pin) => pin.whole_page).findIndex((pin) => pin.id === p.id);
+                    return `left:${24 + Math.max(0, at) * 36}px; top:22px;`;
+                }
                 if (! p || ! Number.isFinite(Number(p.x)) || ! Number.isFinite(Number(p.y))) return '';
                 return `left:${p.x * 100}%; top:${p.y * 100}%;`;
             },
@@ -1386,12 +1398,26 @@
                 this.draft.x = p.x; this.draft.y = p.y;
                 this.draft.w = Math.abs(p.x - this.draft.x0);
                 this.draft.h = Math.abs(p.y - this.draft.y0);
+                this.words = this.wordsTo(p, e);
+            },
+            // A drag from one word to another in the same text points at the words, not a box.
+            wordsTo(p, e) {
+                const list = this.elementsFor(this.activeShot());
+                return this.tool === 'point' && this.pickOn && list && !e.shiftKey && !e.altKey && window.rmPick
+                    && Math.abs(p.x - this.draft.x0) * this.$refs.overlay.getBoundingClientRect().width >= 12
+                    ? window.rmPick.words(list, this.draft.x0, this.draft.y0, p.x, p.y)
+                    : null;
             },
             endDraw(e) {
                 if (!this.draft.drawing) return;
                 const touch = e.pointerType === 'touch';
                 if (touch && !['several', 'draw'].includes(this.tool)) this.marking = false;
                 this.draft.drawing = false;
+                if (this.words) {
+                    this.openWords(this.words);
+                    this.words = null;
+                    return;
+                }
                 if (this.stroke) {
                     const size = this.moveSize();
                     const line = window.rmPick.trim(this.stroke, 0.0015, size.h / size.w);
@@ -1413,7 +1439,7 @@
                     this.clickAt(e);
                 }
             },
-            cancelDraw() { this.draft.drawing = false; this.stroke = null; this.tap = null; },
+            cancelDraw() { this.draft.drawing = false; this.stroke = null; this.words = null; this.tap = null; },
 
             setTool(tool) {
                 this.tool = tool;
@@ -1422,6 +1448,13 @@
                 this.cancelDraw();
                 this.closeDetail();
                 this.closeComposer();
+                if (tool === 'page') {
+                    this.tool = 'point';
+                    this.marking = false;
+                    this.openComposer(0.5, 0, null, { snap: false });
+                    this.composer.whole = true;
+                    return;
+                }
                 if (this.coarse) this.marking = true;
             },
             toolHint() {
@@ -1464,6 +1497,12 @@
                 const b = window.rmPick.box(this.elementsFor(this.activeShot()), index);
                 this.openComposer(b.x + b.w / 2, b.y + b.h / 2, b, { element: index });
                 this.describeElement({ element: index });
+            },
+            openWords(words) {
+                const right = Math.max(...words.rects.map((r) => r.x + r.w)), bottom = Math.max(...words.rects.map((r) => r.y + r.h));
+                const x = Math.min(...words.rects.map((r) => r.x)), y = Math.min(...words.rects.map((r) => r.y));
+                this.openComposer((x + right) / 2, (y + bottom) / 2, { x, y, w: right - x, h: bottom - y }, { snap: false });
+                this.composer.words = words;
             },
             writeNote() {
                 const [parts, strokes] = [this.picked, this.strokes];
@@ -1566,12 +1605,12 @@
             openComposer(x, y, area, opts = {}) {
                 this.closeDetail();
                 this.hover = null;
-                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [], ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [] };
+                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [], ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [], words: null, whole: false };
                 this.placing = false;
                 // A phone caps the inline frame's height: mark in full screen.
                 if (this.platform === 'mobile' && this.canFullscreen && this.displayMode !== 'fullscreen') this.toggleFullscreen();
             },
-            closeComposer() { this.composer.open = false; this.composer.body = ''; this.composer.ask = null; this.composer.move = null; this.composer.scale = null; this.composer.parts = []; this.composer.strokes = []; this.placing = false; },
+            closeComposer() { this.composer.open = false; this.composer.body = ''; this.composer.ask = null; this.composer.move = null; this.composer.scale = null; this.composer.parts = []; this.composer.strokes = []; this.composer.words = null; this.composer.whole = false; this.placing = false; },
 
             // Guessed from the words until they pick one. Someone who asked for a change isn't saying keep it.
             suggestType(words) {
@@ -1599,13 +1638,14 @@
             },
             // What a saved mark shows beyond its box, and what the one being written does (x-mark-drawing).
             pinDrawing(pin) {
-                return pin.ask || pin.parts || pin.strokes ? {
+                return pin.ask || pin.parts || pin.strokes || pin.words ? {
                     from: pin.area,
                     line: pin.ask?.line,
                     landing: pin.ask?.landing,
                     scale: pin.ask?.scale,
                     parts: pin.drawn ? [] : (pin.parts || []).map((part) => part.area),
                     strokes: pin.strokes,
+                    words: pin.words?.rects,
                 } : null;
             },
             // The same, inside the crop of the open mark.
@@ -1613,12 +1653,14 @@
                 const w = pin.focus_preview.window;
                 return {
                     parts: pin.focus_preview.parts,
+                    words: pin.focus_preview.words,
                     strokes: (pin.strokes || []).map((line) => line.map(([x, y]) => [(x - w.x) / w.w, (y - w.y) / w.h])),
                 };
             },
             composerDrawing() {
                 const list = this.elementsFor(this.activeShot());
                 const boxes = (indexes) => list ? indexes.map((index) => window.rmPick.box(list, index)) : [];
+                if (this.words) return { words: this.words.rects };
                 if (!this.composer.open) {
                     const strokes = this.stroke?.length > 1 ? [...this.strokes, this.stroke] : this.strokes;
                     return strokes.length || this.picked.length ? { strokes, parts: boxes(this.picked) } : null;
@@ -1632,11 +1674,12 @@
                     scale: ['bigger', 'smaller'].includes(ask) ? scale : null,
                     parts: boxes(parts),
                     strokes,
+                    words: this.composer.words?.rects,
                 };
             },
             canPull() {
                 const c = this.composer;
-                return c.open && c.area && !this.placing && !c.parts.length && !c.strokes.length && (c.sizing || ['bigger', 'smaller'].includes(c.ask));
+                return c.open && c.area && !this.placing && !c.parts.length && !c.strokes.length && !c.words && (c.sizing || ['bigger', 'smaller'].includes(c.ask));
             },
             handleStyle() {
                 const { area, scale } = this.composer;
@@ -1688,6 +1731,8 @@
                     // Plain copies, for the same reason as the area.
                     parts: this.composer.parts.length ? [...this.composer.parts] : undefined,
                     strokes: this.composer.strokes.length ? this.composer.strokes.map((line) => line.map((point) => [...point])) : undefined,
+                    words: this.composer.words ? [...this.composer.words.at] : undefined,
+                    whole_page: this.composer.whole || undefined,
                     element: this.composer.element ?? undefined,
                     snap: this.composer.snap,
                     element_references: this.composer.references.map(item => item.key),

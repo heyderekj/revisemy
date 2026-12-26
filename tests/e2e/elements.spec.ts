@@ -269,3 +269,44 @@ test('a drawing keeps its lines and says what it goes over', async ({ page }) =>
     await expect.poll(async () => (await pins(api, review.id))[0]).toMatchObject({ drawn: true, parts: [{ selector: '#buy' }, { selector: '#hero > h1' }] });
     await expect(page.locator('[data-ink]').last()).toHaveAttribute('d', /^M.+L/);
 });
+
+test('a drag across words points at the words, and a note can be on the whole page', async ({ page }) => {
+    const { review, api } = await seedReview('Words and the page', { elements: true });
+    await open(page, review.review_url);
+
+    const [from, to] = [await at(page, 225, 124), await at(page, 330, 126)];
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await expect(page.locator('[data-drawn-words]')).toHaveCount(1);
+    await page.mouse.up();
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+    await expect(note.locator('[data-pending-words]')).toContainText('for every');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Say who it is for.');
+    await note.getByRole('button', { name: 'Save mark' }).click();
+    await expect(note).toBeHidden();
+
+    await page.getByRole('button', { name: 'Whole page', exact: true }).click();
+    await expect(note.locator('[data-pending-words]')).toContainText('Whole page');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Feels crowded.');
+    await note.getByRole('button', { name: 'Save mark' }).click();
+    await page.getByRole('button', { name: 'Open mark M2, on the whole page' }).click();
+    await expect(page.getByRole('dialog', { name: 'Mark M2' })).toContainText('On the whole page');
+
+    await expect.poll(async () => pins(api, review.id)).toMatchObject([
+        { words: { quote: 'for every' }, element: { selector: '#hero > h1', via: 'words' } },
+        { whole_page: true, area: null },
+    ]);
+});
+
+test('the collector finds each word, a line at a time', async ({ page }) => {
+    const script = await (await page.request.get('/capture/elements.js')).text();
+    await page.setContent('<body style="margin:0"><p style="width:220px;font:20px/30px monospace">One two <a href="#">three four</a> five six seven</p><button>Buy now</button><p style="opacity:0">Unseen</p></body>');
+    const map = await page.evaluate(script) as { elements: { kind: string }[]; lines: [number, number, number, number[], string][] };
+
+    expect(map.lines.map((line) => line[4]).join(' ')).toBe('One two three four five six seven Buy now');
+    const paragraph = map.elements.findIndex((element) => element.kind === 'Paragraph');
+    const own = map.lines.filter((line) => line[0] === paragraph);
+    expect(own.length).toBeGreaterThan(1);
+    for (const [, , , spans, words] of own) expect(spans.length).toBe(2 * words.split(' ').length);
+});

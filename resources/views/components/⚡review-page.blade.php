@@ -20,6 +20,7 @@ use App\Support\MarkBrief;
 use App\Support\NormalizedArea;
 use App\Support\ReviewFingerprint;
 use Flux\Flux;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -520,6 +521,34 @@ new class extends Component
         }
     }
 
+    /**
+     * Open the note on the words from one to another, by their places in the
+     * shot's element map: [line, word, line, word].
+     */
+    public function startWords(array $at): void
+    {
+        $words = MarkPointing::words($this->activeScreenshot(), $at);
+
+        if ($words === null) {
+            return;
+        }
+
+        $box = MarkPointing::around($words['rects']);
+
+        if ($this->startPin($box['x'], $box['y'], $box['w'], $box['h'], snap: false)) {
+            $this->pendingTarget = $words['target'];
+            $this->pendingPointing = ['words' => Arr::only($words, ['quote', 'rects'])];
+        }
+    }
+
+    /** Open a note on the whole page: it has no box, only the shot it's about. */
+    public function startWholePage(): void
+    {
+        if ($this->startPin(0.5, 0)) {
+            $this->pendingPointing = ['whole' => true];
+        }
+    }
+
     /** @return list<array<string, mixed>> the parts of a mark on several */
     protected function pendingParts(): array
     {
@@ -808,8 +837,8 @@ new class extends Component
                 'author' => $this->guestName,
                 'severity' => $this->draftSeverity,
                 'body' => $body,
-                'x' => $this->pendingX,
-                'y' => $this->pendingY,
+                'x' => isset($this->pendingPointing['whole']) ? null : $this->pendingX,
+                'y' => isset($this->pendingPointing['whole']) ? null : $this->pendingY,
                 'area' => $area,
                 'target' => $this->pendingTarget,
                 'pdf_anchor' => $this->pendingPdfAnchor,
@@ -1240,7 +1269,7 @@ new class extends Component
             : ($area ? (float) $area['x'] + ((float) $area['w'] / 2) : 0.5);
         $y = $finding->y !== null
             ? (float) $finding->y
-            : ($area ? (float) $area['y'] + ((float) $area['h'] / 2) : 0.5);
+            : ($area ? (float) $area['y'] + ((float) $area['h'] / 2) : (isset($finding->pointing['whole']) ? 0 : 0.5));
 
         $pin = app(MarkLifecycleService::class)->createMark(
             $screenshot,

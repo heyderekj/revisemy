@@ -49,6 +49,9 @@ class MarkFocus
             $window = self::windowAround($mark, $region);
             $overlay = self::toCropLocal($region, $window);
             $point = null;
+        } elseif (isset($mark->pointing['whole'])) {
+            $window = self::windowFromPoint(0.5, 0, $shot);
+            $overlay = $point = null;
         } else {
             $window = self::windowFromPoint($focusX, $focusY, $shot);
             $overlay = null;
@@ -95,11 +98,11 @@ class MarkFocus
     }
 
     /**
-     * The mark's other parts and drawn lines that fall in the band, in the
-     * band's own shares.
+     * The mark's other parts, drawn lines and words that fall in the band, in
+     * the band's own shares.
      *
      * @param  array{x: float, y: float, w: float, h: float}  $window
-     * @return array{parts?: list<array{x: float, y: float, w: float, h: float, n: int}>, strokes?: list<list<array{0: float, 1: float}>>}
+     * @return array{parts?: list<array{x: float, y: float, w: float, h: float, n: int}>, strokes?: list<list<array{0: float, 1: float}>>, words?: list<array{x: float, y: float, w: float, h: float}>}
      */
     protected static function drawnIn(Annotation $mark, array $window): array
     {
@@ -118,6 +121,7 @@ class MarkFocus
                 round(($point[0] - $window['x']) / $window['w'], 4),
                 round(($point[1] - $window['y']) / $window['h'], 4),
             ], $line), $drawing['strokes'] ?? []),
+            'words' => array_map(fn (array $line) => self::toCropLocal($line, $window), $drawing['words'] ?? []),
         ]);
     }
 

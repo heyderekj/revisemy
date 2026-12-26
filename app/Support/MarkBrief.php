@@ -196,6 +196,10 @@ class MarkBrief
             $lines[] = '- The person drew this on the page by hand: look at the picture to see it.';
         }
 
+        if (filled($pin['words']['quote'] ?? null)) {
+            $lines[] = '- About these words: "'.self::oneLine($pin['words']['quote']).'"';
+        }
+
         if ($parts === [] && is_array($element = $pin['element'] ?? null)) {
             $lines[] = '- On: '.self::element($element);
         }
@@ -212,7 +216,9 @@ class MarkBrief
             $lines[] = '- Also points at: '.self::element($reference);
         }
 
-        if (is_array($area = $pin['area'] ?? null)) {
+        if ($pin['whole_page'] ?? false) {
+            $lines[] = '- Where: the whole page';
+        } elseif (is_array($area = $pin['area'] ?? null)) {
             $lines[] = sprintf('- Where: a box %d%% from the left and %d%% from the top, %d%% wide and %d%% tall', ...array_map(
                 fn ($value) => (int) round($value * 100),
                 [$area['x'], $area['y'], $area['w'], $area['h']],

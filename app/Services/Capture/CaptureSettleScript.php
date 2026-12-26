@@ -108,6 +108,9 @@ class CaptureSettleScript
     /** Most elements one map holds. */
     public const MAX_ELEMENTS = 2_500;
 
+    /** Most words placed on a page, for pointing at some of them. */
+    protected const MAX_WORDS = 6_000;
+
     /**
      * Most CSS background images the load gate waits on.
      */
@@ -153,6 +156,7 @@ class CaptureSettleScript
             'maxBackgrounds' => self::MAX_BACKGROUNDS,
             'elementsBudgetMs' => self::ELEMENTS_BUDGET_MS,
             'maxElements' => self::MAX_ELEMENTS,
+            'maxWords' => self::MAX_WORDS,
             'consentSelectors' => implode(',', self::CONSENT_SELECTORS),
             'chatSelectors' => implode(',', self::CHAT_SELECTORS),
         ];
@@ -183,6 +187,7 @@ class CaptureSettleScript
     {
         $config = json_encode([
             'maxElements' => max(1, min(self::MAX_ELEMENTS, $maxElements)),
+            'maxWords' => self::MAX_WORDS,
             'elementsBudgetMs' => self::ELEMENTS_BUDGET_MS,
         ], JSON_THROW_ON_ERROR);
 
@@ -249,7 +254,8 @@ class CaptureSettleScript
     /**
      * The element map collector, on its own so a capture and an agent's own
      * browser run the same code: (cfg) => {docWidth, docHeight, viewport,
-     * version, elements}. cfg needs maxElements and elementsBudgetMs.
+     * version, elements, lines}. cfg needs maxElements, maxWords and
+     * elementsBudgetMs.
      *
      * Each element: selector, tag, kind, text, label, role, src, box (CSS px
      * from the top of the document), parent (index of the nearest element
@@ -634,12 +640,56 @@ class CaptureSettleScript
     kept.set(el, elements.length);
     elements.push(entry);
   }
+
+  // Where each word is, so a person can point at some of them. One row per
+  // line: [element, y, h, [x, w, x, w, …], words]. Words belong to the
+  // outermost text element around them, so a link in a paragraph doesn't
+  // split the sentence it's in.
+  const lines = [];
+  let words = 0;
+  const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const owners = new Map();
+  const ownerOf = (node) => {
+    if (!node || node === document.body) {
+      return null;
+    }
+    if (!owners.has(node)) {
+      const above = ownerOf(node.parentElement);
+      const own = kept.has(node) && TEXT_KINDS.has(elements[kept.get(node)].kind) ? kept.get(node) : null;
+      owners.set(node, above !== null ? above : own);
+    }
+    return owners.get(node);
+  };
+  for (let node = walker.nextNode(); node && words < cfg.maxWords && Date.now() - started < cfg.elementsBudgetMs; node = walker.nextNode()) {
+    const owner = node.nodeValue.trim() === '' ? null : ownerOf(node.parentElement);
+    if (owner === null || hiddenAbove(node.parentElement)) {
+      continue;
+    }
+    for (const found of node.nodeValue.matchAll(/\S+/g)) {
+      range.setStart(node, found.index);
+      range.setEnd(node, found.index + found[0].length);
+      const r = range.getClientRects()[0];
+      if (!r || r.width < 1 || r.height < 1 || ++words > cfg.maxWords) {
+        continue;
+      }
+      const [x, y, w, h] = [r.left + scrollX, r.top + scrollY, r.width, r.height].map(Math.round);
+      const last = lines[lines.length - 1];
+      if (last && last[0] === owner && Math.abs(last[1] + last[2] / 2 - y - h / 2) < Math.min(last[2], h) / 2) {
+        last[3].push(x, w);
+        last[4] += ' ' + found[0];
+      } else {
+        lines.push([owner, y, h, [x, w], found[0]]);
+      }
+    }
+  }
   return {
     version: 2,
     docWidth,
     docHeight,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     elements,
+    lines,
   };
 }
 JS;

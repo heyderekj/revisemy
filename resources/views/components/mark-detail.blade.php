@@ -38,6 +38,14 @@
                 <dd class="mt-1 border-l-2 border-key px-2 text-sm text-zinc-700">{{ $mark->pdf_anchor['quote'] }}</dd>
             </div>
         @endif
+        @if (isset($mark->pointing['words']))
+            <div>
+                <dt class="text-xs font-medium text-muted-foreground">Selected text</dt>
+                <dd class="mt-1 border-l-2 border-key px-2 text-sm text-zinc-700">{{ $mark->pointing['words']['quote'] }}</dd>
+            </div>
+        @elseif (isset($mark->pointing['whole']))
+            <div><dt class="text-xs font-medium text-muted-foreground">On the whole page</dt></div>
+        @endif
         @if ($mark->suggested_copy)
             <div>
                 <dt class="text-xs text-muted-foreground">Suggested copy</dt>

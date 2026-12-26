@@ -5,8 +5,8 @@ namespace App\Support;
 use App\Models\Screenshot;
 
 /**
- * What a mark points at beyond one box: several parts under one note, or
- * lines drawn by hand. Stored on the mark as `pointing`, cleaned here first,
+ * What a mark points at beyond one box: several parts under one note, lines
+ * drawn by hand, some of the words in a part, or the whole page. Stored on the mark as `pointing`, cleaned here first,
  * since it comes from the browser. What the person wants done with it is the
  * mark's words and its ask (MarkAsk).
  */
@@ -59,6 +59,74 @@ class MarkPointing
         }
 
         return $strokes;
+    }
+
+    /**
+     * The words from one to another in the same text, by their places in the
+     * element map: [line, word, line, word]. Null when they aren't there.
+     *
+     * @param  array<int, mixed>  $at
+     * @return array{quote: string, rects: list<array{x: float, y: float, w: float, h: float}>, target: array<string, mixed>}|null
+     */
+    public static function words(?Screenshot $shot, array $at): ?array
+    {
+        $at = array_values(array_filter($at, 'is_int'));
+        $lines = $shot?->hasElementTargets() ? ($shot->elementMap()['lines'] ?? []) : [];
+        [$first, $from, $last, $to] = $at + [null, null, null, null];
+
+        if ($to === null || $first > $last || ! isset($lines[$first], $lines[$last]) || $lines[$first][0] !== $lines[$last][0]) {
+            return null;
+        }
+
+        $owner = $lines[$first][0];
+        $css = $shot->cssSize();
+        $quote = [];
+        $rects = [];
+
+        for ($line = $first; $line <= $last; $line++) {
+            [$element, $y, $h, $spans, $text] = $lines[$line];
+            $words = explode(' ', $text);
+            $start = $line === $first ? $from : 0;
+            $end = $line === $last ? $to : count($words) - 1;
+
+            if ($element !== $owner) {
+                continue;
+            }
+
+            if ($start < 0 || $end < $start || ! isset($words[$end])) {
+                return null;
+            }
+
+            array_push($quote, ...array_slice($words, $start, $end - $start + 1));
+            $rects[] = [
+                'x' => self::share($spans[$start * 2] / $css['w']),
+                'y' => self::share($y / $css['h']),
+                'w' => self::share(($spans[$end * 2] + $spans[$end * 2 + 1] - $spans[$start * 2]) / $css['w']),
+                'h' => max(NormalizedArea::MIN_MARK_SIDE, self::share($h / $css['h'])),
+            ];
+        }
+
+        $target = ElementTarget::references($shot, [$owner])[0] ?? null;
+
+        return $target === null ? null : [
+            'quote' => mb_strimwidth(implode(' ', $quote), 0, 500, '…'),
+            'rects' => $rects,
+            'target' => ['via' => 'words'] + $target,
+        ];
+    }
+
+    /**
+     * The box around these boxes.
+     *
+     * @param  list<array{x: float, y: float, w: float, h: float}>  $rects
+     * @return array{x: float, y: float, w: float, h: float}
+     */
+    public static function around(array $rects): array
+    {
+        return self::bounds([array_merge(...array_map(
+            fn (array $rect) => [[$rect['x'], $rect['y']], [$rect['x'] + $rect['w'], $rect['y'] + $rect['h']]],
+            $rects,
+        ))]);
     }
 
     /**
@@ -137,6 +205,7 @@ class MarkPointing
             'scale' => $ask['scale'] ?? null,
             'parts' => isset($pointing['strokes']) ? [] : self::areas($pointing, $css),
             'strokes' => $pointing['strokes'] ?? [],
+            'words' => $pointing['words']['rects'] ?? [],
         ]) ?: null;
     }
 
@@ -154,7 +223,8 @@ class MarkPointing
 
     /**
      * What the agent gets: the parts as the page described them, each with
-     * where it is on the picture, and any drawn lines.
+     * where it is on the picture, any drawn lines, the words pointed at, and
+     * whether it's about the whole page.
      *
      * @param  array<string, mixed>|null  $pointing
      * @param  array{w: float, h: float}  $css
@@ -175,6 +245,8 @@ class MarkPointing
             ),
             'drawn' => isset($pointing['strokes']),
             'strokes' => $pointing['strokes'] ?? [],
+            'words' => $pointing['words'] ?? [],
+            'whole_page' => $pointing['whole'] ?? false,
         ]);
     }
 

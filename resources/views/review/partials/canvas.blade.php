@@ -106,6 +106,8 @@
                         picked: [],
                         strokes: [],
                         stroke: null,
+                        {{-- The words a drag has gone across so far (rmPick.words). --}}
+                        words: null,
                         {{-- The press that picked the part ends in a click, which isn't the one that says where it goes. --}}
                         ownClick: false,
                         setTool(tool) {
@@ -114,6 +116,12 @@
                             this.strokes = [];
                             this.cancelDraw();
                             this.$store.rmFocus?.close();
+                            if (tool === 'page') {
+                                this.tool = 'point';
+                                this.marking = false;
+                                $wire.startWholePage();
+                                return;
+                            }
                             if (this.coarse) this.marking = true;
                         },
                         toolHint() {
@@ -130,6 +138,7 @@
                             }[this.tool] || '';
                         },
                         drawnSoFar() {
+                            if (this.words) return { words: this.words.rects };
                             const strokes = this.stroke?.length > 1 ? [...this.strokes, this.stroke] : this.strokes;
                             return strokes.length || this.picked.length
                                 ? { strokes, parts: this.picked.map((index) => window.rmPick.box(this.elements, index)) }
@@ -657,12 +666,25 @@
                                 w: Math.abs(p.x - this.startX),
                                 h: Math.abs(p.y - this.startY),
                             };
+                            this.words = this.wordsTo(p, e);
+                        },
+                        {{-- A drag from one word to another in the same text points at the words, not a box. --}}
+                        wordsTo(p, e) {
+                            const rect = this.$refs.shotImg?.getBoundingClientRect();
+                            return this.tool === 'point' && ! e.shiftKey && rect && Math.abs(p.x - this.startX) * rect.width >= 12 && this.canPick(e)
+                                ? window.rmPick.words(this.elements, this.startX, this.startY, p.x, p.y)
+                                : null;
                         },
                         endDraw(e, minDrag = 6) {
                             if (! this.drawing) return;
                             this.drawing = false;
                             const draft = this.draft;
-                            this.draft = null;
+                            const words = this.words;
+                            this.draft = this.words = null;
+                            if (words) {
+                                $wire.startWords(words.at);
+                                return;
+                            }
                             if (this.stroke) {
                                 const line = window.rmPick.trim(this.stroke, 0.0015, this.naturalHeight / (this.naturalWidth || 1));
                                 this.stroke = null;
@@ -689,6 +711,7 @@
                             this.touchLens = null;
                             this.drawing = false;
                             this.draft = null;
+                            this.words = null;
                             this.stroke = null;
                             this.panning = false;
                             this.hover = null;
@@ -1166,7 +1189,23 @@
                                 </div>
                             @endif
 
-                            @foreach ($shot->annotations as $annotation)
+                            {{-- Notes on the whole page sit in its corner. --}}
+                            @php($wholePage = $shot->annotations->filter(fn ($mark) => isset($mark->pointing['whole'])))
+                            @if ($wholePage->isNotEmpty())
+                                <div class="pointer-events-none absolute left-2 top-2 z-[12] flex max-w-[60%] flex-wrap gap-1">
+                                    @foreach ($wholePage as $annotation)
+                                        <button type="button" data-pin data-mark-id="{{ $annotation->id }}"
+                                            class="pointer-events-auto flex h-7 items-center gap-1 rounded-full px-2 text-xs font-semibold shadow-lg ring-2 ring-white transition {{ $annotation->markerClass() }}"
+                                            aria-label="Open mark M{{ $annotation->number }}, on the whole page"
+                                            aria-haspopup="dialog"
+                                            x-on:click.stop="$store.rmFocus.open({{ $annotation->id }}, 'canvas')"
+                                            x-bind:class="$store.rmFocus?.mark === {{ $annotation->id }} ? 'ring-4 ring-key/60' : ''"
+                                        >M{{ $annotation->number }}<span class="font-medium">Whole page</span></button>
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            @foreach ($shot->annotations->diff($wholePage) as $annotation)
                                 @php($region = $annotation->region())
                                 @php($markState = $annotation->status === \App\Models\Annotation::STATUS_VERIFIED ? 'opacity-40' : ($annotation->status === \App\Models\Annotation::STATUS_RESOLVED ? 'opacity-70' : ''))
                                 @if ($region)
@@ -1182,7 +1221,7 @@
                                         x-on:click.stop="$store.rmFocus.open({{ $annotation->id }}, 'canvas')"
                                     >
                                         <div
-                                            class="pointer-events-none absolute inset-0 rounded-md border-2 border-key/80 bg-key/10 transition"
+                                            @class(['pointer-events-none absolute inset-0 rounded-md transition', 'border-2 border-key/80 bg-key/10' => ! isset($annotation->pointing['words'])])
                                             x-bind:class="$store.rmFocus?.mark === {{ $annotation->id }} ? 'ring-2 ring-key ring-offset-1' : ''"
                                         ></div>
                                         <span
@@ -1239,7 +1278,7 @@
                                     x-text="dropLabel()"></span>
                             </div>
 
-                            <template x-if="draft && draft.w > 0 && draft.h > 0">
+                            <template x-if="draft && ! words && draft.w > 0 && draft.h > 0">
                                 <div
                                     class="pointer-events-none absolute z-[15] rounded-md border-2 border-dashed {{ $mode === 'guest' ? 'border-zinc-400 bg-zinc-400/15' : 'border-key bg-key/15' }}"
                                     x-bind:style="'left:' + (draft.x * 100) + '%;top:' + (draft.y * 100) + '%;width:' + (draft.w * 100) + '%;height:' + (draft.h * 100) + '%'"
@@ -1247,10 +1286,13 @@
                             </template>
 
                             @if ($pendingX !== null && $pendingY !== null)
-                                @if ($pendingW !== null && $pendingH !== null && $pendingW >= \App\Support\NormalizedArea::MIN_MARK_SIDE && $pendingH >= \App\Support\NormalizedArea::MIN_MARK_SIDE)
+                                @if (isset($pendingPointing['whole']))
+                                    <div class="pointer-events-none absolute inset-0 z-[18] rounded-md border-2 border-dashed border-key" data-pending-whole></div>
+                                    <span data-pending-mark class="absolute top-2 left-2 size-1"></span>
+                                @elseif ($pendingW !== null && $pendingH !== null && $pendingW >= \App\Support\NormalizedArea::MIN_MARK_SIDE && $pendingH >= \App\Support\NormalizedArea::MIN_MARK_SIDE)
                                     <div
                                         data-pending-mark
-                                        class="pointer-events-none absolute z-[18] rounded-md border-2 border-dashed {{ $mode === 'guest' ? 'border-zinc-400 bg-zinc-400/15' : 'border-key bg-key/15' }}"
+                                        class="pointer-events-none absolute z-[18] rounded-md {{ match (true) { isset($pendingPointing['words']) => '', $mode === 'guest' => 'border-2 border-dashed border-zinc-400 bg-zinc-400/15', default => 'border-2 border-dashed border-key bg-key/15' } }}"
                                         style="left: {{ ($pendingX - $pendingW / 2) * 100 }}%; top: {{ ($pendingY - $pendingH / 2) * 100 }}%; width: {{ $pendingW * 100 }}%; height: {{ $pendingH * 100 }}%;"
                                     ><span class="rm-strike absolute inset-0 rounded-sm" x-cloak x-show="$wire.draftAsk === '{{ \App\Support\MarkAsk::REMOVE }}' && ! $store.rmFocus.placing"></span></div>
                                     @php($pendingDrawing = \App\Support\MarkPointing::drawing($pendingMove, $pendingPointing, $shot->cssSize()) ?? [])
@@ -1459,7 +1501,12 @@
                     x-on:keydown.escape.window="$store.rmFocus.placing ? $store.rmFocus.placing = false : $wire.cancelPin()"
                 >
                     <div class="mb-2 flex max-md:-mt-1.5 items-center gap-1">
-                        @if ($pendingPointing)
+                        @if (isset($pendingPointing['words']) || isset($pendingPointing['whole']))
+                            <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground" data-pending-words>
+                                <span class="font-semibold text-zinc-700">{{ isset($pendingPointing['whole']) ? 'Whole page' : 'Words' }}</span>
+                                {{ $pendingPointing['words']['quote'] ?? '' }}
+                            </p>
+                        @elseif ($pendingPointing)
                             @php($names = collect($pendingPointing['parts'] ?? [])->map(fn ($part) => $part['kind'] ?? 'Element')->implode(', '))
                             <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground" data-pending-parts>
                                 <span class="font-semibold text-zinc-700">{{ isset($pendingPointing['strokes']) ? 'Drawing' : count($pendingPointing['parts']).' parts' }}</span>
@@ -1492,7 +1539,7 @@
                         @endif
                         @if ($pendingW !== null && ! $pendingPdfAnchor)
                             <x-mark-ask-picker model="$wire.draftAsk" severity="$wire.draftSeverity" placing="$store.rmFocus.placing" place="$wire.pendingMove?.place"
-                                reset="$wire.draftScale = null" :can-point="$shot->hasElementTargets() && $pendingTarget ? 'true' : 'false'"
+                                reset="$wire.draftScale = null" :can-point="$shot->hasElementTargets() && $pendingTarget && ! isset($pendingPointing['words']) ? 'true' : 'false'"
                                 :several="isset($pendingPointing['parts']) && ! isset($pendingPointing['strokes']) ? 'true' : 'false'" />
                         @endif
                         @if ($pendingMove)
