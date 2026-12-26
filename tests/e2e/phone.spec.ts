@@ -70,6 +70,24 @@ test('a tap only marks once Mark is on, and a drag draws a box @phone', async ({
     await expect(page.locator('[data-marking-hint]')).toBeHidden();
 });
 
+test('the part you marked stays in view above the note @phone', async ({ page }) => {
+    const { review } = await seedReview('In view');
+    await page.setViewportSize({ width: 390, height: 420 });
+    await page.goto(path(review.review_url));
+    const box = await shotBox(page);
+
+    await page.getByRole('button', { name: 'Mark', exact: true }).tap();
+    await page.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.8);
+    const note = page.getByRole('dialog', { name: /Leave a note/ });
+    await expect(note).toBeVisible();
+
+    // Let the scroll finish: on its way up the mark passes through view either way.
+    await page.waitForTimeout(700);
+    const [mark, sheet, shot] = await Promise.all([page.locator('[data-pending-mark]'), note, page.locator('[data-shot-scroller]')].map((el) => el.boundingBox()));
+    expect(mark!.y).toBeGreaterThanOrEqual(shot!.y);
+    expect(mark!.y + mark!.height).toBeLessThanOrEqual(sheet!.y);
+});
+
 test('feedback expands beneath the screenshot and minimizes when a mark opens @phone', async ({ page }) => {
     const { review } = await seedReview('Pocket');
     await page.goto(path(review.review_url));

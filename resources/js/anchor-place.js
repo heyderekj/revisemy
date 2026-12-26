@@ -18,21 +18,28 @@ window.rmPlaceBeside = function (rect, panelWidth, panelHeight, gap = 12) {
     return { left, top, origin: right ? 'left center' : 'right center' };
 };
 
-// Scroll the shot so an element stays in view above a bottom sheet of the
-// given height (phones), instead of hiding under it.
+// Scroll the shot so an element sits in the middle of what a bottom sheet of
+// the given height leaves showing (phones), or starts there when it's taller.
 window.rmRevealAbove = function (el, sheetHeight) {
     if (! el) {
         return;
     }
 
-    const rect = el.getBoundingClientRect();
-    const visibleBottom = window.innerHeight - sheetHeight - 12;
-
-    if (rect.top >= 56 && rect.bottom <= visibleBottom) {
+    const scroller = el.closest('[data-shot-scroller]');
+    if (! scroller) {
         return;
     }
 
-    el.style.scrollMarginBottom = sheetHeight + 24 + 'px';
-    el.style.scrollMarginTop = '72px';
-    el.scrollIntoView({ behavior: 'smooth', block: rect.height > visibleBottom - 72 ? 'start' : 'nearest', inline: 'nearest' });
+    const rect = el.getBoundingClientRect();
+    const top = Math.max(0, scroller.getBoundingClientRect().top) + 12;
+    const bottom = window.innerHeight - sheetHeight - 12;
+
+    if (rect.top >= top && rect.bottom <= bottom) {
+        return;
+    }
+
+    scroller.scrollBy({
+        top: rect.top - top - Math.max(0, (bottom - top - rect.height) / 2),
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
 };

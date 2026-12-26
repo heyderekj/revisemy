@@ -16,7 +16,7 @@
                 'border-zinc-500 text-zinc-700' => $guest,
                 'border-sky-500 text-sky-700' => ! $guest,
             ])>{{ $guest ? 'G' : 'S' }}{{ $number }}</span>
-            <span class="text-xs text-muted-foreground">{{ $guest ? $finding->sourceLabel() : (\App\Models\Annotation::allSeverityLabels()[$finding->severity] ?? ucfirst($finding->severity)) }}</span>
+            <span class="text-xs text-muted-foreground">{{ $guest ? $finding->sourceLabel().($finding->pinSeverity() === \App\Models\Annotation::SEVERITY_MUST_FIX ? '' : ' · '.\App\Models\Annotation::allSeverityLabels()[$finding->pinSeverity()]) : (\App\Models\Annotation::allSeverityLabels()[$finding->severity] ?? ucfirst($finding->severity)) }}</span>
             @if ($finding->source === \App\Models\Finding::SOURCE_AGENT)
                 <x-agent-tag />
             @elseif (! $guest && $finding->isVisionSource())
@@ -58,4 +58,7 @@
         @endif
     </div>
     <p class="text-sm leading-relaxed text-zinc-700">{{ $finding->body }}</p>
+    @if ($finding->example)
+        <img src="{{ $finding->example->url() }}" alt="The example added to this suggestion" loading="lazy" class="mt-2 max-h-28 max-w-full rounded-lg bg-white object-contain ring-1 ring-black/[0.07]">
+    @endif
 </li>

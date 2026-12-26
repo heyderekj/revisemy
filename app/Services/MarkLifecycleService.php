@@ -11,6 +11,8 @@ use App\Models\Screenshot;
 use App\Models\Workspace;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
+use App\Support\MarkSizes;
+use App\Support\PageProblems;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -173,7 +175,7 @@ class MarkLifecycleService
      * fix, or ask before guessing. A reply is a comment in the mark's thread
      * and never changes the mark — the human's marks stay the ones that count.
      *
-     * @param  array<int, array{id: int|string, body?: ?string}>  $replies
+     * @param  array<int, array{id: int|string, body?: ?string, options?: ?list<string>}>  $replies
      * @return array{replied: Collection<int, AnnotationComment>, skipped: list<array{id: int, reason: string, detail: string}>}
      */
     public function replyAsAgent(Review $review, array $replies): array
@@ -206,10 +208,27 @@ class MarkLifecycleService
                 continue;
             }
 
-            $replied->push($this->addComment($annotation, AnnotationComment::AUTHOR_AGENT, $body));
+            $replied->push($this->addComment(
+                $annotation,
+                AnnotationComment::AUTHOR_AGENT,
+                $body,
+                options: array_values(array_unique(array_filter(array_map(FeedbackText::sanitizeName(...), $reply['options'] ?? [])))),
+            ));
         }
 
         return ['replied' => $replied, 'skipped' => $skipped];
+    }
+
+    /**
+     * The owner taps one of the answers the agent offered: it's posted as
+     * their reply. Nothing once somebody has replied since.
+     */
+    public function pickOption(Annotation $annotation, int $commentId, int $at): ?AnnotationComment
+    {
+        $question = $annotation->comments()->get()->last();
+        $answer = $question?->id === $commentId ? ($question->options[$at] ?? null) : null;
+
+        return $answer === null ? null : $this->addComment($annotation, AnnotationComment::AUTHOR_OWNER, $answer);
     }
 
     /**
@@ -255,7 +274,7 @@ class MarkLifecycleService
      * AnnotationComment::AUTHOR_* value); a guest's name is their $author,
      * the owner and the agent have fixed names.
      */
-    public function addComment(Annotation $annotation, string $type, string $body, ?string $author = null, array $elementReferences = []): AnnotationComment
+    public function addComment(Annotation $annotation, string $type, string $body, ?string $author = null, array $elementReferences = [], array $options = []): AnnotationComment
     {
         $comment = $annotation->comments()->create([
             'author' => match ($type) {
@@ -267,6 +286,7 @@ class MarkLifecycleService
             'from_owner' => $type === AnnotationComment::AUTHOR_OWNER,
             'body' => $body,
             'element_references' => $elementReferences ?: null,
+            'options' => $options ?: null,
         ]);
 
         // Touch the mark so updated_at moves and pollers see something new;
@@ -276,6 +296,49 @@ class MarkLifecycleService
         MarkUpdated::dispatch($annotation);
 
         return $comment;
+    }
+
+    /**
+     * Turn something the capture found broken (PageProblems) into a mark, on
+     * the part it's about, or on the whole page. Once for each.
+     */
+    public function markProblem(Screenshot $screenshot, string $key): ?Annotation
+    {
+        $problem = PageProblems::find($screenshot, $key);
+
+        if ($problem === null || $screenshot->annotations()->get()->contains(fn (Annotation $mark) => ($mark->pointing['found'] ?? null) === $key)) {
+            return null;
+        }
+
+        $target = $problem['element'] !== null ? (ElementTarget::references($screenshot, [$problem['element']])[0] ?? null) : null;
+
+        return $this->createMark($screenshot, 0.5, 0, null, PageProblems::severity($problem['kind']), $problem['body'], [
+            'target' => $target ? ['via' => 'picked'] + $target : null,
+            'pointing' => ['found' => $key] + ($target ? [] : ['whole' => true]),
+        ]);
+    }
+
+    /** Have a mark cover its part at every size, or only the one it was made on. */
+    public function setSizes(Review $review, Annotation $mark, bool $all): void
+    {
+        $shot = $review->screenshots->firstWhere('id', $mark->screenshot_id);
+
+        if ($shot && $sizes = MarkSizes::for($review->screenshots, $shot, $mark->target, $all)) {
+            $mark->update(['pointing' => ['sizes' => $sizes] + ($mark->pointing ?? [])]);
+        }
+    }
+
+    /**
+     * Keep the picture someone added to a note, given as a data URL. Like an
+     * after shot, it's stored beside the review's own screenshots and never
+     * counts as one.
+     */
+    public function storeExample(Screenshot $screenshot, ?string $picture): ?Screenshot
+    {
+        // Only a picture sent with the note: never an address to fetch.
+        return $picture !== null && str_starts_with($picture, 'data:image/')
+            ? $this->screenshots->store($screenshot->review, $picture, kind: Screenshot::KIND_EXAMPLE)
+            : null;
     }
 
     /**
@@ -292,7 +355,7 @@ class MarkLifecycleService
      * $options['target'] carries one already resolved (a guest's pick).
      *
      * @param  array{x: float, y: float, w: float, h: float}|null  $area
-     * @param  array{suggested_copy?: ?string, source?: string, promoted_from_finding_id?: ?int, element?: int|string|null, snap?: bool, target?: ?array<string, mixed>, element_references?: array}  $options
+     * @param  array{source?: string, promoted_from_finding_id?: ?int, element?: int|string|null, snap?: bool, target?: ?array<string, mixed>, element_references?: array, ask?: ?array<string, mixed>, pointing?: ?array<string, mixed>, example_screenshot_id?: ?int}  $options
      */
     public function createMark(
         Screenshot $screenshot,
@@ -328,20 +391,17 @@ class MarkLifecycleService
             $source = Annotation::SOURCE_HUMAN;
         }
 
-        $suggestedCopy = $options['suggested_copy'] ?? null;
-        $suggestedCopy = is_string($suggestedCopy) && trim($suggestedCopy) !== ''
-            ? trim($suggestedCopy)
-            : null;
-
         $annotation = $screenshot->annotations()->create([
             'x' => max(0.0, min(1.0, $x)),
             'y' => max(0.0, min(1.0, $y)),
             'area' => $area,
             'target' => is_array($target) ? $target : null,
             'element_references' => ($options['element_references'] ?? []) ?: null,
+            'ask' => $options['ask'] ?? null,
+            'example_screenshot_id' => $options['example_screenshot_id'] ?? null,
+            'pointing' => ($options['pointing'] ?? null) ?: null,
             'severity' => $severity,
             'body' => $body,
-            'suggested_copy' => $suggestedCopy,
             'pdf_anchor' => $options['pdf_anchor'] ?? null,
             'source' => $source,
             'promoted_from_finding_id' => $options['promoted_from_finding_id'] ?? null,

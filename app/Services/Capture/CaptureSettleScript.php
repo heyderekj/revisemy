@@ -108,6 +108,9 @@ class CaptureSettleScript
     /** Most elements one map holds. */
     public const MAX_ELEMENTS = 2_500;
 
+    /** Most words placed on a page, for pointing at some of them. */
+    protected const MAX_WORDS = 6_000;
+
     /**
      * Most CSS background images the load gate waits on.
      */
@@ -153,6 +156,7 @@ class CaptureSettleScript
             'maxBackgrounds' => self::MAX_BACKGROUNDS,
             'elementsBudgetMs' => self::ELEMENTS_BUDGET_MS,
             'maxElements' => self::MAX_ELEMENTS,
+            'maxWords' => self::MAX_WORDS,
             'consentSelectors' => implode(',', self::CONSENT_SELECTORS),
             'chatSelectors' => implode(',', self::CHAT_SELECTORS),
         ];
@@ -162,6 +166,34 @@ class CaptureSettleScript
             [json_encode($config, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), self::COLLECTOR],
             self::SCRIPT,
         );
+    }
+
+    /**
+     * Run before the page's own scripts: keeps the first few errors they
+     * throw, for the collector. Only the page's own, not an analytics tag's,
+     * and not the harmless ones a browser raises on healthy pages.
+     */
+    public static function errorListener(): string
+    {
+        return <<<'JS'
+(() => {
+  const seen = window.__rmErrors = [];
+  window.addEventListener('error', (event) => {
+    const { message, filename, lineno } = event;
+    if (!message || seen.length > 2 || /ResizeObserver loop|^Script error/.test(message)) {
+      return;
+    }
+    try {
+      const url = new URL(filename || location.href, location.href);
+      const where = url.pathname.split('/').pop();
+      const said = message.replace(/^Uncaught /, '') + (where ? ' (' + where + (lineno ? ', line ' + lineno : '') + ')' : '');
+      if (url.hostname === location.hostname && !seen.includes(said)) {
+        seen.push(said);
+      }
+    } catch (e) {}
+  });
+})()
+JS;
     }
 
     /**
@@ -183,6 +215,7 @@ class CaptureSettleScript
     {
         $config = json_encode([
             'maxElements' => max(1, min(self::MAX_ELEMENTS, $maxElements)),
+            'maxWords' => self::MAX_WORDS,
             'elementsBudgetMs' => self::ELEMENTS_BUDGET_MS,
         ], JSON_THROW_ON_ERROR);
 
@@ -249,7 +282,8 @@ class CaptureSettleScript
     /**
      * The element map collector, on its own so a capture and an agent's own
      * browser run the same code: (cfg) => {docWidth, docHeight, viewport,
-     * version, elements}. cfg needs maxElements and elementsBudgetMs.
+     * version, elements, lines, problems}. cfg needs maxElements, maxWords and
+     * elementsBudgetMs.
      *
      * Each element: selector, tag, kind, text, label, role, src, box (CSS px
      * from the top of the document), parent (index of the nearest element
@@ -634,12 +668,171 @@ class CaptureSettleScript
     kept.set(el, elements.length);
     elements.push(entry);
   }
+
+  // Where each word is, so a person can point at some of them. One row per
+  // line: [element, y, h, [x, w, x, w, …], words]. Words belong to the
+  // outermost text element around them, so a link in a paragraph doesn't
+  // split the sentence it's in.
+  const lines = [];
+  let words = 0;
+  const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const owners = new Map();
+  const ownerOf = (node) => {
+    if (!node || node === document.body) {
+      return null;
+    }
+    if (!owners.has(node)) {
+      const above = ownerOf(node.parentElement);
+      const own = kept.has(node) && TEXT_KINDS.has(elements[kept.get(node)].kind) ? kept.get(node) : null;
+      owners.set(node, above !== null ? above : own);
+    }
+    return owners.get(node);
+  };
+  for (let node = walker.nextNode(); node && words < cfg.maxWords && Date.now() - started < cfg.elementsBudgetMs; node = walker.nextNode()) {
+    const owner = node.nodeValue.trim() === '' ? null : ownerOf(node.parentElement);
+    if (owner === null || hiddenAbove(node.parentElement)) {
+      continue;
+    }
+    for (const found of node.nodeValue.matchAll(/\S+/g)) {
+      range.setStart(node, found.index);
+      range.setEnd(node, found.index + found[0].length);
+      const r = range.getClientRects()[0];
+      if (!r || r.width < 1 || r.height < 1 || ++words > cfg.maxWords) {
+        continue;
+      }
+      const [x, y, w, h] = [r.left + scrollX, r.top + scrollY, r.width, r.height].map(Math.round);
+      const last = lines[lines.length - 1];
+      if (last && last[0] === owner && Math.abs(last[1] + last[2] / 2 - y - h / 2) < Math.min(last[2], h) / 2) {
+        last[3].push(x, w);
+        last[4] += ' ' + found[0];
+      } else {
+        lines.push([owner, y, h, [x, w], found[0]]);
+      }
+    }
+  }
+
+  // What looks broken, in facts the page itself gives: pictures that never
+  // came, scripts that stopped, words too faint to read, buttons that go to
+  // one place under two names, and a page wider than its screen.
+  const problems = [];
+  const found = (kind, el, facts) => {
+    let at = el;
+    while (at && !kept.has(at)) {
+      at = at.parentElement;
+    }
+    problems.push({ kind, element: at ? kept.get(at) : null, ...facts });
+  };
+  const within = (index, ancestor) => {
+    for (let at = index; at !== null; at = elements[at].parent) {
+      if (at === ancestor) {
+        return true;
+      }
+    }
+    return false;
+  };
+  const wordsOf = (index) => elements[index].text || elements[index].label || '';
+  try {
+    for (const img of document.images) {
+      const src = img.currentSrc || img.src || '';
+      if (img.complete && img.naturalWidth === 0 && src && !/^data:|\.svg([?#]|$)/i.test(src)
+        && img.getClientRects().length > 0 && getComputedStyle(img).visibility !== 'hidden' && !hiddenAbove(img)
+        && !(+img.getAttribute('width') === 1 || +img.getAttribute('height') === 1)) {
+        found('image', img, { detail: src });
+      }
+    }
+    for (const error of window.__rmErrors || []) {
+      problems.push({ kind: 'script', element: null, detail: error });
+    }
+
+    const channel = (n) => (n /= 255) <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+    const rgba = (hex) => [1, 3, 5, 7].map((i) => (i === 7 ? (hex.length > 7 ? parseInt(hex.slice(7, 9), 16) / 255 : 1) : parseInt(hex.slice(i, i + 2), 16)));
+    const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+    const light = (c) => 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
+    // The colour behind an element, or null when a picture or a gradient is.
+    const behind = (el) => {
+      const layers = [];
+      for (let node = el; node; node = node.parentElement) {
+        const ncs = getComputedStyle(node);
+        if (ncs.backgroundImage !== 'none' || parseFloat(ncs.opacity) < 1 || ncs.mixBlendMode !== 'normal') {
+          return null;
+        }
+        const hex = toHex(ncs.backgroundColor);
+        if (hex) {
+          layers.push(rgba(hex));
+          if (hex.length === 7) {
+            break;
+          }
+        }
+      }
+      return layers.reverse().reduce((under, layer) => over(layer, under), [255, 255, 255, 1]);
+    };
+    const faint = new Map();
+    for (const [el, index] of kept) {
+      const { box, kind, fixed } = elements[index];
+      if (fixed || !TEXT_KINDS.has(kind) || !ownText(el) || !/[\p{L}\p{N}]{2}/u.test(wordsOf(index))
+        || el.closest('[disabled],[aria-disabled="true"],[aria-hidden="true"]')) {
+        continue;
+      }
+      const cs = getComputedStyle(el);
+      const ink = toHex(cs.webkitTextFillColor || cs.color);
+      const under = ink && behind(el);
+      if (!under) {
+        continue;
+      }
+      const [a, b] = [light(over(rgba(ink), under)), light(under)];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const size = parseFloat(cs.fontSize);
+      const need = size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700) ? 3 : 4.5;
+      const pair = ink + under.map(Math.round);
+      if (ratio >= need - 0.05 || (faint.has(pair) && ++faint.get(pair).count)) {
+        continue;
+      }
+      // Something else painted under it, such as a picture placed behind: not ours to judge.
+      const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2];
+      if (elements.some((other, at) => (other.styles.bg || other.kind === 'Image' || other.kind === 'Video')
+        && cx >= other.box.x && cx <= other.box.x + other.box.w && cy >= other.box.y && cy <= other.box.y + other.box.h
+        && !within(index, at) && !within(at, index))) {
+        continue;
+      }
+      faint.set(pair, { el, count: 1, ratio: Math.round(ratio * 10) / 10, need, detail: wordsOf(index) });
+    }
+    [...faint.values()].sort((a, b) => a.ratio - b.ratio).slice(0, 4).forEach(({ el, ...facts }) => found('contrast', el, facts));
+
+    const names = new Map();
+    for (const [el, index] of kept) {
+      const name = wordsOf(index).trim();
+      if (elements[index].kind !== 'Button' || !name || name.length > 40) {
+        continue;
+      }
+      const goes = /^add to (bag|cart|basket)$/i.test(name) ? 'add' : (el.href && !/#|^javascript:/i.test(el.getAttribute('href')) ? el.href : null);
+      if (goes) {
+        const same = names.get(goes) || { el, names: [] };
+        if (!same.names.some((seen) => seen.toLowerCase() === name.toLowerCase())) {
+          same.names.push(name);
+          same.el = el;
+        }
+        names.set(goes, same);
+      }
+    }
+    [...names.values()].filter((same) => same.names.length > 1).slice(0, 2).forEach((same) => found('names', same.el, { names: same.names.slice(0, 4) }));
+
+    const root = document.documentElement;
+    const spill = root.scrollWidth - root.clientWidth;
+    if (spill > 4 && ![root, document.body].some((el) => /hidden|clip/.test(getComputedStyle(el).overflowX))) {
+      const widest = [...kept].filter(([, index]) => !elements[index].fixed).sort((a, b) => (elements[b[1]].box.x + elements[b[1]].box.w) - (elements[a[1]].box.x + elements[a[1]].box.w))[0];
+      found('sideways', widest ? widest[0] : null, { by: spill });
+    }
+  } catch (e) {}
+
   return {
     version: 2,
     docWidth,
     docHeight,
     viewport: { width: window.innerWidth, height: window.innerHeight },
     elements,
+    lines,
+    problems: problems.slice(0, 12),
   };
 }
 JS;

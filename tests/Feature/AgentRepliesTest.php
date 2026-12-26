@@ -219,4 +219,39 @@ class AgentRepliesTest extends TestCase
 
         $this->assertSame(AnnotationComment::AUTHOR_GUEST, $mark->comments()->sole()->author_type);
     }
+
+    public function test_a_question_with_answers_is_settled_with_a_tap(): void
+    {
+        [$user, $review] = $this->setUpReview();
+        $mark = $this->mark($review);
+
+        ReviseMyServer::actingAs($user)->tool(ReplyToMarksTool::class, ['id' => $review->public_id, 'replies' => [['id' => $mark->id, 'body' => 'Which one?', 'options' => ['Only this']]]])->assertHasErrors();
+        ReviseMyServer::actingAs($user)->tool(ReplyToMarksTool::class, ['id' => $review->public_id, 'replies' => [['id' => $mark->id, 'body' => 'Which one?', 'options' => ['The blue one', 'The old one']]]])->assertHasNoErrors();
+        $question = $mark->comments()->sole();
+
+        // Guests read the question. Only the owner answers for the review.
+        Livewire::test('review-page', ['token' => $review->share_token])
+            ->call('openMark', $mark->id)
+            ->assertSee('Which one?')
+            ->assertDontSee('The blue one')
+            ->call('pickOption', $mark->id, $question->id, 0);
+        $this->assertSame(1, $mark->comments()->count());
+
+        $owner = Livewire::test('review-page', ['token' => $review->token])
+            ->assertSee('Needs your answer')
+            ->call('openMark', $mark->id)
+            ->call('pickOption', $mark->id, $question->id, 5)
+            ->assertSee('The blue one')
+            ->call('pickOption', $mark->id, $question->id, 1)
+            ->assertDontSee('Needs your answer')
+            ->assertDontSee('The blue one');
+
+        $this->assertSame('The old one', $mark->comments()->get()->last()->body);
+        $pin = $review->fresh()->toAgentPayload()['screenshots'][0]['pins'][0];
+        $this->assertTrue($pin['awaiting_reply']);
+
+        // Answered: a second tap from another open tab does nothing.
+        $owner->call('pickOption', $mark->id, $question->id, 0);
+        $this->assertSame(2, $mark->comments()->count());
+    }
 }

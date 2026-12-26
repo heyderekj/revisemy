@@ -419,6 +419,15 @@
     @apply focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset;
 }
 
+/* Wider hatching over a part someone asked to remove. */
+.rm-strike {
+    background-image: repeating-linear-gradient(
+        -45deg,
+        color-mix(in srgb, var(--key-ink) 45%, transparent) 0 2px,
+        transparent 2px 9px
+    );
+}
+
 /* Diagonal hatching: the drafting convention for "provisional" and "empty". */
 .hatch {
     background-image: repeating-linear-gradient(

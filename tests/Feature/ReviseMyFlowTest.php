@@ -399,7 +399,7 @@ class ReviseMyFlowTest extends TestCase
         $finding = $shot->findings()->firstOrFail();
         $this->assertSame(Finding::SOURCE_GUEST, $finding->source);
         $this->assertSame('Sam', $finding->author);
-        $this->assertSame('must-fix', $finding->severity);
+        $this->assertSame('nit', $finding->severity);
         $this->assertSame('The heading feels cramped.', $finding->body);
         $this->assertEqualsWithDelta(0.3, $finding->x, 0.0001);
         $this->assertEqualsWithDelta(0.4, $finding->y, 0.0001);

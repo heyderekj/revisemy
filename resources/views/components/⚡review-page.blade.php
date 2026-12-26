@@ -14,13 +14,20 @@ use App\Services\ReviewService;
 use App\Services\SecondOpinionService;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
+use App\Support\MarkAsk;
+use App\Support\MarkPointing;
+use App\Support\MarkSizes;
 use App\Support\MarkBrief;
 use App\Support\NormalizedArea;
+use App\Support\PageProblems;
 use App\Support\ReviewFingerprint;
 use Flux\Flux;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Renderless;
@@ -50,7 +57,26 @@ new class extends Component
 
     public string $draftSeverity = Annotation::SEVERITY_MUST_FIX;
 
-    public string $draftSuggestedCopy = '';
+    /** What the note asks for in one press (MarkAsk), or null. */
+    public ?string $draftAsk = null;
+
+    /** How big the part should be, in percent of now, once it's been pulled. */
+    public ?int $draftScale = null;
+
+    /** @var array<string, mixed>|null Moving or matching (MarkAsk), once the other part's been pointed at. */
+    #[Locked]
+    public ?array $pendingMove = null;
+
+    /** @var array<string, mixed>|null Several parts, or a drawing (MarkPointing). */
+    #[Locked]
+    public ?array $pendingPointing = null;
+
+    /** Whether the note covers its part at every size, once there's a choice (MarkSizes). */
+    public bool $draftAllSizes = true;
+
+    /** @var list<array<string, mixed>> Where the pending part is on the page's other sizes. */
+    #[Locked]
+    public array $pendingElsewhere = [];
 
     public ?float $pendingX = null;
 
@@ -184,7 +210,7 @@ new class extends Component
     {
         $review = Review::query()
             ->where(fn ($q) => $q->where('token', $this->token)->orWhere('share_token', $this->token))
-            ->with(['screenshots.annotations.comments', 'screenshots.annotations.afterScreenshot', 'screenshots.annotations.events.afterScreenshot', 'screenshots.findings'])
+            ->with(['screenshots.annotations.comments', 'screenshots.annotations.afterScreenshot', 'screenshots.annotations.example', 'screenshots.annotations.events.afterScreenshot', 'screenshots.findings.example'])
             ->firstOrFail();
 
         $this->mode = hash_equals((string) $review->token, $this->token) ? 'owner' : 'guest';
@@ -197,6 +223,7 @@ new class extends Component
             $review->load([
                 'parent.screenshots.annotations.comments',
                 'parent.screenshots.annotations.afterScreenshot',
+                'parent.screenshots.annotations.example',
                 'parent.screenshots.annotations.events.afterScreenshot',
             ]);
         }
@@ -415,14 +442,14 @@ new class extends Component
      * to its box. A drawn box is matched to the element it covers while
      * $snap is on. A spot is just a spot.
      */
-    public function startPin(float $x, float $y, ?float $w = null, ?float $h = null, ?int $element = null, bool $snap = true): void
+    public function startPin(float $x, float $y, ?float $w = null, ?float $h = null, ?int $element = null, bool $snap = true): bool
     {
         if ($this->mode === 'guest' && ! $this->review->allowsGuestAccess()) {
-            return;
+            return false;
         }
 
         if (! $this->review->isOpenForFeedback() || $this->activeScreenshot()?->captureFailed()) {
-            return;
+            return false;
         }
 
         $this->openMarkId = null;
@@ -439,6 +466,7 @@ new class extends Component
         $this->pendingW = $hasRegion ? $w : null;
         $this->pendingH = $hasRegion ? $h : null;
         $this->pendingTarget = null;
+        $this->pendingElsewhere = [];
         $this->pendingPdfAnchor = null;
 
         if (($element !== null || ($hasRegion && $snap)) && $screenshot = $this->activeScreenshot()) {
@@ -448,8 +476,129 @@ new class extends Component
 
         $this->draftBody = '';
         $this->draftBodyReferences = [];
-        $this->draftSuggestedCopy = '';
         $this->draftSeverity = Annotation::SEVERITY_MUST_FIX;
+        $this->clearAsk();
+        $this->pendingPointing = null;
+
+        return true;
+    }
+
+    protected function clearAsk(): void
+    {
+        $this->draftAsk = null;
+        $this->draftScale = null;
+        $this->pendingMove = null;
+    }
+
+    /**
+     * Several: open the note on more than one part, in the order they were
+     * clicked. The mark sits on the first.
+     */
+    public function startParts(array $elements): void
+    {
+        $shot = $this->activeScreenshot();
+        $elements = array_values(array_filter($elements, 'is_int'));
+
+        if (! $shot || $elements === [] || ($map = $shot->hasElementTargets() ? $shot->elementMap() : null) === null || ! isset($map['elements'][$elements[0]])) {
+            return;
+        }
+
+        $box = ElementTarget::area($map['elements'][$elements[0]], $shot->cssSize());
+        $opened = $this->startPin($box['x'], $box['y'], $box['w'], $box['h'], $elements[0]);
+
+        if ($opened && $parts = MarkPointing::parts($shot, $elements)) {
+            $this->pendingPointing = ['parts' => $parts];
+            $this->pendingParent = null;
+        }
+    }
+
+    /**
+     * Draw: open the note on lines the person drew. The mark is the box
+     * around them, on whatever they go over.
+     */
+    public function startDrawing(array $strokes): void
+    {
+        $shot = $this->activeScreenshot();
+        $strokes = MarkPointing::strokes($strokes);
+
+        if (! $shot || $strokes === []) {
+            return;
+        }
+
+        $box = MarkPointing::bounds($strokes);
+        // A straight line has no height of its own.
+        [$w, $h] = [max($box['w'], 0.004), max($box['h'], 0.004)];
+
+        if ($this->startPin(min($box['x'], 1 - $w), min($box['y'], 1 - $h), $w, $h, snap: false)) {
+            $this->pendingPointing = array_filter(['strokes' => $strokes, 'parts' => MarkPointing::under($shot, $strokes)]);
+        }
+    }
+
+    /**
+     * Open the note on the words from one to another, by their places in the
+     * shot's element map: [line, word, line, word].
+     */
+    public function startWords(array $at): void
+    {
+        $words = MarkPointing::words($this->activeScreenshot(), $at);
+
+        if ($words === null) {
+            return;
+        }
+
+        $box = MarkPointing::around($words['rects']);
+
+        if ($this->startPin($box['x'], $box['y'], $box['w'], $box['h'], snap: false)) {
+            $this->pendingTarget = $words['target'];
+            $this->findElsewhere();
+            $this->pendingPointing = ['words' => Arr::only($words, ['quote', 'rects'])];
+        }
+    }
+
+    /** Open a note on the whole page: it has no box, only the shot it's about. */
+    public function startWholePage(): void
+    {
+        if ($this->startPin(0.5, 0)) {
+            $this->pendingPointing = ['whole' => true];
+        }
+    }
+
+    /** @return list<array<string, mixed>> the parts of a mark on several */
+    protected function pendingParts(): array
+    {
+        return isset($this->pendingPointing['strokes']) ? [] : ($this->pendingPointing['parts'] ?? []);
+    }
+
+    /**
+     * Point at the other part: the pending mark's part moves to this place by
+     * it, or without a place, should look like it.
+     */
+    public function placePendingMove(int $element, ?string $place = null): bool
+    {
+        if ($this->pendingX === null || (! $this->isOwner() && ! $this->review->allowsGuestAccess())) {
+            return false;
+        }
+
+        $move = MarkAsk::make($place === null ? MarkAsk::MATCH : MarkAsk::MOVE, $this->activeScreenshot(), $element, $place, $this->pendingTarget);
+
+        if ($move === null) {
+            return false;
+        }
+
+        $this->pendingMove = $move;
+        $this->draftAsk = $move['do'];
+
+        return true;
+    }
+
+    /** @return array<string, mixed>|null */
+    protected function pendingAsk(): ?array
+    {
+        return match (true) {
+            $this->draftSeverity === Annotation::SEVERITY_KEEP => null,
+            in_array($this->draftAsk, [MarkAsk::MOVE, MarkAsk::MATCH], true) => ($this->pendingMove['do'] ?? null) === $this->draftAsk ? $this->pendingMove : null,
+            default => MarkAsk::make($this->draftAsk, scale: $this->draftScale, several: $this->pendingParts() !== []),
+        };
     }
 
     /**
@@ -467,6 +616,11 @@ new class extends Component
 
         $box = ElementTarget::area(['box' => $map['elements'][$parent]['box']], $screenshot->cssSize());
         $this->targetPending(ElementTarget::fromMap($map, $screenshot->cssSize(), $box['x'] + $box['w'] / 2, $box['y'] + $box['h'] / 2, null, $parent), $screenshot);
+
+        // The bigger part may hold the one it was pointed at.
+        if ($this->pendingMove !== null) {
+            $this->clearAsk();
+        }
     }
 
     public function startPdfPin(int $shotId, string $kind, string $quote, array $rects): void
@@ -474,7 +628,7 @@ new class extends Component
         $shot = $this->activeScreenshot();
         if (! $shot?->isPdfPage() || $shot->id !== $shotId || ! $this->review->isOpenForFeedback()
             || (! $this->isOwner() && ! $this->review->allowsGuestAccess())
-            || ! in_array($kind, ['comment', 'highlight', 'strikeout', 'replace'], true)) {
+            || ! in_array($kind, ['comment', 'highlight', 'strikeout'], true)) {
             return;
         }
 
@@ -503,11 +657,10 @@ new class extends Component
         $this->startPin($x, $y, $w, $h, snap: false);
         [$this->pendingX, $this->pendingY, $this->pendingW, $this->pendingH] = [$x + $w / 2, $y + $h / 2, $w, $h];
         $this->pendingPdfAnchor = ['page' => $shot->meta['page'], 'kind' => $kind, 'quote' => $quote, 'rects' => $boxes];
-        if ($kind === 'highlight' || $kind === 'strikeout' || $kind === 'replace') {
+        if ($kind !== 'comment') {
             $this->draftBody = match ($kind) {
                 'highlight' => 'Highlighted text',
                 'strikeout' => 'Remove this text.',
-                'replace' => 'Replace the selected text.',
             };
         }
     }
@@ -518,6 +671,7 @@ new class extends Component
     public function dropPendingElement(): void
     {
         $this->pendingTarget = null;
+        $this->pendingElsewhere = [];
         $this->pendingParent = null;
     }
 
@@ -530,6 +684,7 @@ new class extends Component
     protected function targetPending(?array $target, Screenshot $screenshot): void
     {
         $this->pendingTarget = $target;
+        $this->findElsewhere();
         $map = $target !== null ? $screenshot->elementMap() : null;
         $this->pendingParent = $map !== null && is_int($target['index'] ?? null) ? ElementTarget::parentOf($map, $target['index']) : null;
 
@@ -552,7 +707,7 @@ new class extends Component
      *
      * @param  array{x?: mixed, y?: mixed, w?: mixed, h?: mixed}  $box
      */
-    public function markLiveElement(string $selector, array $box, ?string $edited = null, ?int $shotId = null): bool
+    public function markLiveElement(string $selector, array $box, ?int $shotId = null): bool
     {
         $screenshot = $this->activeScreenshot();
 
@@ -573,10 +728,6 @@ new class extends Component
             $this->startPin($num('x') / $css['w'], $num('y') / $css['h'], $num('w') / $css['w'], $num('h') / $css['h']);
         } else {
             return false;
-        }
-
-        if ($this->pendingX !== null && $edited !== null && trim($edited) !== '') {
-            $this->draftSuggestedCopy = mb_substr(FeedbackText::sanitizeBody($edited), 0, 2000);
         }
 
         return $this->pendingX !== null;
@@ -614,14 +765,52 @@ new class extends Component
         $this->pendingW = null;
         $this->pendingH = null;
         $this->pendingTarget = null;
+        $this->pendingElsewhere = [];
         $this->pendingPdfAnchor = null;
         $this->pendingParent = null;
         $this->draftBody = '';
         $this->draftBodyReferences = [];
-        $this->draftSuggestedCopy = '';
+        $this->clearAsk();
+        $this->pendingPointing = null;
     }
 
-    public function savePin(): void
+    /** Look for the pending part on the page's other sizes, and guess whether the note is about them too. */
+    protected function findElsewhere(): void
+    {
+        if ($shot = $this->activeScreenshot()) {
+            $this->pendingElsewhere = MarkSizes::elsewhere($this->review->screenshots, $shot, $this->pendingTarget);
+            $this->draftAllSizes = MarkSizes::coversAll($this->review->screenshots, $shot);
+        }
+    }
+
+    /** @return array<string, mixed>|null the sizes the pending note covers (MarkSizes) */
+    public function pendingSizes(?bool $all = null): ?array
+    {
+        $shot = $this->pendingElsewhere === [] ? null : $this->activeScreenshot();
+
+        return $shot ? MarkSizes::make($this->review->screenshots, $shot, $this->pendingElsewhere, $all ?? $this->draftAllSizes) : null;
+    }
+
+    /** @return Collection<int, Annotation> marks made on another size that cover this one */
+    public function coveringMarks(Screenshot $shot): Collection
+    {
+        return $this->review->screenshots->flatMap->annotations
+            ->filter(fn (Annotation $mark) => MarkSizes::areaOn($mark->pointing['sizes'] ?? null, $shot) !== null)
+            ->values();
+    }
+
+    public function setMarkSizes(int $annotationId, bool $all, MarkLifecycleService $lifecycle): void
+    {
+        $mark = $this->isOwner() && $this->review->isOpenForFeedback() ? $this->ownedAnnotation($annotationId) : null;
+
+        if ($mark) {
+            $lifecycle->setSizes($this->review, $mark, $all);
+            $this->loadReview();
+        }
+    }
+
+    /** @param  ?string  $example  a picture to go with the note, as a data URL */
+    public function savePin(?string $example = null): void
     {
         if ($this->mode === 'guest' && ! $this->review->allowsGuestAccess()) {
             return;
@@ -632,13 +821,14 @@ new class extends Component
         }
 
         $this->draftBody = FeedbackText::sanitizeBody($this->draftBody);
-        $this->draftSuggestedCopy = FeedbackText::sanitizeBody($this->draftSuggestedCopy);
         $this->guestName = FeedbackText::sanitizeName($this->guestName);
 
+        $ask = $this->pendingAsk();
+
         $rules = [
-            'draftBody' => FeedbackText::bodyRules(),
+            // An ask says enough on its own.
+            'draftBody' => $ask ? ['nullable', 'string', 'max:2000'] : FeedbackText::bodyRules(),
             'draftSeverity' => ['required', 'in:'.implode(',', Annotation::severities())],
-            'draftSuggestedCopy' => [($this->pendingPdfAnchor['kind'] ?? null) === 'replace' ? 'required' : 'nullable', 'string', 'max:2000'],
         ];
 
         $messages = [
@@ -646,10 +836,8 @@ new class extends Component
         ];
 
         if (! $this->isOwner()) {
-            $this->draftSeverity = Annotation::SEVERITY_MUST_FIX;
             FeedbackText::throttleGuest($this->review->id);
             $rules['guestName'] = FeedbackText::nameRules();
-            unset($rules['draftSeverity'], $rules['draftSuggestedCopy']);
             $messages = array_merge($messages, FeedbackText::nameMessages('guestName'), [
                 'guestName.required' => 'Add your name so the owner knows who suggested this.',
             ]);
@@ -662,6 +850,18 @@ new class extends Component
         if (! $screenshot || $screenshot->captureFailed()) {
             return;
         }
+
+        $body = MarkAsk::body($ask, $this->draftBody, $this->pendingParts());
+
+        try {
+            $example = app(MarkLifecycleService::class)->storeExample($screenshot, $example);
+        } catch (ValidationException) {
+            $this->addError('draftBody', 'That example isn’t a picture we can read. Try another one.');
+
+            return;
+        }
+
+        $pointing = (($sizes = $this->pendingSizes()) ? ['sizes' => $sizes] : []) + ($this->pendingPointing ?? []) ?: null;
 
         $hasRegion = $this->pendingPdfAnchor !== null || ($this->pendingW !== null && $this->pendingH !== null
             && $this->pendingW >= NormalizedArea::MIN_MARK_SIDE && $this->pendingH >= NormalizedArea::MIN_MARK_SIDE);
@@ -685,13 +885,15 @@ new class extends Component
                 $this->pendingY,
                 $area,
                 $this->draftSeverity,
-                $this->draftBody,
+                $body,
                 [
-                    'suggested_copy' => $this->draftSuggestedCopy !== '' ? $this->draftSuggestedCopy : null,
                     'source' => Annotation::SOURCE_HUMAN,
                     'target' => $this->pendingTarget,
                     'pdf_anchor' => $this->pendingPdfAnchor,
                     'element_references' => $this->draftBodyReferences ?: null,
+                    'ask' => $ask,
+                    'pointing' => $pointing,
+                    'example_screenshot_id' => $example?->id,
                 ],
             );
         } else {
@@ -699,13 +901,16 @@ new class extends Component
                 'source' => Finding::SOURCE_GUEST,
                 'author' => $this->guestName,
                 'severity' => $this->draftSeverity,
-                'body' => $this->draftBody,
-                'x' => $this->pendingX,
-                'y' => $this->pendingY,
+                'body' => $body,
+                'x' => isset($this->pendingPointing['whole']) ? null : $this->pendingX,
+                'y' => isset($this->pendingPointing['whole']) ? null : $this->pendingY,
                 'area' => $area,
                 'target' => $this->pendingTarget,
                 'pdf_anchor' => $this->pendingPdfAnchor,
                 'element_references' => $this->draftBodyReferences ?: null,
+                'ask' => $ask,
+                'pointing' => $pointing,
+                'example_screenshot_id' => $example?->id,
                 'status' => Finding::STATUS_OPEN,
             ]);
         }
@@ -992,6 +1197,53 @@ new class extends Component
         $this->loadReview();
     }
 
+    /**
+     * What the capture found broken on this shot, with the number of the mark
+     * made from each, if there is one.
+     */
+    public function problems(): array
+    {
+        $shot = $this->isOwner() ? $this->activeScreenshot() : null;
+
+        return $shot === null ? [] : array_map(fn (array $problem) => $problem + [
+            'mark' => $shot->annotations->first(fn (Annotation $mark) => ($mark->pointing['found'] ?? null) === $problem['key'])?->number,
+        ], PageProblems::for($shot));
+    }
+
+    /** @param  ?string  $key  one of them, or null for all */
+    public function markProblem(?string $key, MarkLifecycleService $lifecycle): void
+    {
+        $shot = $this->activeScreenshot();
+
+        if (! $shot || ! $this->isOwner() || ! $this->review->isOpenForFeedback()) {
+            return;
+        }
+
+        $marks = array_values(array_filter(array_map(
+            fn (string $each) => $lifecycle->markProblem($shot, $each),
+            $key !== null ? [$key] : array_column($this->problems(), 'key'),
+        )));
+
+        if ($marks !== []) {
+            $this->offerUndo(
+                count($marks) === 1 ? 'Added M'.$marks[0]->number : 'Added '.count($marks).' marks',
+                ['kind' => 'findings', 'pins' => array_column($marks, 'id')],
+            );
+        }
+
+        $this->loadReview();
+    }
+
+    /** Tap one of the answers the agent offered. */
+    public function pickOption(int $annotationId, int $commentId, int $at, MarkLifecycleService $lifecycle): void
+    {
+        $mark = $this->isOwner() && $this->review->allowsComments() ? $this->ownedAnnotation($annotationId) : null;
+
+        if ($mark && $lifecycle->pickOption($mark, $commentId, $at)) {
+            $this->loadReview();
+        }
+    }
+
     public function setCommentReaction(int $commentId, string $reaction, bool $selected): void
     {
         if (! $this->review->allowsComments() || (! $this->isOwner() && ! $this->review->allowsGuestAccess())) {
@@ -1130,7 +1382,7 @@ new class extends Component
             : ($area ? (float) $area['x'] + ((float) $area['w'] / 2) : 0.5);
         $y = $finding->y !== null
             ? (float) $finding->y
-            : ($area ? (float) $area['y'] + ((float) $area['h'] / 2) : 0.5);
+            : ($area ? (float) $area['y'] + ((float) $area['h'] / 2) : (isset($finding->pointing['whole']) ? 0 : 0.5));
 
         $pin = app(MarkLifecycleService::class)->createMark(
             $screenshot,
@@ -1146,7 +1398,7 @@ new class extends Component
             ]
             // A guest's pick carries over as it was; a hint that points
             // nowhere on the page is tied to no element.
-            + ['element_references' => $finding->element_references]
+            + ['element_references' => $finding->element_references, 'ask' => $severity === Annotation::SEVERITY_KEEP ? null : $finding->ask, 'pointing' => $finding->pointing, 'example_screenshot_id' => $finding->example_screenshot_id]
             + ($finding->target !== null || ($area === null && $finding->x === null) ? ['target' => $finding->target] : []),
         );
 
@@ -1730,6 +1982,10 @@ new class extends Component
                 finding: null,
                 mark: null,
                 from: null,
+                {{-- The open note waits while the person points at another part: 'move', 'inside' or 'match'. --}}
+                placing: false,
+                {{-- The Size tool was used, so the note opens with the handle out. --}}
+                sizing: false,
                 open(id, from = 'canvas', toggle = true) {
                     this.finding = null;
                     if (toggle && this.mark === id) { this.close(); return; }

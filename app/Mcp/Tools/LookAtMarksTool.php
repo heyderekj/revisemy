@@ -97,12 +97,15 @@ class LookAtMarksTool extends Tool
 
             if ($crop === null) {
                 $content[] = Response::text($caption."\nNo picture for this one: it sits below the part of the page I can crop. Use its area coordinates in work_packets.pins.");
-
-                continue;
+            } else {
+                $content[] = Response::text($caption);
+                $content[] = Response::image($crop['jpeg'], 'image/jpeg');
             }
 
-            $content[] = Response::text($caption);
-            $content[] = Response::image($crop['jpeg'], 'image/jpeg');
+            if ($mark->example && $example = $this->crops->whole($mark->example)) {
+                $content[] = Response::text("The example the person added to M{$mark->number}, to show what they mean:");
+                $content[] = Response::image($example, 'image/jpeg');
+            }
         }
 
         return Response::make($content);
@@ -116,7 +119,7 @@ class LookAtMarksTool extends Tool
     {
         $query = Annotation::query()
             ->whereHas('screenshot', fn ($q) => $q->whereIn('review_id', array_filter([$reviewId, $parentId])))
-            ->with('screenshot');
+            ->with(['screenshot', 'example']);
 
         if ($ids !== null) {
             return $query->whereKey($ids)->get()->sortBy('number')->values();

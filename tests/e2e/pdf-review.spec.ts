@@ -49,15 +49,15 @@ test('a 30-page PDF preserves a text mark through export and a moved, revised sl
         selection.removeAllRanges();
         selection.addRange(range);
     });
-    await page.getByRole('button', { name: 'Suggest replacement' }).click();
+    await page.getByRole('button', { name: 'Strike out' }).click();
     await expect(page.getByRole('dialog', { name: 'Leave a note' })).toContainText('Pay within 30 days.');
-    await page.getByRole('textbox', { name: 'Suggested copy' }).fill('Pay within 45 days.');
+    await page.getByRole('textbox', { name: 'Mark note' }).fill('We give people 45 days now.');
     await page.getByRole('button', { name: 'Save mark' }).click();
     await expect(page.getByRole('dialog', { name: 'Leave a note' })).toBeHidden();
     const refreshed = await (await api.get('/api/reviews/' + review.id)).json();
     expect(refreshed.screenshots[17].pins[0]).toMatchObject({
-        suggested_copy: 'Pay within 45 days.',
-        pdf_anchor: { page: 18, kind: 'replace', quote: 'Pay within 30 days.' },
+        body: 'We give people 45 days now.',
+        pdf_anchor: { page: 18, kind: 'strikeout', quote: 'Pay within 30 days.' },
     });
 
     const download = await page.request.get(path(review.review_url) + '/annotated.pdf');
@@ -67,8 +67,8 @@ test('a 30-page PDF preserves a text mark through export and a moved, revised sl
     const annotations = annotated.getPage(17).node.lookup(PDFName.of('Annots'), PDFArray);
     expect(annotations.size()).toBe(1);
     const annotation = annotations.lookup(0, PDFDict);
-    expect(annotation.get(PDFName.of('Subtype'))?.toString()).toBe('/Highlight');
-    expect(annotation.lookup(PDFName.of('Contents'), PDFHexString).decodeText()).toContain('Pay within 45 days.');
+    expect(annotation.get(PDFName.of('Subtype'))?.toString()).toBe('/StrikeOut');
+    expect(annotation.lookup(PDFName.of('Contents'), PDFHexString).decodeText()).toContain('We give people 45 days now.');
     const stored = await page.request.get(path(review.review_url) + '/original.pdf');
     expect(await stored.body()).toEqual(input);
 

@@ -10,6 +10,7 @@
 @php($guestCount = $this->openGuestSuggestions->count())
 @php($hintCount = $secondOpinionCount + $guestCount)
 @php($hints = $this->visibleHints())
+@php($problems = $this->problems())
 @php($status = $shot?->second_opinion_status ?? 'idle')
 
 <aside
@@ -98,7 +99,7 @@
         x-bind:style="$store.rmPanel.full && $store.rmPanel.compact() ? 'height: 100svh' : ''"
     >
         <div class="flex shrink-0 border-b border-border px-4" role="tablist" aria-label="Feedback type" x-on:keydown="tabKeys($event)">
-            @foreach (['marks' => [$mode === 'owner' ? 'My marks' : 'Owner marks', $rows->count()], 'hints' => [$mode === 'owner' ? 'Hints' : 'Suggestions', $hintCount], 'brief' => ['Brief', null]] as $name => [$label, $count])
+            @foreach (['marks' => [$mode === 'owner' ? 'My marks' : 'Owner marks', $rows->count()], 'hints' => [$mode === 'owner' ? 'Hints' : 'Suggestions', $hintCount + collect($problems)->whereNull('mark')->count()], 'brief' => ['Brief', null]] as $name => [$label, $count])
                 <button
                     type="button"
                     id="feedback-tab-{{ $name }}"
@@ -199,6 +200,10 @@
             </section>
 
             <section id="feedback-hints" role="tabpanel" aria-labelledby="feedback-tab-hints" tabindex="0" data-panel="hints" x-show="tab === 'hints'" x-cloak>
+                @if ($problems !== [])
+                    @include('review.partials.problems')
+                @endif
+
                 <div class="mb-3 flex min-h-8 items-center gap-2">
                     <p class="min-w-0 flex-1 text-xs text-muted-foreground">
                         {{ $mode === 'owner' ? 'Accept a hint to turn it into a mark.' : 'The owner decides which suggestions become marks.' }}

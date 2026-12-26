@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\DecisionRecorder;
+use App\Support\MarkPointing;
 use App\Support\NormalizedArea;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -397,8 +398,20 @@ class Annotation extends Model
         return 'accent-[var(--key)]';
     }
 
+    /**
+     * What to draw on the picture for this mark beyond its box.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function drawing(): ?array
+    {
+        return $this->ask || $this->pointing ? MarkPointing::drawing($this->ask, $this->pointing, $this->screenshot->cssSize()) : null;
+    }
+
     protected $fillable = [
         'element_references',
+        'ask',
+        'pointing',
         'screenshot_id',
         'x',
         'y',
@@ -416,6 +429,7 @@ class Annotation extends Model
         'status_by',
         'resolution_note',
         'after_screenshot_id',
+        'example_screenshot_id',
         'resolved_at',
         'verified_at',
     ];
@@ -424,6 +438,8 @@ class Annotation extends Model
     {
         return [
             'element_references' => 'array',
+            'ask' => 'array',
+            'pointing' => 'array',
             'x' => 'float',
             'y' => 'float',
             'area' => 'array',
@@ -490,7 +506,7 @@ class Annotation extends Model
 
     public function comments(): HasMany
     {
-        return $this->hasMany(AnnotationComment::class)->orderBy('created_at');
+        return $this->hasMany(AnnotationComment::class)->orderBy('created_at')->orderBy('id');
     }
 
     /**
@@ -499,6 +515,18 @@ class Annotation extends Model
     public function afterScreenshot(): BelongsTo
     {
         return $this->belongsTo(Screenshot::class, 'after_screenshot_id');
+    }
+
+    /** The picture the person added to show what they mean. */
+    public function example(): BelongsTo
+    {
+        return $this->belongsTo(Screenshot::class, 'example_screenshot_id');
+    }
+
+    /** Whether the agent has asked something with answers to tap, and nobody has replied. */
+    public function needsAnswer(): bool
+    {
+        return (bool) $this->comments->last()?->options;
     }
 
     public function events(): HasMany

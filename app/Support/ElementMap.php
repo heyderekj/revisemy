@@ -14,6 +14,9 @@ use App\Services\Capture\CaptureSettleScript;
  */
 class ElementMap
 {
+    /** Most lines of words kept for pointing at some of them. */
+    public const MAX_LINES = 2_000;
+
     /** Largest map accepted, as JSON. */
     public const MAX_BYTES = 1_500_000;
 
@@ -87,7 +90,39 @@ class ElementMap
                 'height' => (int) round(self::number($viewport['height'] ?? null, 1, 10_000) ?? 800),
             ],
             'elements' => $elements,
+            'lines' => self::lines($raw['lines'] ?? null, $moved, $width, $height),
+            'problems' => PageProblems::sanitize($raw['problems'] ?? null, $moved),
         ], 'note' => null];
+    }
+
+    /**
+     * Where the words are, a row per line: [element, y, h, [x, w, …], words],
+     * with one x and w for each word. Rows that don't add up are dropped.
+     *
+     * @param  array<int, int>  $moved  where each element ended up
+     * @return list<array{0: int, 1: int, 2: int, 3: list<int>, 4: string}>
+     */
+    protected static function lines(mixed $raw, array $moved, float $width, float $height): array
+    {
+        $lines = [];
+
+        foreach (array_slice(is_array($raw) ? array_values($raw) : [], 0, self::MAX_LINES) as $line) {
+            $line = is_array($line) ? array_values($line) : [];
+            $spans = is_array($line[3] ?? null) ? array_values($line[3]) : [];
+            $words = self::text($line[4] ?? null, 1_000);
+            $y = self::number($line[1] ?? null, 0, $height);
+            $h = self::number($line[2] ?? null, 1, 2_000);
+            $spans = array_map(fn ($n) => self::number($n, 0, $width), $spans);
+
+            if (! is_int($line[0] ?? null) || ! isset($moved[$line[0]]) || $words === null || $y === null || $h === null
+                || in_array(null, $spans, true) || count($spans) !== 2 * count(explode(' ', $words))) {
+                continue;
+            }
+
+            $lines[] = [$moved[$line[0]], (int) $y, (int) $h, array_map('intval', $spans), $words];
+        }
+
+        return $lines;
     }
 
     /**
@@ -138,6 +173,7 @@ class ElementMap
             'vh' => (int) ($map['viewport']['height'] ?? 800),
             'kinds' => $kinds,
             'e' => $rows,
+            ...(($map['lines'] ?? []) !== [] ? ['l' => $map['lines']] : []),
         ];
     }
 

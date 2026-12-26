@@ -159,6 +159,7 @@ class ScreenshotStorage
             'elements_pick_path' => $pickPath,
             'element_count' => count($map['elements']),
             'elements_version' => $map['version'],
+            'problems' => $map['problems'],
         ] + ($source === 'upload' ? ['elements_source' => 'upload'] : [])]);
 
         return null;

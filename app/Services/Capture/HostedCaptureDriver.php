@@ -154,6 +154,7 @@ export default async function ({ page, context }) {
     return layout();
   };
   await page.setViewport(want);
+  await page.evaluateOnNewDocument(context.listen).catch(() => {});
   timed('setup');
   // A page that never goes quiet still has something to shoot.
   const navigation = await page.goto(context.url, { waitUntil: context.waitUntil, timeout: context.timeout }).catch((e) => {
@@ -544,6 +545,7 @@ JS;
             'waitUntil' => $this->gotoOptions()['waitUntil'],
             'timeout' => $this->gotoOptions()['timeout'],
             'waitMs' => $this->waitMs(),
+            'listen' => CaptureSettleScript::errorListener(),
             'settle' => CaptureSettleScript::functionBody(
                 sweep: $sweep,
                 hideConsent: $viewport['settings']['hide_consent'],

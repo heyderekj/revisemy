@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
  * Everything that happened on one mark, in order: the mark itself, every
  * state change and every comment, each with who did it. The web review, the
  * board, the inline review and the agent payload all read this one list, so
- * they can't disagree about who did what.
+ * they can't disagree about who did what. Answers an agent offers with its
+ * question come along until somebody replies.
  *
  * Marks from before events were recorded get their steps rebuilt from the
  * timestamps they carry (resolved_at, verified_at), credited the way the old
@@ -25,7 +26,7 @@ class MarkTimeline
     public const KIND_COMMENT = 'comment';
 
     /**
-     * @return list<array{kind: string, comment_id?: int, reactions?: array<string, array{count: int, selected: bool}>, actor: string, author: ?string, verb: string, body: ?string, after_screenshot_id: ?int, after_screenshot_url: ?string, at: ?Carbon}>
+     * @return list<array{kind: string, comment_id?: int, options?: list<string>, reactions?: array<string, array{count: int, selected: bool}>, actor: string, author: ?string, verb: string, body: ?string, after_screenshot_id: ?int, after_screenshot_url: ?string, at: ?Carbon}>
      */
     public static function for(Annotation $mark): array
     {
@@ -67,6 +68,8 @@ class MarkTimeline
 
         $comments = $mark->relationLoaded('comments') ? $mark->comments : $mark->comments()->get();
 
+        $latest = $comments->last();
+
         foreach ($comments as $comment) {
             /** @var AnnotationComment $comment */
             $entries[] = [
@@ -81,7 +84,7 @@ class MarkTimeline
                 'after_screenshot_url' => null,
                 'at' => $comment->created_at,
                 'rank' => 2,
-            ] + ($comment->reactions ? ['reactions' => $comment->reactionSummary(AnnotationComment::AUTHOR_OWNER)] : []);
+            ] + ($comment->options && $comment->is($latest) ? ['options' => $comment->options] : []) + ($comment->reactions ? ['reactions' => $comment->reactionSummary(AnnotationComment::AUTHOR_OWNER)] : []);
         }
 
         // The mark always opens it; then oldest first. Within the same second

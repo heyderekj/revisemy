@@ -190,21 +190,49 @@ class MarkBrief
                 : '- Not answered yet. Ask the person before you change anything for this one.';
         }
 
-        if (is_array($element = $pin['element'] ?? null)) {
+        $parts = $pin['parts'] ?? [];
+
+        if ($pin['drawn'] ?? false) {
+            $lines[] = '- The person drew this on the page by hand: look at the picture to see it.';
+        }
+
+        if (filled($pin['words']['quote'] ?? null)) {
+            $lines[] = '- About these words: "'.self::oneLine($pin['words']['quote']).'"';
+        }
+
+        if ($parts === [] && is_array($element = $pin['element'] ?? null)) {
             $lines[] = '- On: '.self::element($element);
+        }
+
+        foreach ($parts as $at => $part) {
+            $lines[] = '- '.(($pin['drawn'] ?? false) ? 'Drawn over' : 'Part '.($at + 1)).': '.self::element($part);
+        }
+
+        if (is_array($to = $pin['ask']['to'] ?? null)) {
+            $lines[] = '- '.($pin['ask']['do'] === MarkAsk::MATCH ? 'Make it look like' : 'Move it '.MarkAsk::PLACES[$pin['ask']['place']]).': '.self::element($to);
         }
 
         foreach ($pin['element_references'] ?? [] as $reference) {
             $lines[] = '- Also points at: '.self::element($reference);
         }
 
-        if (is_array($area = $pin['area'] ?? null)) {
+        if ($sizes = $pin['sizes'] ?? []) {
+            $lines[] = '- Screen sizes: '.(count($sizes) === 1 ? 'only '.$sizes[0].'. Leave the others as they are.' : implode(', ', $sizes));
+        }
+
+        if ($pin['whole_page'] ?? false) {
+            $lines[] = '- Where: the whole page';
+        } elseif (is_array($area = $pin['area'] ?? null)) {
             $lines[] = sprintf('- Where: a box %d%% from the left and %d%% from the top, %d%% wide and %d%% tall', ...array_map(
                 fn ($value) => (int) round($value * 100),
                 [$area['x'], $area['y'], $area['w'], $area['h']],
             ));
         } else {
             $lines[] = sprintf('- Where: a point %d%% from the left and %d%% from the top', (int) round($pin['x'] * 100), (int) round($pin['y'] * 100));
+        }
+
+        if (filled($pin['example_url'] ?? null)) {
+            $lines[] = '- They added a picture of what they mean: '.$pin['example_url'];
         }
 
         $lines[] = '- Picture: '.self::pictureUrl((int) $pin['id'], $until);

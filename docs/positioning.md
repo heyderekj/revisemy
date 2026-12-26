@@ -1,6 +1,6 @@
 # Positioning and voice
 
-Last updated: 2026-12-11
+Last updated: 2026-12-26
 
 ## What ReviseMy is
 
@@ -19,6 +19,7 @@ ReviseMy is made by Testament Made, LLC, the studio behind Koati. The two are se
 - Not a project tracker. A review has marks and passes; it does not have assignees, due dates or a backlog.
 - Not an account you need. Nobody has to sign up. A try token, a one-click Connect or starting a review at `/new` is the whole setup, and the review link is the whole login. Signing in with an email is optional: it opens your reviews in any browser and lets you invite people.
 - Not a wiki. The decision record holds only what people settled about how the work looks, never tasks or notes.
+- Not a copy editor. A mark points at the words and says what's off; nobody types the new ones into the page.
 - Not an AI reviewer. The second opinion offers hints; a person's marks are the only ones that count.
 
 ## Voice

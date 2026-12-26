@@ -97,6 +97,8 @@ new class extends Component
         </ol>
     </section>
 
+    @include('home.tools')
+
     {{-- Who it's for: two cells, each led by a picture. --}}
     <section id="who" class="scroll-mt-16" aria-labelledby="rm-who">
         <h2 id="rm-who" class="px-[var(--rm-pad)] pb-8 pt-16 {{ $heading }}">

@@ -25,6 +25,12 @@
                         <time class="text-zinc-400" :datetime="entry.at" x-show="entry.at" x-text="'· ' + ago(entry.at)"></time>
                     </p>
                     <p class="mt-1 rounded-xl px-2.5 py-1.5 text-sm leading-relaxed text-pretty whitespace-pre-line text-zinc-800" :class="entry.actor === 'agent' ? 'bg-sky-50' : 'bg-well'" x-show="entry.body" x-text="entry.body"></p>
+                    <div class="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="Answer your agent" x-show="payload.comments_enabled && (entry.options || []).length">
+                        <template x-for="option in (entry.options || [])" :key="option">
+                            <button type="button" class="min-h-8 rounded-xl bg-raised px-3 py-1.5 text-left text-sm font-medium text-zinc-900 ring-1 ring-border transition-colors ring-inset hover:bg-chip focus-visible:outline-2 focus-visible:outline-key disabled:opacity-60"
+                                :disabled="busy" @click="pickOption({{ $pin }}, option)" x-text="option"></button>
+                        </template>
+                    </div>
                     @include('mcp.partials.element-reference-chips', ['references' => '(entry.element_references || [])'])
                     <template x-if="entry.comment_id && (payload.comments_enabled || entry.reactions)">
                         @include('mcp.partials.comment-reactions')

@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { mcp, ROOT, seedReview } from './support/app';
+import { FIXTURE_SIZES, mcp, ROOT, seedReview } from './support/app';
 
 type HostMessage = { copy: 'older' | 'newer'; method: string; params: any };
 
@@ -12,14 +12,14 @@ type HostMessage = { copy: 'older' | 'newer'; method: string; params: any };
  * Both are served by Playwright, on the app's origin, so the copies share
  * a BroadcastChannel and tools/call reaches the real MCP server.
  */
-async function openInHost(page: Page, title: string, { silentMessage = false, elements = false } = {}) {
-    const { api, token, review } = await seedReview(title, { elements });
+async function openInHost(page: Page, title: string, { silentMessage = false, ...seed }: { silentMessage?: boolean } & Parameters<typeof seedReview>[1] = {}) {
+    const { api, token, review } = await seedReview(title, seed);
 
     // A mark, so asking for changes has something to send.
     const shot = (await (await api.get(`/api/reviews/${review.id}`)).json()).screenshots[0];
     const marked = await mcp(api, 'tools/call', {
         name: 'add_mark',
-        arguments: { review_id: review.id, screenshot_id: shot.id, x: 0.5, y: 0.5, severity: 'must-fix', body: 'Button label is vague.', suggested_copy: 'Start my free trial' },
+        arguments: { review_id: review.id, screenshot_id: shot.id, x: 0.5, y: 0.5, severity: 'must-fix', body: 'Button label is vague.' },
     });
     expect(marked.isError, JSON.stringify(marked.content)).toBeFalsy();
 
@@ -92,8 +92,6 @@ test('opening a mark inline shows what the web shows', async ({ page }) => {
     await newer.locator('button', { hasText: /^M1$/ }).first().click();
     const detail = newer.locator('[data-mark-detail]:visible');
     await expect(detail.getByText('Button label is vague.')).toBeVisible();
-    await expect(detail.getByText('Suggested copy')).toBeVisible();
-    await expect(detail.getByText('Start my free trial')).toBeVisible();
 });
 
 test('a host that never takes the message leaves the person a nudge', async ({ page }) => {
@@ -127,17 +125,18 @@ test('the inline review marks the element under a click, as the web does', async
     await page.mouse.click(x, y);
     const pending = newer.locator('[data-pending-element]');
     await expect(pending.locator('[data-element-chip]')).toContainText('Button');
-    await pending.getByText('Inspect').click();
-    await expect(pending.locator('[data-element-inspect]')).toContainText('#2563eb');
-    await pending.getByRole('button', { name: /Reference Background #2563eb/ }).click();
-    await pending.getByText('More properties', { exact: true }).click();
-    await pending.getByRole('button', { name: 'Reference Line height 24px' }).click();
+    const inspect = newer.locator('[data-element-inspect]:visible');
+    await inspect.getByText('Inspect').click();
+    await expect(inspect).toContainText('#2563eb');
+    await inspect.getByRole('button', { name: /Reference Background #2563eb/ }).click();
+    await inspect.getByText('More properties', { exact: true }).click();
+    await inspect.getByRole('button', { name: 'Reference Line height 24px' }).click();
     await expect(newer.getByRole('button', { name: /Remove reference to Background/ })).toBeVisible();
 
     await newer.getByPlaceholder('What should change here?').fill('Optional: make the button more specific.');
-    await expect(newer.getByRole('combobox', { name: 'Kind of mark' })).toHaveValue('nit');
+    await expect(newer.getByRole('radio', { name: 'Nice to have' })).toBeChecked();
     await newer.getByPlaceholder('What should change here?').fill('Make the button say what you get.');
-    await newer.getByRole('button', { name: 'Add mark' }).click();
+    await newer.getByRole('button', { name: 'Save mark' }).click();
 
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins
         .find((p: any) => p.body === 'Make the button say what you get.')).toMatchObject({
@@ -240,4 +239,147 @@ test('the inline board reviews a fix with before and after evidence', async ({ p
     await expect(detail.getByRole('img', { name: 'After — submitted screenshot of the fix' })).toBeVisible();
     await detail.getByRole('button', { name: 'Verify & next' }).click();
     await expect(newer.getByText('All ready fixes reviewed.')).toBeVisible();
+});
+
+test('the inline review moves a part by pointing at where it goes', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline move', { elements: true });
+    await expect(newer.getByRole('button', { name: 'Snap' })).toBeVisible();
+
+    const shot = newer.locator('[x-ref="overlay"]');
+    await shot.scrollIntoViewIfNeeded();
+    const at = async (x: number, y: number) => {
+        const box = (await shot.boundingBox())!;
+        return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
+    };
+    await page.mouse.click(...(await at(200, 230)));
+    await newer.getByRole('button', { name: 'Move it', exact: true }).click();
+    await shot.scrollIntoViewIfNeeded();
+    await page.mouse.move(...(await at(300, 110)));
+    await expect(newer.locator('[data-drop-line]')).toContainText('Above Heading “Plans for every team”');
+    await page.mouse.click(...(await at(300, 110)));
+    await expect(newer.locator('[data-pending-move]')).toContainText('Move it above Heading “Plans for every team”');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+
+    await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins
+        .find((p: any) => p.ask)).toMatchObject({
+        body: 'Move this above Heading “Plans for every team”.',
+        ask: { do: 'move', place: 'above', to: { selector: '#hero > h1' } },
+    });
+});
+
+test('the inline review points at several parts, matches one to another and keeps a drawing', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline tools', { elements: true });
+    const pins = async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+    const shot = newer.locator('[x-ref="overlay"]');
+    const at = async (x: number, y: number) => {
+        await shot.scrollIntoViewIfNeeded();
+        const box = (await shot.boundingBox())!;
+        return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
+    };
+    const tool = (name: string) => newer.locator(`[data-tool=${name}]`).click();
+    const save = async (body: string) => {
+        await newer.getByRole('button', { name: 'Save mark' }).click();
+        await expect.poll(async () => (await pins()).map((pin: any) => pin.body)).toContain(body);
+    };
+
+    await tool('several');
+    await page.mouse.click(...(await at(200, 230)));
+    await page.mouse.click(...(await at(300, 120)));
+    await newer.getByRole('button', { name: 'Write a note' }).click();
+    await newer.getByRole('button', { name: 'Line them up' }).click();
+    await save('Line these up.');
+
+    await tool('match');
+    await page.mouse.click(...(await at(200, 230)));
+    await page.mouse.click(...(await at(300, 120)));
+    await expect(newer.locator('[data-pending-move]')).toContainText('Make it look like Heading “Plans for every team”');
+    await save('Make this look like Heading “Plans for every team”.');
+
+    await tool('draw');
+    await page.mouse.move(...(await at(150, 230)));
+    await page.mouse.down();
+    await page.mouse.move(...(await at(300, 280)));
+    await page.mouse.move(...(await at(420, 124)));
+    await page.mouse.up();
+    await newer.getByRole('button', { name: 'Write a note' }).click();
+    await newer.getByRole('textbox', { name: 'Mark note' }).fill('Swap these.');
+    await save('Swap these.');
+
+    expect((await pins()).map((pin: any) => [pin.ask?.do, pin.parts?.length, pin.drawn])).toEqual(
+        expect.arrayContaining([['align', 2, undefined], ['match', undefined, undefined], [undefined, 2, true]]),
+    );
+});
+
+test('the inline review points at words, and at the whole page', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline words', { elements: true });
+    const pins = async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+    const note = newer.getByRole('textbox', { name: 'Mark note' });
+    const at = async (x: number, y: number) => {
+        await newer.locator('[x-ref="overlay"]').scrollIntoViewIfNeeded();
+        const box = (await newer.locator('[x-ref="overlay"]').boundingBox())!;
+        return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
+    };
+
+    await page.mouse.move(...(await at(225, 124)));
+    await page.mouse.down();
+    await page.mouse.move(...(await at(330, 126)), { steps: 4 });
+    await page.mouse.up();
+    await expect(newer.locator('[data-pending-words]')).toContainText('for every');
+    await note.fill('Say who it is for.');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+    await expect.poll(async () => (await pins()).map((pin: any) => pin.words?.quote)).toContain('for every');
+
+    await newer.locator('[data-tool=page]').click();
+    await expect(newer.locator('[data-pending-words]')).toContainText('Whole page');
+    await note.fill('Feels crowded.');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+    await expect.poll(async () => (await pins()).map((pin: any) => pin.whole_page)).toContain(true);
+});
+
+test('the inline review sends an example, and answers the agent with a tap', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline example', { elements: true });
+    const pins = async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+
+    await newer.locator('[data-tool=page]').click();
+    await newer.getByLabel('Pick a picture').setInputFiles(resolve(ROOT, 'tests/e2e/fixtures/shot.png'));
+    await expect(newer.getByRole('img', { name: 'Your example' })).toBeVisible();
+    await newer.getByRole('textbox', { name: 'Mark note' }).fill('Closer to this.');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+    await expect.poll(async () => (await pins()).some((pin: any) => pin.example_url)).toBe(true);
+
+    const mark = (await pins()).find((pin: any) => ! pin.example_url);
+    await mcp(api, 'tools/call', { name: 'reply_to_marks', arguments: { id: review.id, replies: [{ id: mark.id, body: 'Which one?', options: ['Buy now', 'Get started'] }] } });
+    await expect(newer.getByText('Needs your answer').first()).toBeVisible({ timeout: 15000 });
+    await newer.getByRole('button', { name: 'M1', exact: true }).click();
+    await newer.getByRole('button', { name: 'Get started' }).first().click();
+    await expect.poll(async () => (await pins()).find((pin: any) => pin.id === mark.id).awaiting_reply).toBe(true);
+});
+
+test('the inline review marks what the capture found', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline found', { elements: true });
+
+    const list = newer.locator('[data-problems]');
+    await list.getByRole('button', { name: 'Mark it: A script stopped' }).click();
+    await expect(list.getByText('Marked M2')).toBeVisible();
+    const pins = (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+    expect(pins.find((pin: any) => pin.whole_page)?.body).toContain('cart is not defined');
+});
+
+test('the inline review keeps a mark to one size, or covers them all', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline sizes', { details: FIXTURE_SIZES, shots: 2 });
+    const pins = async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+
+    await expect(newer.getByRole('button', { name: 'Snap' })).toBeVisible();
+    const shot = newer.locator('[x-ref="overlay"]');
+    await shot.scrollIntoViewIfNeeded();
+    const box = (await shot.boundingBox())!;
+    await page.mouse.click(box.x + 0.25 * box.width, box.y + 0.15 * box.height);
+    const sizes = newer.locator('[data-pending-sizes]');
+    await sizes.getByRole('button', { name: 'Only 1200px' }).click();
+    await expect(sizes).toContainText('Only on 1200px');
+    await sizes.getByRole('button', { name: 'Every size' }).click();
+    await newer.getByRole('textbox', { name: 'Mark note' }).fill('Shorter.');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+    await expect.poll(async () => (await pins()).find((pin: any) => pin.body === 'Shorter.')?.sizes).toEqual(['1200px', '400px']);
+    await expect(newer.locator('[data-covering-mark]')).toHaveCount(0);
 });

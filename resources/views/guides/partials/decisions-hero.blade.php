@@ -9,7 +9,7 @@
     ];
 @endphp
 
-<div class="mt-10 grid gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" aria-hidden="true">
+<div class="mt-10 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" aria-hidden="true">
     <div class="rounded-3xl bg-surface p-5 ring-1 ring-border sm:p-6">
         <div class="flex items-center justify-between gap-3">
             <p class="text-sm font-semibold text-zinc-900">Decisions</p>

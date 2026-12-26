@@ -24,7 +24,8 @@
             <div class="relative w-full bg-no-repeat"
                 :style="'aspect-ratio:' + Math.max(activePin.focus_preview.ratio || 1.6, 0.01) + ';' + bgStyle(activePin)"
                 role="img" :aria-label="'Cropped screenshot focused on mark M' + activePin.number">
-                <template x-if="activePin.focus_preview.overlay">
+                <x-mark-drawing source="(activePin.parts || activePin.strokes || activePin.words ? cropDrawing(activePin) : null)" size="({ w: 1000, h: 1000 / Math.max(activePin.focus_preview.ratio || 1.6, 0.01) })" />
+                <template x-if="activePin.focus_preview.overlay && !activePin.parts && !activePin.drawn && !activePin.words">
                     <div class="pointer-events-none absolute rounded-md border-2 border-key bg-key/15" :style="rectStyle(activePin.focus_preview.overlay)"></div>
                 </template>
                 <template x-if="activePin.focus_preview.point">
@@ -43,6 +44,18 @@
             <p class="text-xs font-medium text-muted-foreground" x-text="'Selected text · Page ' + (activePin?.pdf_anchor?.page || '')"></p>
             <blockquote class="mt-1 border-l-2 border-key px-2 text-sm text-zinc-700" x-text="activePin?.pdf_anchor?.quote"></blockquote>
         </div>
+        <div x-show="activePin?.words">
+            <p class="text-xs font-medium text-muted-foreground">Selected text</p>
+            <blockquote class="mt-1 border-l-2 border-key px-2 text-sm text-zinc-700" x-text="activePin?.words?.quote"></blockquote>
+        </div>
+        <p class="text-xs font-medium text-muted-foreground" x-show="activePin?.whole_page">On the whole page</p>
+        <p class="text-xs text-muted-foreground" x-show="activePin?.sizes" x-text="sizesLine(activePin?.sizes)" data-mark-sizes></p>
+        <template x-if="activePin?.example_url">
+            <div>
+                <p class="text-xs text-muted-foreground">Example</p>
+                <img class="mt-1 max-h-40 max-w-full rounded-lg bg-white object-contain ring-1 ring-black/[0.07]" :src="activePin.example_url" alt="The example added to this mark" loading="lazy">
+            </div>
+        </template>
         <div x-show="activePin && activePin.suggested_copy">
             <p class="text-xs text-muted-foreground">Suggested copy</p>
             <p class="mt-1 rounded-lg bg-well px-2.5 py-1.5 font-mono text-xs leading-relaxed text-zinc-700" x-text="activePin && activePin.suggested_copy"></p>

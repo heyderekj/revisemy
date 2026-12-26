@@ -122,11 +122,14 @@
             </div>
 
             <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2 md:px-3.5 md:pb-3">
-                <x-mark-detail :mark="$open" :owner-view="$mode === 'owner'" :reference-action="$review->allowsComments() ? 'toggleCommentElementReference' : null" :selected-references="$activeCommentMarkId === $open->id ? $markCommentBodyReferences : []" :reference-mark-id="$open->id" compact />
+                <x-mark-detail :mark="$open" :owner-view="$mode === 'owner'" :reference-action="$review->allowsComments() ? 'toggleCommentElementReference' : null" :selected-references="$activeCommentMarkId === $open->id ? $markCommentBodyReferences : []" :reference-mark-id="$open->id" :sizes-action="$mode === 'owner' && $review->isOpenForFeedback() ? 'setMarkSizes' : null" compact />
                 <x-mark-timeline :mark="$open" :owner-view="$mode === 'owner'" :can-react="$review->allowsComments()" class="mt-4" wire:key="popover-timeline-{{ $open->id }}-{{ $open->updated_at?->timestamp }}" />
             </div>
 
             <div class="shrink-0 border-t border-border px-4 pb-2 md:px-3.5 md:pt-1 md:pb-3">
+                @if ($mode === 'owner' && $review->allowsComments())
+                    <x-mark-question :mark="$open" class="py-2" />
+                @endif
                 @include('review.partials.mark-actions', ['pin' => $open, 'previous' => false, 'inPopover' => true])
             </div>
         </div>

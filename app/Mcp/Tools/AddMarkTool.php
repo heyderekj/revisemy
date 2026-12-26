@@ -9,8 +9,13 @@ use App\Services\MarkLifecycleService;
 use App\Services\ReviewService;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
+use App\Support\MarkAsk;
+use App\Support\MarkPointing;
+use App\Support\MarkSizes;
 use App\Support\NormalizedArea;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -68,10 +73,22 @@ class AddMarkTool extends Tool
             'selector' => 'nullable|string|max:300',
             'snap' => 'nullable|boolean',
             'severity' => 'required|in:'.implode(',', Annotation::severities()),
-            'body' => FeedbackText::bodyRules(),
+            'body' => ['required_without_all:ask,found', ...array_diff(FeedbackText::bodyRules(), ['required'])],
+            'ask' => 'nullable|in:'.implode(',', MarkAsk::all()),
+            'move_to' => 'nullable|integer|min:0',
+            'move_place' => 'nullable|in:'.implode(',', array_keys(MarkAsk::PLACES)),
+            'scale' => 'nullable|integer|between:'.MarkAsk::MIN_SCALE.','.MarkAsk::MAX_SCALE,
+            'parts' => 'nullable|array|max:'.MarkPointing::MAX_PARTS,
+            'parts.*' => 'integer|min:0',
+            'strokes' => 'nullable|array|max:'.MarkPointing::MAX_STROKES,
+            'words' => 'nullable|array|size:4',
+            'words.*' => 'integer|min:0',
+            'whole_page' => 'nullable|boolean',
+            'all_sizes' => 'nullable|boolean',
+            'found' => 'nullable|string|max:20',
+            'example' => 'nullable|string|starts_with:data:image/|max:1000000',
             'element_references' => 'sometimes|array|max:'.ElementTarget::MAX_REFERENCES,
             'element_references.*' => 'regex:/^\d+(?::[A-Za-z ]{1,24})?$/D',
-            'suggested_copy' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $review = $this->reviews->findForWorkspace($workspace, $data['review_id']);
@@ -94,34 +111,71 @@ class AddMarkTool extends Tool
             return Response::error('Replace the failed screenshot before adding a mark.');
         }
 
-        $body = FeedbackText::sanitizeBody($data['body']);
+        if (isset($data['found'])) {
+            return $this->lifecycle->markProblem($screenshot, $data['found'])
+                ? Response::structured($review->refresh()->toAgentPayload())
+                : Response::error('That one is already marked.');
+        }
+
+        $strokes = MarkPointing::strokes($data['strokes'] ?? null);
+        $parts = $strokes === [] ? MarkPointing::parts($screenshot, array_map('intval', $data['parts'] ?? [])) : [];
+
+        $words = isset($data['words']) ? MarkPointing::words($screenshot, array_map('intval', $data['words'])) : null;
+        $whole = (bool) ($data['whole_page'] ?? false);
+
+        $ask = $data['severity'] === Annotation::SEVERITY_KEEP ? null : MarkAsk::make(
+            $data['ask'] ?? null,
+            $screenshot,
+            isset($data['move_to']) ? (int) $data['move_to'] : null,
+            $data['move_place'] ?? null,
+            isset($data['element']) ? ['index' => (int) $data['element']] : null,
+            isset($data['scale']) ? (int) $data['scale'] : null,
+            $parts !== [],
+        );
+        $body = MarkAsk::body($ask, FeedbackText::sanitizeBody($data['body'] ?? ''), $parts);
 
         if ($body === '') {
             return Response::error('Leave a note on this spot.');
         }
 
-        $suggestedCopy = isset($data['suggested_copy'])
-            ? FeedbackText::sanitizeBody($data['suggested_copy'])
-            : null;
+        try {
+            $example = $this->lifecycle->storeExample($screenshot, $data['example'] ?? null);
+        } catch (ValidationException) {
+            return Response::error('That example isn\'t a picture I can read. Try another one.');
+        }
+
+        $target = $words['target'] ?? ElementTarget::resolve(
+            $screenshot, (float) $data['x'], (float) $data['y'],
+            isset($data['area']) ? array_map('floatval', Arr::only($data['area'], ['x', 'y', 'w', 'h'])) : null,
+            isset($data['element']) ? (int) $data['element'] : ($data['selector'] ?? null),
+        );
+        $sizes = MarkSizes::for($review->screenshots, $screenshot, $whole || $strokes !== [] || ! ($data['snap'] ?? true) ? null : $target, $data['all_sizes'] ?? null);
 
         $mark = $this->lifecycle->createMark(
             $screenshot,
             (float) $data['x'],
             (float) $data['y'],
-            isset($data['area']) ? [
+            $words ? MarkPointing::around($words['rects']) : (isset($data['area']) && ! $whole ? [
                 'x' => (float) $data['area']['x'],
                 'y' => (float) $data['area']['y'],
                 'w' => (float) $data['area']['w'],
                 'h' => (float) $data['area']['h'],
-            ] : null,
+            ] : null),
             $data['severity'],
             $body,
             [
-                'suggested_copy' => $suggestedCopy !== '' ? $suggestedCopy : null,
                 'source' => Annotation::SOURCE_HUMAN,
                 'element' => isset($data['element']) ? (int) $data['element'] : ($data['selector'] ?? null),
-                'snap' => (bool) ($data['snap'] ?? true),
+                'snap' => ! $whole && ($data['snap'] ?? true),
+                ...($words ? ['target' => $words['target']] : []),
                 'element_references' => ElementTarget::references($screenshot, $data['element_references'] ?? []),
+                'ask' => $ask,
+                'example_screenshot_id' => $example?->id,
+                'pointing' => ($sizes ? ['sizes' => $sizes] : []) + match (true) {
+                    $whole => ['whole' => true],
+                    $words !== null => ['words' => Arr::only($words, ['quote', 'rects'])],
+                    default => array_filter(['strokes' => $strokes, 'parts' => $strokes === [] ? $parts : MarkPointing::under($screenshot, $strokes)]),
+                },
             ],
         );
 
@@ -142,8 +196,18 @@ class AddMarkTool extends Tool
             'area' => $schema->object()->description('Optional normalized rectangle {x, y, w, h} (top-left origin)'),
             'severity' => $schema->string()->enum(Annotation::severities())->description('must-fix, nit, question, or keep')->required(),
             'element_references' => $schema->array()->items($schema->string())->description('Captured Inspect references in index:property format'),
-            'body' => $schema->string()->description('The human note for this mark')->required(),
-            'suggested_copy' => $schema->string()->description('Optional exact copy string for the agent to apply'),
+            'body' => $schema->string()->description('The human note for this mark. Optional with an ask'),
+            'ask' => $schema->string()->enum(MarkAsk::all())->description('What the person asks for without typing it'),
+            'move_to' => $schema->integer()->description('For ask move or match: index of the other element, from get_shot_elements'),
+            'move_place' => $schema->string()->enum(array_keys(MarkAsk::PLACES))->description('For ask move: which side of that element, or inside it'),
+            'scale' => $schema->integer()->description('For ask bigger or smaller: the size it should be, in percent of now'),
+            'parts' => $schema->array()->items($schema->integer())->description('Indexes of every element, in order, when the mark is on several'),
+            'strokes' => $schema->array()->description('Lines drawn by hand: each a list of [x, y] points (0–1)'),
+            'words' => $schema->array()->items($schema->integer())->description('The words pointed at, as [line, word, line, word] in the shot\'s list'),
+            'whole_page' => $schema->boolean()->description('True when the note is about the whole page, not one place'),
+            'all_sizes' => $schema->boolean()->description('Whether the mark is about this part at every captured size, or only this one. Left out, a mark on the widest size covers them all'),
+            'found' => $schema->string()->description('The key of a problem the capture found, from the screenshot\'s problems, to mark it as it is'),
+            'example' => $schema->string()->description('A picture that shows what the person means, as a data URL'),
             'element' => $schema->integer()->description('Optional index of the element the person picked, from get_shot_elements; the mark snaps to its box'),
             'selector' => $schema->string()->description('Optional selector of the picked element, when there is no index'),
             'snap' => $schema->boolean()->description('False keeps the mark free of any element (default true)'),

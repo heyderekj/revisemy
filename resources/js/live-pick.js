@@ -1,10 +1,9 @@
 /**
  * The picker inside the Live view: the page's code as captured, framed on
  * the review (App\Support\LiveSnapshot). Hover outlines an element. A click
- * on words opens them for editing straight away (Done, Mark, Cancel); a
- * click on anything else selects it, named by kind, with Mark, Edit (when it
- * has words) and Wider (the part around it), each with a key: M, E, W. Either way it goes to the
- * review as a message, and the review makes the mark.
+ * selects it, named by kind, with Mark and Wider (the part around it), each
+ * with a key: M, W. A mark goes to the review as a message, and the review
+ * makes it. Nothing on the page can be changed.
  *
  * Plain script, no imports: LiveSnapshot inlines it into the page under the
  * response's nonce. The page runs in an opaque origin, so messages go to '*'
@@ -81,23 +80,6 @@
     };
     const textOf = (el) => (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200);
 
-    // Words you can change in place: the element has its own text and no
-    // block-level parts inside it (a heading, a link, a button, a paragraph).
-    const holdsWords = (el) => {
-        if (!Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim() !== '')) return false;
-        return !Array.from(el.querySelectorAll('*')).some((child) => !/^(inline|inline-block|contents|none)$/.test(getComputedStyle(child).display));
-    };
-    const caretAt = (x, y) => {
-        if (document.caretPositionFromPoint) {
-            const p = document.caretPositionFromPoint(x, y);
-            if (!p) return null;
-            const range = document.createRange();
-            range.setStart(p.offsetNode, p.offset);
-            return range;
-        }
-        return document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
-    };
-
     // Our chrome lives in a shadow root so the page's CSS can't reach it.
     const host = document.createElement('div');
     host.setAttribute('data-rm-live', '');
@@ -136,7 +118,6 @@
 
     const [hoverBox, pickedBox, bar] = root.querySelectorAll('.hover, .picked, .bar');
     let picked = null;
-    let editing = null;
 
     const place = (node, el) => {
         const b = boxOf(el);
@@ -148,10 +129,8 @@
 
     const ICONS = {
         mark: '<path d="M3.5 4.5a1.5 1.5 0 0 1 1.5-1.5h6a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5H7.5L5 12.5v-2a1.5 1.5 0 0 1-1.5-1.5z"/>',
-        edit: '<path d="M10.5 3.5l2 2-6.75 6.75H3.75v-2z"/><path d="M9 5l2 2"/>',
         wider: '<path d="M3 6.5V3h3.5M13 6.5V3H9.5M3 9.5V13h3.5M13 9.5V13H9.5"/>',
         done: '<path d="M3.5 8.5l3 3 6-7"/>',
-        cancel: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
     };
     const KINDS = { h1: 'Heading', h2: 'Heading', h3: 'Heading', h4: 'Heading', h5: 'Heading', h6: 'Heading', p: 'Paragraph', a: 'Link', button: 'Button',
         img: 'Image', picture: 'Image', svg: 'Icon', video: 'Video', li: 'List item', ul: 'List', ol: 'List', input: 'Field', textarea: 'Field', select: 'Field',
@@ -187,7 +166,7 @@
         actions = list;
         const kind = document.createElement('span');
         kind.className = 'kind';
-        kind.textContent = editing ? 'Editing' : kindOf(picked);
+        kind.textContent = kindOf(picked);
         bar.replaceChildren(kind, ...list.map(([icon, label, run, primary, key]) => {
             const button = document.createElement('button');
             button.type = 'button';
@@ -205,11 +184,9 @@
         placeBar();
         requestAnimationFrame(() => bar.classList.add('in'));
     };
-    // What a selected (not editing) element offers: Mark always, Edit when it
-    // has words, Wider when there's a part around it.
+    // What a selected element offers: Mark, and Wider when there's a part around it.
     const selectBar = () => showBar([
         ['mark', 'Mark', mark, true, 'm'],
-        ...(textOf(picked) !== '' && !picked.querySelector('img, svg, video, input, select, textarea') ? [['edit', 'Edit', () => startEdit(), false, 'e']] : []),
         ...(pickable(picked.parentElement) ? [['wider', 'Wider', wider, false, 'w']] : []),
     ]);
     const wider = () => {
@@ -221,7 +198,6 @@
 
     const clear = () => {
         clearTimeout(noteTimer);
-        if (editing) cancelEdit();
         picked = null;
         pickedBox.hidden = true;
         bar.hidden = true;
@@ -241,62 +217,12 @@
         clearTimeout(noteTimer);
         noteTimer = setTimeout(clear, ok ? 900 : 2600);
     };
-    // A pick or an edit goes to the review, which makes the mark.
-    const deliver = (type, data) => {
-        if (!framed) return note('Open Live from a review to mark this', false);
-        send(type, data);
-        note(type === 'edit' ? 'Marked with your words' : 'Marked', true);
-    };
-
+    // A pick goes to the review, which makes the mark.
     const mark = () => {
         if (!picked) return;
-        deliver('pick', { selector: selectorFor(picked), box: boxOf(picked), text: textOf(picked) });
-    };
-
-    // From a click on words (caret where you clicked), or from Edit words
-    // (everything selected, ready to retype).
-    const startEdit = (caret = null) => {
-        if (!picked) return;
-        editing = { el: picked, html: picked.innerHTML, before: textOf(picked), direct: caret !== null };
-        picked.setAttribute('contenteditable', 'plaintext-only');
-        picked.focus();
-        const range = caret || document.createRange();
-        if (!caret) range.selectNodeContents(picked);
-        getSelection().removeAllRanges();
-        getSelection().addRange(range);
-        showBar([['done', 'Done', () => finishEdit(true), true, null], ['mark', 'Mark', markInstead, false, null], ['cancel', 'Cancel', cancelEdit, false, null]]);
-    };
-    const markInstead = () => {
-        editing.el.innerHTML = editing.html;
-        stopEditing();
-        editing = null;
-        mark();
-    };
-    const stopEditing = () => {
-        editing.el.removeAttribute('contenteditable');
-        getSelection().removeAllRanges();
-    };
-    // Done (or Enter) with the words unchanged still marks the element;
-    // clicking away with them unchanged lets it go.
-    const finishEdit = (marking = false) => {
-        const { el, before } = editing;
-        const after = (el.innerText || '').trim();
-        stopEditing();
-        editing = null;
-        if (after !== '' && after !== before) {
-            return deliver('edit', { selector: selectorFor(el), box: boxOf(el), text: before, after });
-        } else if (marking) {
-            return mark();
-        }
-        clear();
-    };
-    const cancelEdit = () => {
-        const { direct } = editing;
-        editing.el.innerHTML = editing.html;
-        stopEditing();
-        editing = null;
-        if (direct) return clear();
-        if (picked) selectBar();
+        if (!framed) return note('Open Live from a review to mark this', false);
+        send('pick', { selector: selectorFor(picked), box: boxOf(picked), text: textOf(picked) });
+        note('Marked', true);
     };
 
     // What a pointer is on, looking past empty overlays: a link laid over a
@@ -310,7 +236,7 @@
 
     document.addEventListener('mousemove', (e) => {
         const target = targetAt(e);
-        if (readOnly || editing || ours(e.target) || !pickable(target)) {
+        if (readOnly || ours(e.target) || !pickable(target)) {
             hoverBox.hidden = true;
             return;
         }
@@ -320,23 +246,14 @@
     // Nothing on the page acts on a click: links don't go, buttons don't press.
     document.addEventListener('click', (e) => {
         if (ours(e.target)) return;
-        if (editing && editing.el.contains(e.target)) return;
         e.preventDefault();
         e.stopPropagation();
         if (readOnly) return;
-        if (editing) finishEdit();
         const target = targetAt(e);
         if (!pickable(target)) return clear();
         picked = target;
         hoverBox.hidden = true;
         place(pickedBox, picked);
-        if (holdsWords(picked)) {
-            const caret = caretAt(e.clientX, e.clientY);
-            const end = document.createRange();
-            end.selectNodeContents(picked);
-            end.collapse(false);
-            return startEdit(caret && picked.contains(caret.startContainer) ? caret : end);
-        }
         selectBar();
     }, true);
 
@@ -344,13 +261,10 @@
     document.addEventListener('auxclick', (e) => e.preventDefault(), true);
 
     document.addEventListener('keydown', (e) => {
-        if (editing && e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === 'Escape') {
             e.preventDefault();
-            finishEdit(true);
-        } else if (e.key === 'Escape') {
-            e.preventDefault();
-            editing ? cancelEdit() : clear();
-        } else if (picked && !editing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            clear();
+        } else if (picked && !e.metaKey && !e.ctrlKey && !e.altKey) {
             const action = actions.find((a) => a[4] === e.key.toLowerCase());
             if (action) {
                 e.preventDefault();

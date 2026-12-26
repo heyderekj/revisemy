@@ -26,11 +26,14 @@ class Screenshot extends Model
 
     public const KIND_AFTER = 'after';
 
+    /** A picture someone added to a note to show what they mean. */
+    public const KIND_EXAMPLE = 'example';
+
     /**
      * Meta keys that point at the app's own storage. The agent can't fetch
      * them, so its payload leaves them out.
      */
-    public const INTERNAL_META = ['elements_path', 'elements_pick_path', 'vision_path', 'slices', 'pdf_lazy', 'pdf_text', 'preview_path', 'preview_base'];
+    public const INTERNAL_META = ['elements_path', 'elements_pick_path', 'problems', 'vision_path', 'slices', 'pdf_lazy', 'pdf_text', 'preview_path', 'preview_base'];
 
     /** @var array{path: string, map: array<string, mixed>|null}|null */
     protected ?array $elementMapCache = null;

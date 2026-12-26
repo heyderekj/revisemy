@@ -50,6 +50,9 @@ Built with Laravel, Livewire, [Flux](https://fluxui.dev/), Sanctum, and Laravel 
 
 - **Marks, not pins** — product UI speaks in marks (yellow rectangles + M1/M2 badges). Human marks are authoritative; API keys stay `pins` for compatibility.
 - **Rectangle-first review** — drag to outline a region or click for a point note; zoom with +/− and pan with Space+drag (or middle mouse).
+- **Ways to point** — several parts under one note, words, move, put inside, match, resize, draw, and the whole page, plus asks like Remove it that need no typing. Each reaches the agent as facts about the page (`parts`, `words`, `ask`, `strokes`, `sizes`), as well as in the picture from `look_at_marks`.
+- **Every size** — All sizes shows a page's captures side by side, and a mark on the widest covers the same part on the others (`also_at`) unless you keep it to one.
+- **Found on this page** — a capture lists pictures that didn't load, scripts that stopped, low contrast, one button with two names, and sideways scrolling, as `problems` on each screenshot.
 - **Second opinion (hints only)** — Free type-aware checklist in the sidebar on every screenshot; optional Claude/OpenAI vision when keyed draws dashed regions on the capture. Sky S-markers never override your marks — accept or dismiss them in the review UI.
 - **Review types** — `ui`, `website`, `presentation` (Slide in the UI), or `email`: each gets its own checklist and vision lens (emails get CTA/dark-mode/client checks, slides get slide-density checks, sites get above-the-fold/responsive checks).
 - **Four ways to ingest** — `images` (https URL, data URL, or base64), `capture_url` + `page_url` (desktop, mobile and tablet screenshots), `pdf` (one shot per page), or raw `html` (email at ~600px). URL capture also stores a DOM snapshot for grounding.
@@ -57,7 +60,7 @@ Built with Laravel, Livewire, [Flux](https://fluxui.dev/), Sanctum, and Laravel 
 - **Before/after evidence** — agents attach an `after_image` when resolving a mark; the review page and board show a before/after crop next to the resolution note.
 - **Mark lifecycle + board** — `/r/{token}/board` groups marks Open → In progress → Resolved → Verified. Agents call `resolve_marks` as they fix code; only the human verifies or reopens. When marks await verify, the review page surfaces an **Awaiting your verify** focus (with verify-all).
 - **Thread comments** — reply on a mark without moving it on the canvas; recent comments land in `get_review` work packets for the agent.
-- **Suggested copy + question answers** — optional exact-copy strings and answers on question marks ship in work packets so agents don’t invent wording.
+- **Question answers** — answers on question marks ship in work packets, and an agent can offer choices with `reply_to_marks` for the human to pick with a tap.
 - **Agent subagent path** — `add_findings` drops suggestion / a11y / polish notes into the same review before you look. Accept/dismiss (including batch and accept-as severity) promotes hints to marks with provenance (`guest` / `checklist` / `vision` / `agent`).
 - **Work packets + `next_action`** — agents know whether to wait, apply marks, open the next pass, or stop.
 - **Pass ledger** — multi-pass reviews show a revision ledger (decisions, mark counts, after evidence) in the UI and in `get_review`.

@@ -102,18 +102,17 @@ class LiveViewTest extends TestCase
         Livewire::test('review-page', ['token' => $plain->token])->assertSeeHtml('liveUrl: null');
     }
 
-    public function test_a_live_pick_becomes_a_mark_on_the_element_with_its_new_words(): void
+    public function test_a_live_pick_becomes_a_mark_on_the_element(): void
     {
         $review = $this->review();
 
         $page = Livewire::test('review-page', ['token' => $review->token])
-            ->call('markLiveElement', '#hero > h1', ['x' => 999, 'y' => 999, 'w' => 1, 'h' => 1], 'Plans for teams of any size');
+            ->call('markLiveElement', '#hero > h1', ['x' => 999, 'y' => 999, 'w' => 1, 'h' => 1]);
 
         // Placed by the shot's map, not the frame's box.
         $this->assertEqualsWithDelta(300 / 1200, $page->get('pendingX'), 0.001);
         $this->assertEqualsWithDelta(124 / 800, $page->get('pendingY'), 0.001);
         $this->assertSame('#hero > h1', $page->get('pendingTarget')['selector'] ?? null);
-        $this->assertSame('Plans for teams of any size', $page->get('draftSuggestedCopy'));
     }
 
     public function test_a_pick_the_map_does_not_know_falls_back_to_the_measured_box(): void
@@ -125,7 +124,6 @@ class LiveViewTest extends TestCase
 
         $this->assertEqualsWithDelta(0.6, $page->get('pendingX'), 0.001);
         $this->assertEqualsWithDelta(0.55, $page->get('pendingY'), 0.001);
-        $this->assertSame('', $page->get('draftSuggestedCopy'));
     }
 
     public function test_each_captured_viewport_gets_its_own_preview_and_marks_only_known_elements(): void
@@ -177,9 +175,9 @@ class LiveViewTest extends TestCase
         $phone = $review->screenshots[1];
         Livewire::test('review-page', ['token' => $review->token])
             ->call('selectScreenshot', 1)
-            ->call('markLiveElement', '#unknown', ['x' => 60, 'y' => 20, 'w' => 40, 'h' => 15], null, $phone->id)
+            ->call('markLiveElement', '#unknown', ['x' => 60, 'y' => 20, 'w' => 40, 'h' => 15], $phone->id)
             ->assertSet('pendingX', null)
-            ->call('markLiveElement', '#headline', [], null, $phone->id)
+            ->call('markLiveElement', '#headline', [], $phone->id)
             ->assertSet('pendingTarget.text', 'View 375');
     }
 
