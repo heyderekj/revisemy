@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { mcp, ROOT, seedReview } from './support/app';
+import { FIXTURE_SIZES, mcp, ROOT, seedReview } from './support/app';
 
 type HostMessage = { copy: 'older' | 'newer'; method: string; params: any };
 
@@ -12,8 +12,8 @@ type HostMessage = { copy: 'older' | 'newer'; method: string; params: any };
  * Both are served by Playwright, on the app's origin, so the copies share
  * a BroadcastChannel and tools/call reaches the real MCP server.
  */
-async function openInHost(page: Page, title: string, { silentMessage = false, elements = false } = {}) {
-    const { api, token, review } = await seedReview(title, { elements });
+async function openInHost(page: Page, title: string, { silentMessage = false, ...seed }: { silentMessage?: boolean } & Parameters<typeof seedReview>[1] = {}) {
+    const { api, token, review } = await seedReview(title, seed);
 
     // A mark, so asking for changes has something to send.
     const shot = (await (await api.get(`/api/reviews/${review.id}`)).json()).screenshots[0];
@@ -363,4 +363,23 @@ test('the inline review marks what the capture found', async ({ page }) => {
     await expect(list.getByText('Marked M2')).toBeVisible();
     const pins = (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
     expect(pins.find((pin: any) => pin.whole_page)?.body).toContain('cart is not defined');
+});
+
+test('the inline review keeps a mark to one size, or covers them all', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline sizes', { details: FIXTURE_SIZES, shots: 2 });
+    const pins = async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+
+    await expect(newer.getByRole('button', { name: 'Snap' })).toBeVisible();
+    const shot = newer.locator('[x-ref="overlay"]');
+    await shot.scrollIntoViewIfNeeded();
+    const box = (await shot.boundingBox())!;
+    await page.mouse.click(box.x + 0.25 * box.width, box.y + 0.15 * box.height);
+    const sizes = newer.locator('[data-pending-sizes]');
+    await sizes.getByRole('button', { name: 'Only 1200px' }).click();
+    await expect(sizes).toContainText('Only on 1200px');
+    await sizes.getByRole('button', { name: 'Every size' }).click();
+    await newer.getByRole('textbox', { name: 'Mark note' }).fill('Shorter.');
+    await newer.getByRole('button', { name: 'Save mark' }).click();
+    await expect.poll(async () => (await pins()).find((pin: any) => pin.body === 'Shorter.')?.sizes).toEqual(['1200px', '400px']);
+    await expect(newer.locator('[data-covering-mark]')).toHaveCount(0);
 });

@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Capture\CaptureSettleScript;
 use App\Services\MarkCrop;
 use App\Services\TryTokenService;
+use App\Support\MarkBrief;
 use App\Support\PageProblems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -669,5 +670,50 @@ class ElementMarksTest extends TestCase
             ->call('markProblem', $problems[0]['key']);
 
         $this->assertSame(0, Annotation::query()->count());
+    }
+
+    public function test_a_mark_covers_its_part_at_the_sizes_it_is_on(): void
+    {
+        Storage::fake('public');
+        Queue::fake();
+        config(['filesystems.revisemy_disk' => 'public', 'revisemy.second_opinion_enabled' => false]);
+        $phone = [
+            'docWidth' => 400, 'docHeight' => 267, 'viewport' => ['width' => 400, 'height' => 800],
+            'elements' => [
+                ['selector' => '#hero', 'tag' => 'section', 'kind' => 'Box', 'box' => ['x' => 0, 'y' => 0, 'w' => 400, 'h' => 200], 'parent' => null, 'styles' => []],
+                // Somewhere else in the phone's page, saying the same thing.
+                ['selector' => '#bar > a', 'tag' => 'a', 'kind' => 'Button', 'text' => 'Buy now', 'box' => ['x' => 20, 'y' => 220, 'w' => 360, 'h' => 40], 'parent' => null, 'styles' => []],
+            ],
+        ] + $this->elements();
+        $try = app(TryTokenService::class)->create();
+        $response = $this->withToken($try['token'])->postJson('/api/reviews', [
+            'title' => 'Sizes',
+            'images' => array_fill(0, 3, $this->png(1200, 800)),
+            'image_details' => [
+                ['dpr' => 3, 'state' => 'Plans', 'elements' => $phone],
+                ['dpr' => 1, 'state' => 'Plans', 'elements' => $this->elements()],
+                ['dpr' => 1, 'state' => 'Checkout', 'elements' => $this->elements()],
+            ],
+        ])->assertCreated();
+        [$small, $wide, $other] = $response->json('screenshots');
+        $this->assertSame(['1200px', '400px'], $small['sizes']);
+        $this->assertArrayNotHasKey('sizes', $other);
+
+        $mark = fn (array $shot, float $x, float $y, array $more) => ReviseMyServer::actingAs($try['user'])->tool(AddMarkTool::class, [
+            'review_id' => $response->json('id'), 'screenshot_id' => $shot['id'], 'x' => $x, 'y' => $y, 'severity' => 'must-fix', 'body' => 'Bolder.',
+        ] + $more)->assertHasNoErrors();
+        $mark($wide, 0.1, 0.3, ['element' => 2]);
+        $mark($wide, 0.1, 0.3, ['element' => 2, 'all_sizes' => false]);
+        $mark($wide, 0.1, 0.15, ['element' => 1]); // The heading isn't on the phone.
+        $mark($small, 0.5, 0.9, ['element' => 1]);
+        $mark($small, 0.5, 0.9, ['element' => 1, 'all_sizes' => true]);
+        $mark($other, 0.1, 0.3, ['element' => 2]);
+
+        $pins = collect(Review::query()->firstOrFail()->toAgentPayload()['work_packets']['pins'])->sortBy('id')->values();
+        $this->assertSame([['1200px', '400px'], ['1200px'], null, ['400px'], ['1200px', '400px'], null], $pins->map(fn (array $pin) => $pin['sizes'] ?? null)->all());
+        $this->assertSame($small['id'], $pins[0]['also_at'][0]['screenshot_id']);
+        $this->assertEqualsWithDelta(0.05, $pins[0]['also_at'][0]['area']['x'], 0.001);
+        $this->assertArrayNotHasKey('also_at', $pins[1]);
+        $this->assertStringContainsString('Screen sizes: only 400px', MarkBrief::for(Review::query()->firstOrFail()));
     }
 }

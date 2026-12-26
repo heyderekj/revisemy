@@ -6,8 +6,9 @@ use App\Models\Screenshot;
 
 /**
  * What a mark points at beyond one box: several parts under one note, lines
- * drawn by hand, some of the words in a part, or the whole page. Stored on the mark as `pointing`, cleaned here first,
- * since it comes from the browser. What the person wants done with it is the
+ * drawn by hand, some of the words in a part, or the whole page, and the
+ * screen sizes it covers (MarkSizes). Stored on the mark as `pointing`, cleaned
+ * here first, since it comes from the browser. What the person wants done with it is the
  * mark's words and its ask (MarkAsk).
  */
 class MarkPointing
@@ -247,6 +248,12 @@ class MarkPointing
             'strokes' => $pointing['strokes'] ?? [],
             'words' => $pointing['words'] ?? [],
             'whole_page' => $pointing['whole'] ?? false,
+            // The screen sizes it's about, and where the part is on the others.
+            'sizes' => $pointing['sizes']['on'] ?? [],
+            'also_at' => array_map(
+                fn (array $other) => ['size' => $other['size'], 'screenshot_id' => $other['shot'], 'area' => $other['area']],
+                $pointing['sizes']['also'] ?? [],
+            ),
         ]);
     }
 

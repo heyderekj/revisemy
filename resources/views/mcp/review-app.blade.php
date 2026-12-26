@@ -271,6 +271,18 @@
                                     </div>
                                 </template>
 
+                                {{-- made on another size, and about this part here too (review.partials.size-mark) --}}
+                                <template x-for="item in coveringPins()" :key="'c'+item.pin.id">
+                                    <div class="pointer-events-none absolute z-[7]" :style="rectStyle(item.area)" data-covering-mark>
+                                        <div class="absolute inset-0 rounded-md border-2 border-dashed border-key/80"></div>
+                                        <button type="button"
+                                            class="pointer-events-auto absolute -top-2 -left-2 flex h-6 min-w-6 items-center justify-center rounded-full px-0.5 text-xs font-semibold shadow-sm ring-2 ring-white"
+                                            :class="markerBg(item.pin.severity) + (isSettled(item.pin) ? ' opacity-60' : '')" x-text="'M' + item.pin.number"
+                                            :title="'Made on ' + item.from + '. It covers this size too.'"
+                                            @pointerdown.stop @pointerup.stop @click.stop="setActive(item.index); showPin(item.pin)"></button>
+                                    </div>
+                                </template>
+
                                 {{-- second-opinion region hints (numbered list shared with findings strip) --}}
                                 <template x-for="item in numberedRegionFindings()" :key="item.key">
                                     <div class="pointer-events-none absolute z-[5]" :style="rectStyle(item.finding.area)">
@@ -391,6 +403,11 @@
                                 </div>
                             </div>
                             <x-mark-example model="composer.example" show />
+                            <p class="flex items-center gap-1 text-xs text-muted-foreground" data-pending-sizes x-show="canCoverSizes()">
+                                <span class="min-w-0 truncate" x-text="coversAllSizes() ? 'On every size it’s on' : 'Only on ' + activeShot()?.size"></span>
+                                <button type="button" class="h-6 shrink-0 rounded-md px-1.5 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900"
+                                    @click="composer.allSizes = !coversAllSizes()" x-text="coversAllSizes() ? 'Only ' + activeShot()?.size : 'Every size'"></button>
+                            </p>
                             <div class="flex items-center gap-2">
                                 <x-mark-type-picker x-model="composer.severity" x-on:change="composer.manualType = true; if ($event.target.value === 'keep') composer.ask = null" />
                                 <button type="button" class="ml-auto inline-flex h-8 shrink-0 items-center rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900"
@@ -1122,6 +1139,24 @@
                 const shot = this.activeShot();
                 return shot && Array.isArray(shot.second_opinion) ? shot.second_opinion : [];
             },
+            // Sizes: the same page at other widths, and marks that cover them (MarkSizes, as on the page).
+            canCoverSizes() {
+                const shot = this.activeShot();
+                return !!shot?.sizes && !!(this.composer.target || this.composer.element !== null) && !this.composer.strokes.length && !this.composer.whole;
+            },
+            coversAllSizes() {
+                const shot = this.activeShot();
+                return this.composer.allSizes ?? shot?.size === shot?.sizes?.[0];
+            },
+            sizesLine(sizes) {
+                if (!sizes) return '';
+                return sizes.length === 1 ? 'Only on ' + sizes[0] : 'On ' + sizes.slice(0, -1).join(', ') + ' and ' + sizes.at(-1);
+            },
+            coveringPins() {
+                const id = this.activeShot()?.id;
+                return (this.payload?.screenshots || []).flatMap((shot, index) => (shot.pins || []).flatMap((pin) =>
+                    (pin.also_at || []).filter((at) => at.screenshot_id === id).map((at) => ({ pin, index, from: shot.size, area: at.area }))));
+            },
             shotProblems() {
                 return this.activeShot()?.problems || [];
             },
@@ -1638,7 +1673,7 @@
             openComposer(x, y, area, opts = {}) {
                 this.closeDetail();
                 this.hover = null;
-                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [], ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [], words: null, whole: false, example: null };
+                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [], ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [], words: null, whole: false, example: null, allSizes: null };
                 this.placing = false;
                 // A phone caps the inline frame's height: mark in full screen.
                 if (this.platform === 'mobile' && this.canFullscreen && this.displayMode !== 'fullscreen') this.toggleFullscreen();
@@ -1766,6 +1801,7 @@
                     strokes: this.composer.strokes.length ? this.composer.strokes.map((line) => line.map((point) => [...point])) : undefined,
                     words: this.composer.words ? [...this.composer.words.at] : undefined,
                     whole_page: this.composer.whole || undefined,
+                    all_sizes: this.canCoverSizes() ? this.coversAllSizes() : undefined,
                     example: this.composer.example || undefined,
                     element: this.composer.element ?? undefined,
                     snap: this.composer.snap,

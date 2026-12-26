@@ -1,6 +1,7 @@
         <section class="relative flex min-h-0 min-w-0 flex-1 flex-col bg-well">
             @php
                 $multipleShots = $review->screenshots->count() > 1;
+                $sizeShots = \App\Support\MarkSizes::shots($review->screenshots, $shot);
                 $previewSource = $shot?->previewSource();
                 $liveUrl = $previewSource && ! $review->isExpired() ? route('reviews.screenshot.live', [$token, $shot]) : null;
                 $canMarkPreview = $shot?->canMarkPreview() && $review->isOpenForFeedback();
@@ -27,6 +28,8 @@
                         zoomMax: {{ $pdfPage ? 5 : 3 }},
                         zoomStep: 0.25,
                         comparing: false,
+                        {{-- Every size of the page side by side (all-sizes). --}}
+                        overview: false,
                         viewerInitialized: false,
                         disposePdf: null,
                         @if ($pdfPage)
@@ -347,6 +350,13 @@
                         init() {
                             if (this.viewerInitialized) return;
                             this.viewerInitialized = true;
+                            @if ($sizeShots->isNotEmpty())
+                                {{-- So All sizes can say which ones nobody here has opened. --}}
+                                try {
+                                    const key = 'rm-seen-{{ $review->public_id }}';
+                                    localStorage.setItem(key, JSON.stringify([...new Set([...(JSON.parse(localStorage.getItem(key)) || []), {{ $shot->id }}])]));
+                                } catch (e) {}
+                            @endif
                             this.$nextTick(() => {
                                 this.measureLayout();
                                 const img = this.$refs.shotImg;
@@ -733,9 +743,9 @@
                                             type="button"
                                             role="tab"
                                             class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
-                                            x-bind:class="! live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
-                                            x-bind:aria-selected="(! live).toString()"
-                                            x-on:click="live && toggleLive()"
+                                            x-bind:class="! live && ! overview ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
+                                            x-bind:aria-selected="(! live && ! overview).toString()"
+                                            x-on:click="overview = false; live && toggleLive()"
                                             title="The captured screenshot"
                                         ><flux:icon.photo variant="micro" class="size-3.5" />Screenshot</button>
                                         <button
@@ -745,7 +755,7 @@
                                             class="flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
                                             x-bind:class="live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
                                             x-bind:aria-selected="live.toString()"
-                                            x-on:click="live || toggleLive()"
+                                            x-on:click="overview = false; live || toggleLive()"
                                             title="The page’s code as captured: click a part to mark it"
                                         ><flux:icon.code-bracket variant="micro" class="size-3.5" />Page preview</button>
                                     </div>
@@ -757,15 +767,29 @@
                                                 <flux:icon.chevron-down variant="micro" class="size-3.5 shrink-0 text-muted-foreground" />
                                             </button>
                                             <flux:menu class="min-w-36">
-                                                <flux:menu.item icon="photo" x-on:click="if (live) toggleLive()" x-bind:aria-current="(! live).toString()">Screenshot</flux:menu.item>
-                                                <flux:menu.item icon="code-bracket" x-on:click="if (! live) toggleLive()" x-bind:aria-current="live.toString()">Page preview</flux:menu.item>
+                                                <flux:menu.item icon="photo" x-on:click="overview = false; if (live) toggleLive()" x-bind:aria-current="(! live).toString()">Screenshot</flux:menu.item>
+                                                <flux:menu.item icon="code-bracket" x-on:click="overview = false; if (! live) toggleLive()" x-bind:aria-current="live.toString()">Page preview</flux:menu.item>
                                             </flux:menu>
                                         </flux:dropdown>
                                     </div>
                                 @endif
 
-                                @if ($multipleShots)
+                                @if ($sizeShots->isNotEmpty())
                                     @if ($liveUrl)
+                                        <span class="h-4 w-px shrink-0 bg-border" aria-hidden="true"></span>
+                                    @endif
+                                    <button type="button" data-all-sizes-toggle
+                                        class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors md:h-7 md:px-3"
+                                        x-bind:class="overview ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
+                                        x-bind:aria-pressed="overview.toString()"
+                                        x-on:click="if (live) toggleLive(); comparing = false; marking = false; cancelDraw(); overview = ! overview"
+                                        title="Every size side by side"
+                                        aria-label="All sizes"
+                                    ><flux:icon.rectangle-group variant="micro" class="size-3.5" /><span class="hidden @min-[34rem]:inline">All sizes</span></button>
+                                @endif
+
+                                @if ($multipleShots)
+                                    @if ($liveUrl || $sizeShots->isNotEmpty())
                                         <span class="h-4 w-px shrink-0 bg-border" aria-hidden="true"></span>
                                     @endif
                                     <button type="button" aria-label="Previous screenshot"
@@ -850,8 +874,12 @@
                         </div>
                     @endif
 
+                    @if ($sizeShots->isNotEmpty())
+                        @include('review.partials.all-sizes')
+                    @endif
+
                     @if ($previousShot)
-                        <template x-if="comparing && !live">
+                        <template x-if="comparing && !live && !overview">
                             <div class="min-h-0 flex-1 overflow-auto px-3 py-3 md:px-6">
                                 @if ($warning = $shot->comparisonWarning($previousShot))
                                     <p class="mb-2 text-xs text-problem-ink">{{ $warning }}</p>
@@ -874,7 +902,7 @@
                         </template>
                     @endif
 
-                    <div x-show="!comparing || live" @class([
+                    <div x-show="(!comparing || live) && !overview" @class([
                         'relative flex min-h-0 flex-1 flex-col',
                     ])>
                         {{-- Touch: put away while the feedback drawer is up, where it sat on the marks. Fingers pinch to zoom. --}}
@@ -1253,6 +1281,11 @@
                                 @endif
                             @endforeach
 
+                            {{-- Made on another size, and about this part here too. --}}
+                            @foreach ($this->coveringMarks($shot) as $mark)
+                                @include('review.partials.size-mark', ['box' => \App\Support\MarkSizes::areaOn($mark->pointing['sizes'], $shot), 'covering' => true])
+                            @endforeach
+
                             {{-- The element a click would mark. --}}
                             <div
                                 data-element-hover
@@ -1596,6 +1629,13 @@
                             </div>
                         @endif
                         <x-mark-example model="example" show />
+                        @if ($sizes = $this->pendingSizes())
+                            <p class="flex items-center gap-1 text-sm text-muted-foreground md:text-xs" data-pending-sizes>
+                                <span class="min-w-0 truncate">{{ \App\Support\MarkSizes::says($sizes) }}</span>
+                                <button type="button" class="h-9 shrink-0 rounded-md px-1.5 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900 md:h-6"
+                                    wire:click="$toggle('draftAllSizes')">{{ $draftAllSizes ? 'Only '.$sizes['from'] : \App\Support\MarkSizes::says($this->pendingSizes(true)) }}</button>
+                            </p>
+                        @endif
                         <div class="flex items-center justify-between gap-2">
                             <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true; if ($event.target.value === '{{ \App\Models\Annotation::SEVERITY_KEEP }}') $wire.draftAsk = null" />
                             <flux:button size="sm" variant="primary" x-on:click="$wire.savePin(example)" title="Or press Enter" class="shrink-0 !rounded-full max-md:!h-11">{{ $mode === 'guest' ? 'Suggest' : 'Save mark' }}</flux:button>

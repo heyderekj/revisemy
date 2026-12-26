@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { mcp, path, seedReview } from './support/app';
+import { mcp, path, seedReview, FIXTURE_SIZES } from './support/app';
 
 /** A point on the fixture shot (1200×800), in page coordinates. */
 async function at(page: Page, x: number, y: number) {
@@ -351,6 +351,44 @@ test('something the capture found becomes a mark, and can be undone', async ({ p
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(list.getByRole('button', { name: 'Mark it: Hard to read' })).toBeVisible();
     expect(await pins(api, review.id)).toHaveLength(0);
+});
+
+test('a mark covers its part at every size, and All sizes shows them side by side', async ({ page }) => {
+    const { review, api } = await seedReview('Sizes', { details: FIXTURE_SIZES, shots: 2 });
+    await open(page, review.review_url);
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+
+    // On the widest size a note covers them all; the button is on no other size.
+    let spot = await at(page, 150, 230);
+    await page.mouse.click(spot.x, spot.y);
+    await expect(note.locator('[data-pending-element]').or(note.locator('[data-element-chip]')).first()).toBeVisible();
+    await expect(note.locator('[data-pending-sizes]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(note).toBeHidden();
+
+    spot = await at(page, 300, 120);
+    await page.mouse.click(spot.x, spot.y);
+    await expect(note.locator('[data-pending-sizes]')).toContainText('On 1200px and 400px');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Shorter.');
+    await note.getByRole('textbox', { name: 'Mark note' }).press('Enter');
+    await expect(note).toBeHidden();
+    expect((await pins(api, review.id))[0]).toMatchObject({ sizes: ['1200px', '400px'], also_at: [{ size: '400px', area: { x: 0.05 } }] });
+
+    await page.getByRole('button', { name: 'All sizes' }).click();
+    const sizes = page.locator('[data-all-sizes]');
+    await expect(sizes.getByText('1 mark')).toHaveCount(2);
+    await expect(sizes.getByText('Not opened yet').locator('visible=true')).toHaveCount(1);
+    await sizes.getByRole('button', { name: 'Open 400px' }).click();
+    await expect(sizes).toBeHidden();
+    const covering = page.locator('[data-covering-mark]:visible');
+    await expect(covering).toBeVisible();
+
+    // Back to the mark, and keep it to the size it was made on.
+    await covering.getByRole('button').click();
+    const detail = page.getByRole('dialog', { name: 'Mark M1' });
+    await detail.getByRole('button', { name: 'Only 1200px' }).click();
+    await expect(detail.locator('[data-mark-sizes]')).toContainText('Only on 1200px');
+    expect((await pins(api, review.id))[0].sizes).toEqual(['1200px']);
 });
 
 test('a note can come with an example, and a question from the agent is answered with a tap', async ({ page }) => {

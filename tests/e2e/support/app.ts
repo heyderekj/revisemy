@@ -70,7 +70,19 @@ export const FIXTURE_ELEMENTS = {
     ],
 };
 
-export async function seedReview(title = 'Pricing page', { elements = false, shots = 1 }: { elements?: boolean; shots?: number } = {}): Promise<Seeded> {
+// The same page on a phone: the shot at 3×, laid out 400 wide, with the hero's heading and button in new places.
+export const FIXTURE_SIZES = [
+    { dpr: 1, state: 'Plans', elements: FIXTURE_ELEMENTS },
+    { dpr: 3, state: 'Plans', elements: {
+        version: 2, docWidth: 400, docHeight: 267, viewport: { width: 400, height: 800 },
+        elements: [
+            { selector: '#hero', tag: 'section', kind: 'Box', text: 'Plans for every team Buy now', box: { x: 0, y: 30, w: 400, h: 200 }, parent: null, styles: {} },
+            { selector: '#hero > h1', tag: 'h1', kind: 'Heading', text: 'Plans for every team', box: { x: 20, y: 50, w: 360, h: 60 }, parent: 0, styles: { fs: 28 } },
+        ],
+    } },
+];
+
+export async function seedReview(title = 'Pricing page', { elements = false, shots = 1, details }: { elements?: boolean; shots?: number; details?: object[] } = {}): Promise<Seeded> {
     const anon = await request.newContext({ baseURL: APP });
     const minted = await anon.post('/api/try-token');
     expect(minted.status()).toBe(201);
@@ -81,7 +93,7 @@ export async function seedReview(title = 'Pricing page', { elements = false, sho
         extraHTTPHeaders: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     });
     const created = await api.post('/api/reviews', {
-        data: { title, type: 'ui', images: Array(shots).fill(SHOT), ...(elements ? { image_details: Array.from({ length: shots }, () => ({ dpr: 1, elements: FIXTURE_ELEMENTS })) } : {}) },
+        data: { title, type: 'ui', images: Array(shots).fill(SHOT), ...(details ? { image_details: details } : elements ? { image_details: Array.from({ length: shots }, () => ({ dpr: 1, elements: FIXTURE_ELEMENTS })) } : {}) },
     });
     expect(created.status(), await created.text()).toBe(201);
 

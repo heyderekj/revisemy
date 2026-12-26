@@ -11,6 +11,7 @@ use App\Models\Screenshot;
 use App\Models\Workspace;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
+use App\Support\MarkSizes;
 use App\Support\PageProblems;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -315,6 +316,16 @@ class MarkLifecycleService
             'target' => $target ? ['via' => 'picked'] + $target : null,
             'pointing' => ['found' => $key] + ($target ? [] : ['whole' => true]),
         ]);
+    }
+
+    /** Have a mark cover its part at every size, or only the one it was made on. */
+    public function setSizes(Review $review, Annotation $mark, bool $all): void
+    {
+        $shot = $review->screenshots->firstWhere('id', $mark->screenshot_id);
+
+        if ($shot && $sizes = MarkSizes::for($review->screenshots, $shot, $mark->target, $all)) {
+            $mark->update(['pointing' => ['sizes' => $sizes] + ($mark->pointing ?? [])]);
+        }
     }
 
     /**

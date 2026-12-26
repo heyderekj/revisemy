@@ -49,6 +49,7 @@
             <blockquote class="mt-1 border-l-2 border-key px-2 text-sm text-zinc-700" x-text="activePin?.words?.quote"></blockquote>
         </div>
         <p class="text-xs font-medium text-muted-foreground" x-show="activePin?.whole_page">On the whole page</p>
+        <p class="text-xs text-muted-foreground" x-show="activePin?.sizes" x-text="sizesLine(activePin?.sizes)" data-mark-sizes></p>
         <template x-if="activePin?.example_url">
             <div>
                 <p class="text-xs text-muted-foreground">Example</p>

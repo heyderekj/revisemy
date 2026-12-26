@@ -11,6 +11,7 @@ use App\Support\ElementTarget;
 use App\Support\FeedbackText;
 use App\Support\MarkAsk;
 use App\Support\MarkPointing;
+use App\Support\MarkSizes;
 use App\Support\NormalizedArea;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Arr;
@@ -83,6 +84,7 @@ class AddMarkTool extends Tool
             'words' => 'nullable|array|size:4',
             'words.*' => 'integer|min:0',
             'whole_page' => 'nullable|boolean',
+            'all_sizes' => 'nullable|boolean',
             'found' => 'nullable|string|max:20',
             'example' => 'nullable|string|starts_with:data:image/|max:1000000',
             'element_references' => 'sometimes|array|max:'.ElementTarget::MAX_REFERENCES,
@@ -142,6 +144,13 @@ class AddMarkTool extends Tool
             return Response::error('That example isn\'t a picture I can read. Try another one.');
         }
 
+        $target = $words['target'] ?? ElementTarget::resolve(
+            $screenshot, (float) $data['x'], (float) $data['y'],
+            isset($data['area']) ? array_map('floatval', Arr::only($data['area'], ['x', 'y', 'w', 'h'])) : null,
+            isset($data['element']) ? (int) $data['element'] : ($data['selector'] ?? null),
+        );
+        $sizes = MarkSizes::for($review->screenshots, $screenshot, $whole || $strokes !== [] || ! ($data['snap'] ?? true) ? null : $target, $data['all_sizes'] ?? null);
+
         $mark = $this->lifecycle->createMark(
             $screenshot,
             (float) $data['x'],
@@ -162,7 +171,7 @@ class AddMarkTool extends Tool
                 'element_references' => ElementTarget::references($screenshot, $data['element_references'] ?? []),
                 'ask' => $ask,
                 'example_screenshot_id' => $example?->id,
-                'pointing' => match (true) {
+                'pointing' => ($sizes ? ['sizes' => $sizes] : []) + match (true) {
                     $whole => ['whole' => true],
                     $words !== null => ['words' => Arr::only($words, ['quote', 'rects'])],
                     default => array_filter(['strokes' => $strokes, 'parts' => $strokes === [] ? $parts : MarkPointing::under($screenshot, $strokes)]),
@@ -196,6 +205,7 @@ class AddMarkTool extends Tool
             'strokes' => $schema->array()->description('Lines drawn by hand: each a list of [x, y] points (0–1)'),
             'words' => $schema->array()->items($schema->integer())->description('The words pointed at, as [line, word, line, word] in the shot\'s list'),
             'whole_page' => $schema->boolean()->description('True when the note is about the whole page, not one place'),
+            'all_sizes' => $schema->boolean()->description('Whether the mark is about this part at every captured size, or only this one. Left out, a mark on the widest size covers them all'),
             'found' => $schema->string()->description('The key of a problem the capture found, from the screenshot\'s problems, to mark it as it is'),
             'example' => $schema->string()->description('A picture that shows what the person means, as a data URL'),
             'element' => $schema->integer()->description('Optional index of the element the person picked, from get_shot_elements; the mark snaps to its box'),

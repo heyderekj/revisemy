@@ -216,6 +216,10 @@ class MarkBrief
             $lines[] = '- Also points at: '.self::element($reference);
         }
 
+        if ($sizes = $pin['sizes'] ?? []) {
+            $lines[] = '- Screen sizes: '.(count($sizes) === 1 ? 'only '.$sizes[0].'. Leave the others as they are.' : implode(', ', $sizes));
+        }
+
         if ($pin['whole_page'] ?? false) {
             $lines[] = '- Where: the whole page';
         } elseif (is_array($area = $pin['area'] ?? null)) {

@@ -4,7 +4,7 @@
      Each caller brings its own buttons and reply box (slots), since those
      call its own Livewire methods. The inline review draws the same from
      mcp/partials/mark-detail. --}}
-@props(['mark', 'ownerView' => true, 'context' => null, 'compact' => false, 'compare' => false, 'referenceAction' => null, 'selectedReferences' => [], 'referenceMarkId' => null])
+@props(['mark', 'ownerView' => true, 'context' => null, 'compact' => false, 'compare' => false, 'referenceAction' => null, 'selectedReferences' => [], 'referenceMarkId' => null, 'sizesAction' => null])
 
 <div {{ $attributes->class(['min-w-0', 'flex flex-col gap-2 md:gap-3' => $compact, 'space-y-4' => ! $compact]) }}>
     @if ($compare && $mark->screenshot && $mark->afterScreenshot)
@@ -45,6 +45,18 @@
             </div>
         @elseif (isset($mark->pointing['whole']))
             <div><dt class="text-xs font-medium text-muted-foreground">On the whole page</dt></div>
+        @endif
+        @if ($sizes = $mark->pointing['sizes'] ?? null)
+            <div>
+                <dt class="sr-only">Screen sizes</dt>
+                <dd class="flex items-center gap-1 text-xs text-muted-foreground" data-mark-sizes>
+                    {{ \App\Support\MarkSizes::says($sizes) }}
+                    @if ($sizesAction)
+                        <button type="button" class="h-9 rounded-md px-1.5 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900 md:h-6"
+                            wire:click="{{ $sizesAction }}({{ $mark->id }}, {{ $sizes['also'] === [] ? 'true' : 'false' }})">{{ $sizes['also'] === [] ? 'Every size' : 'Only '.$sizes['from'] }}</button>
+                    @endif
+                </dd>
+            </div>
         @endif
         @if ($mark->example)
             <div>

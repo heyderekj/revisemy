@@ -16,12 +16,14 @@ use App\Support\ElementTarget;
 use App\Support\FeedbackText;
 use App\Support\MarkAsk;
 use App\Support\MarkPointing;
+use App\Support\MarkSizes;
 use App\Support\MarkBrief;
 use App\Support\NormalizedArea;
 use App\Support\PageProblems;
 use App\Support\ReviewFingerprint;
 use Flux\Flux;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -68,6 +70,13 @@ new class extends Component
     /** @var array<string, mixed>|null Several parts, or a drawing (MarkPointing). */
     #[Locked]
     public ?array $pendingPointing = null;
+
+    /** Whether the note covers its part at every size, once there's a choice (MarkSizes). */
+    public bool $draftAllSizes = true;
+
+    /** @var list<array<string, mixed>> Where the pending part is on the page's other sizes. */
+    #[Locked]
+    public array $pendingElsewhere = [];
 
     public ?float $pendingX = null;
 
@@ -457,6 +466,7 @@ new class extends Component
         $this->pendingW = $hasRegion ? $w : null;
         $this->pendingH = $hasRegion ? $h : null;
         $this->pendingTarget = null;
+        $this->pendingElsewhere = [];
         $this->pendingPdfAnchor = null;
 
         if (($element !== null || ($hasRegion && $snap)) && $screenshot = $this->activeScreenshot()) {
@@ -540,6 +550,7 @@ new class extends Component
 
         if ($this->startPin($box['x'], $box['y'], $box['w'], $box['h'], snap: false)) {
             $this->pendingTarget = $words['target'];
+            $this->findElsewhere();
             $this->pendingPointing = ['words' => Arr::only($words, ['quote', 'rects'])];
         }
     }
@@ -660,6 +671,7 @@ new class extends Component
     public function dropPendingElement(): void
     {
         $this->pendingTarget = null;
+        $this->pendingElsewhere = [];
         $this->pendingParent = null;
     }
 
@@ -672,6 +684,7 @@ new class extends Component
     protected function targetPending(?array $target, Screenshot $screenshot): void
     {
         $this->pendingTarget = $target;
+        $this->findElsewhere();
         $map = $target !== null ? $screenshot->elementMap() : null;
         $this->pendingParent = $map !== null && is_int($target['index'] ?? null) ? ElementTarget::parentOf($map, $target['index']) : null;
 
@@ -752,12 +765,48 @@ new class extends Component
         $this->pendingW = null;
         $this->pendingH = null;
         $this->pendingTarget = null;
+        $this->pendingElsewhere = [];
         $this->pendingPdfAnchor = null;
         $this->pendingParent = null;
         $this->draftBody = '';
         $this->draftBodyReferences = [];
         $this->clearAsk();
         $this->pendingPointing = null;
+    }
+
+    /** Look for the pending part on the page's other sizes, and guess whether the note is about them too. */
+    protected function findElsewhere(): void
+    {
+        if ($shot = $this->activeScreenshot()) {
+            $this->pendingElsewhere = MarkSizes::elsewhere($this->review->screenshots, $shot, $this->pendingTarget);
+            $this->draftAllSizes = MarkSizes::coversAll($this->review->screenshots, $shot);
+        }
+    }
+
+    /** @return array<string, mixed>|null the sizes the pending note covers (MarkSizes) */
+    public function pendingSizes(?bool $all = null): ?array
+    {
+        $shot = $this->pendingElsewhere === [] ? null : $this->activeScreenshot();
+
+        return $shot ? MarkSizes::make($this->review->screenshots, $shot, $this->pendingElsewhere, $all ?? $this->draftAllSizes) : null;
+    }
+
+    /** @return Collection<int, Annotation> marks made on another size that cover this one */
+    public function coveringMarks(Screenshot $shot): Collection
+    {
+        return $this->review->screenshots->flatMap->annotations
+            ->filter(fn (Annotation $mark) => MarkSizes::areaOn($mark->pointing['sizes'] ?? null, $shot) !== null)
+            ->values();
+    }
+
+    public function setMarkSizes(int $annotationId, bool $all, MarkLifecycleService $lifecycle): void
+    {
+        $mark = $this->isOwner() && $this->review->isOpenForFeedback() ? $this->ownedAnnotation($annotationId) : null;
+
+        if ($mark) {
+            $lifecycle->setSizes($this->review, $mark, $all);
+            $this->loadReview();
+        }
     }
 
     /** @param  ?string  $example  a picture to go with the note, as a data URL */
@@ -812,6 +861,8 @@ new class extends Component
             return;
         }
 
+        $pointing = (($sizes = $this->pendingSizes()) ? ['sizes' => $sizes] : []) + ($this->pendingPointing ?? []) ?: null;
+
         $hasRegion = $this->pendingPdfAnchor !== null || ($this->pendingW !== null && $this->pendingH !== null
             && $this->pendingW >= NormalizedArea::MIN_MARK_SIDE && $this->pendingH >= NormalizedArea::MIN_MARK_SIDE);
 
@@ -841,7 +892,7 @@ new class extends Component
                     'pdf_anchor' => $this->pendingPdfAnchor,
                     'element_references' => $this->draftBodyReferences ?: null,
                     'ask' => $ask,
-                    'pointing' => $this->pendingPointing,
+                    'pointing' => $pointing,
                     'example_screenshot_id' => $example?->id,
                 ],
             );
@@ -858,7 +909,7 @@ new class extends Component
                 'pdf_anchor' => $this->pendingPdfAnchor,
                 'element_references' => $this->draftBodyReferences ?: null,
                 'ask' => $ask,
-                'pointing' => $this->pendingPointing,
+                'pointing' => $pointing,
                 'example_screenshot_id' => $example?->id,
                 'status' => Finding::STATUS_OPEN,
             ]);

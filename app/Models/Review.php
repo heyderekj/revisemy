@@ -8,6 +8,7 @@ use App\Support\ElementTarget;
 use App\Support\MarkAsk;
 use App\Support\MarkFocus;
 use App\Support\MarkPointing;
+use App\Support\MarkSizes;
 use App\Support\MarkTimeline;
 use App\Support\PageProblems;
 use App\Support\PdfPageMatch;
@@ -1059,6 +1060,8 @@ class Review extends Model
                         'text_change' => PdfPageMatch::changes($previous->meta['pdf_text'] ?? '', $shot->meta['pdf_text'] ?? ''),
                     ] : []),
                 ] : null,
+                // The same page at every size it was captured at, widest first.
+                ...(($sizes = MarkSizes::shots($this->screenshots, $shot))->isNotEmpty() ? ['size' => MarkSizes::label($shot), 'sizes' => $sizes->map(MarkSizes::label(...))->all()] : []),
                 // What the capture found broken on the page itself.
                 ...(($problems = PageProblems::for($shot)) !== [] ? ['problems' => array_map(fn (array $problem) => $problem + [
                     'mark' => $marks->first(fn (Annotation $mark) => ($mark->pointing['found'] ?? null) === $problem['key'])?->number,
