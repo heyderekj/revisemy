@@ -9,7 +9,7 @@
             @php($count = $sizeShot->annotations->count() + $covering->count())
             <div class="min-w-32 max-md:shrink-0 max-md:!basis-auto max-md:w-[60vw]" wire:key="size-{{ $sizeShot->id }}"
                 style="flex: {{ max(1, (int) round(sqrt((int) $sizeShot->meta['css_width']) * 10)) }} 1 0%; max-width: {{ (int) $sizeShot->meta['css_width'] }}px">
-                <div class="mb-2 flex min-h-6 flex-wrap items-baseline gap-x-2">
+                <div class="mb-2 flex flex-col whitespace-nowrap">
                     <span class="text-sm font-medium text-zinc-900">{{ \App\Support\MarkSizes::label($sizeShot) }}</span>
                     <span class="text-xs text-muted-foreground">
                         {{ $count === 0 ? 'No marks' : $count.' '.\Illuminate\Support\Str::plural('mark', $count) }}<span x-cloak x-show="! seen.includes({{ $sizeShot->id }})"> · Not opened yet</span>
