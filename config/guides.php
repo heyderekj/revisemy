@@ -492,11 +492,11 @@ return [
             'description' => 'Leave layout and text feedback on a PDF, then download a copy with your marks.',
             'keywords' => ['PDF markup', 'annotated PDF export', 'slide review'],
             'headline' => 'Review a PDF down to the sentence',
-            'subheadline' => 'Mark a layout issue, suggest a text edit, or download a copy with your feedback attached.',
+            'subheadline' => 'Mark a layout issue, point at a single sentence, or download a copy with your feedback attached.',
             'problem' => 'Page numbers can get someone to the right slide, but they still have to find the line, chart, or caption your note refers to.',
             'loop_steps' => [
                 ['text' => 'Add a PDF to a review and open the page you want to mark.'],
-                ['text' => 'Draw around an area or select text to comment, highlight, strike out, or suggest a replacement.'],
+                ['text' => 'Draw around an area or select text to comment, highlight, or strike out.'],
                 ['text' => 'Hand the review to your agent or use Download PDF to save the original or a PDF with marks.'],
             ],
             'faq' => [

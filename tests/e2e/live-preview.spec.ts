@@ -41,6 +41,12 @@ test('page preview keeps its mode and browser dimensions when switching from des
     };
     await checkSize(1280, 800);
 
+    // A click selects the part. Its words can't be changed.
+    const words = frame.getByText('Captured width 1280', { exact: true });
+    await words.click();
+    expect(await words.evaluate((element) => (element as HTMLElement).isContentEditable)).toBe(false);
+    await page.keyboard.press('Escape');
+
     await page.getByRole('button', { name: 'Viewport: Desktop' }).click();
     await page.getByRole('menuitem', { name: /^Tablet/ }).click();
     await checkSize(768, 1024);

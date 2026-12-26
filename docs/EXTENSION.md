@@ -26,9 +26,7 @@ The extension is a better front door to that loop. It is not a new loop.
 
 1. Turn it on for the tab, from the toolbar button or a shortcut.
 2. Hover to outline elements, then click one to select it. The same selection works on any site, because it runs on the page's own DOM.
-3. The small bar beside the element offers two actions:
-   - **Mark.** Write the note and pick a severity from the composer's list: must-fix, nit, question, or keep.
-   - **Edit text.** Double-click, or press Edit, and change the words right there. The edit only changes what's on your screen. It becomes a mark whose `suggested_copy` holds the new words and whose note holds the old ones, which is exactly the field agents already apply without inventing wording.
+3. The small bar beside the element offers **Mark**: write the note and pick a severity from the composer's list, must-fix, nit, question, or keep. Selecting words points at them. There is no editing the words on the page: that came out of the review on 2026-12-26, and the extension doesn't bring it back.
 4. Keep going across the page, or across pages. The marks collect in a tray.
 5. Send them.
 
@@ -40,7 +38,7 @@ It captures the same shape Koati's snippet captures, because both use one picker
 - a stable selector: an id, then Webflow's `data-w-id`, then a `data-*` source hint or a source-map file when the page has one, then a DOM path,
 - the element's text, its role, and its box,
 - a viewport screenshot from `chrome.tabs.captureVisibleTab`, with the mark's area normalised the way `NormalizedArea` stores it today,
-- the note, the severity, and `suggested_copy` when the words were edited.
+- the note and the severity.
 
 ## Where it sends
 
@@ -61,7 +59,7 @@ Marks already carry their element: `annotations.target` holds the selector, kind
 - `POST /api/reviews/{publicId}/marks`, behind `auth:sanctum` like the rest of `routes/api.php`.
   - It lets a human add marks over HTTP, which today only the MCP Apps `add_mark` tool can do.
   - Marks made this way are human marks, and therefore authoritative.
-  - It follows the same validation as `AddMarkTool`, including `suggested_copy` sanitised through `FeedbackText`.
+  - It follows the same validation as `AddMarkTool`.
 - A `selector` and `page_url` on a mark, stored beside its area, so the agent knows which element in the source to change, not only which pixels.
 - The extension itself:
   - It is a Manifest V3 extension.
@@ -72,14 +70,14 @@ Marks already carry their element: `annotations.target` holds the selector, kind
 
 The element picker is one package, shared with Koati.
 
-- **What it does.** It handles hover outlines, the selector rules, the in-place text edit, and the capture shape above.
+- **What it does.** It handles hover outlines, the selector rules, and the capture shape above.
 - **Where it comes from.** It is published under the MIT license with Koati's Views SDK. The design is in Koati's `docs/website-view.md` § One picker.
 - **Why it's shared.** ReviseMy and Koati would otherwise drift into two pickers that capture different things.
 - **What stays separate.** The package is only the picker. The tray, the destinations and the ReviseMy chrome stay in this repository. Koati never absorbs ReviseMy chrome.
 
 ## Still open
 
-- **Live view first.** Since 2026-10-29 the review has a Live view for captured pages and emails. `App\Support\LiveSnapshot` frames the page's captured code in a sandbox, and `resources/js/live-pick.js` picks with the capture's selector rules. Mark this or Edit words then becomes a normal mark with `target` and `suggested_copy`. The extension would do the same on the live site; reuse that picker's gestures.
-- **Design tokens.** Koati's Website view lets a person turn a CSS custom property as a proposed change. It isn't settled whether the extension offers the same thing, a colour or spacing slider on the live page that becomes a mark, or stays with text and marks. Start with text.
+- **Live view first.** Since 2026-10-29 the review has a Live view for captured pages and emails. `App\Support\LiveSnapshot` frames the page's captured code in a sandbox, and `resources/js/live-pick.js` picks with the capture's selector rules. Mark then becomes a normal mark with `target`. The extension would do the same on the live site; reuse that picker's gestures.
+- **Design tokens.** Koati's Website view lets a person turn a CSS custom property as a proposed change. It isn't settled whether the extension offers the same thing, a colour or spacing slider on the live page that becomes a mark, or stays with marks. Start with marks.
 - **Firefox and Safari.** Chrome first. The picker package has no Chrome-only code, so other browsers are mostly a packaging job.
-- **Store listing.** Its copy follows ReviseMy's own voice. It never describes the extension as editing a site, because the only thing it changes is what's on your screen.
+- **Store listing.** Its copy follows ReviseMy's own voice. It never describes the extension as editing a site, because it only points.

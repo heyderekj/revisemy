@@ -45,9 +45,6 @@
             <button type="button" class="rounded-full bg-raised px-3 py-2 font-medium hover:bg-chip" x-on:mousedown.prevent x-on:click="markPdfSelection('comment')">Comment</button>
             <button type="button" class="rounded-full bg-raised px-3 py-2 font-medium hover:bg-chip" x-on:mousedown.prevent x-on:click="markPdfSelection('highlight')">Highlight</button>
             <button type="button" class="rounded-full bg-raised px-3 py-2 font-medium hover:bg-chip" x-on:mousedown.prevent x-on:click="markPdfSelection('strikeout')">Strike out</button>
-            @if ($this->isOwner())
-                <button type="button" class="rounded-full bg-raised px-3 py-2 font-medium hover:bg-chip" x-on:mousedown.prevent x-on:click="markPdfSelection('replace')">Suggest replacement</button>
-            @endif
         </div>
     @endif
 </div>

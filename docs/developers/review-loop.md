@@ -50,7 +50,7 @@ Every mark the person leaves is in `work_packets.pins`. The key says pins for co
 | `severity` | `must-fix`, `nit`, `question` or `keep`, plus tweak kinds such as `wording` or `spacing` |
 | `body` | What the person wrote |
 | `area` | The rectangle they drew: `x`, `y`, `w`, `h` as fractions of the screenshot, 0 to 1 |
-| `suggested_copy` | Exact words to use. When it's set, use them as they are. |
+| `suggested_copy` | Only on older marks: exact words to use. When it's set, use them as they are. |
 | `pdf_anchor` | On a text selection in a PDF, the original quote, page number, markup kind, and selection rectangles. The page number belongs to the pass where the mark was made. |
 | `question_answer` | The answer to a question mark, once the person gives one |
 | `status` | `open`, `in_progress`, `resolved` or `verified` |

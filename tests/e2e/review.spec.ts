@@ -38,17 +38,12 @@ test('a person marks a region and sends it back for changes', async ({ page }) =
     await body.fill('Should this crowd the headline?');
     await expect(markType).toHaveValue('must-fix');
     await body.fill('The headline crowds the nav.');
-    const copy = note.getByRole('textbox', { name: 'Suggested copy' });
-    await expect(copy).toBeHidden();
-    await note.getByRole('button', { name: 'Add copy' }).click();
-    await expect(copy).toBeFocused();
-    await copy.fill('A shorter headline');
 
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
     await expect(page.getByText('The headline crowds the nav.').first()).toBeVisible();
-    await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins[0]?.suggested_copy).toBe('A shorter headline');
+    await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins[0]?.body).toBe('The headline crowds the nav.');
 
 
     await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Add a note for your agent' }).click();
@@ -266,8 +261,6 @@ test('a public submission shares a working guest link and guests can react', asy
         const suggestion = guest.getByRole('dialog', { name: 'Suggest a change' });
         await suggestion.getByPlaceholder('Your name').fill('Alex');
         await suggestion.getByPlaceholder(/Be specific/).fill('Use a shorter label.');
-        await suggestion.getByRole('button', { name: 'Add copy' }).click();
-        await suggestion.getByRole('textbox', { name: 'Suggested copy' }).fill('Start free');
         await suggestion.getByRole('button', { name: 'Suggest', exact: true }).click();
         await expect(suggestion).toBeHidden();
         const guestPin = guest.locator('[data-finding]').first();
@@ -275,7 +268,6 @@ test('a public submission shares a working guest link and guests can react', asy
         await guestPin.click();
         await expect(guest.getByRole('tab', { name: /^Suggestions/ })).toHaveAttribute('aria-selected', 'true');
         await expect(guest.getByRole('tabpanel', { name: /^Suggestions/ }).getByText('Use a shorter label.')).toBeVisible();
-        await expect(guest.getByRole('tabpanel', { name: /^Suggestions/ }).getByText('Start free')).toBeVisible();
 
         // The name is asked once.
         await guest.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.75);

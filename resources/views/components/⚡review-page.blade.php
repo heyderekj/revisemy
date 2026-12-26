@@ -50,8 +50,6 @@ new class extends Component
 
     public string $draftSeverity = Annotation::SEVERITY_MUST_FIX;
 
-    public string $draftSuggestedCopy = '';
-
     public ?float $pendingX = null;
 
     public ?float $pendingY = null;
@@ -448,7 +446,6 @@ new class extends Component
 
         $this->draftBody = '';
         $this->draftBodyReferences = [];
-        $this->draftSuggestedCopy = '';
         $this->draftSeverity = Annotation::SEVERITY_MUST_FIX;
     }
 
@@ -474,7 +471,7 @@ new class extends Component
         $shot = $this->activeScreenshot();
         if (! $shot?->isPdfPage() || $shot->id !== $shotId || ! $this->review->isOpenForFeedback()
             || (! $this->isOwner() && ! $this->review->allowsGuestAccess())
-            || ! in_array($kind, ['comment', 'highlight', 'strikeout', 'replace'], true)) {
+            || ! in_array($kind, ['comment', 'highlight', 'strikeout'], true)) {
             return;
         }
 
@@ -503,11 +500,10 @@ new class extends Component
         $this->startPin($x, $y, $w, $h, snap: false);
         [$this->pendingX, $this->pendingY, $this->pendingW, $this->pendingH] = [$x + $w / 2, $y + $h / 2, $w, $h];
         $this->pendingPdfAnchor = ['page' => $shot->meta['page'], 'kind' => $kind, 'quote' => $quote, 'rects' => $boxes];
-        if ($kind === 'highlight' || $kind === 'strikeout' || $kind === 'replace') {
+        if ($kind !== 'comment') {
             $this->draftBody = match ($kind) {
                 'highlight' => 'Highlighted text',
                 'strikeout' => 'Remove this text.',
-                'replace' => 'Replace the selected text.',
             };
         }
     }
@@ -552,7 +548,7 @@ new class extends Component
      *
      * @param  array{x?: mixed, y?: mixed, w?: mixed, h?: mixed}  $box
      */
-    public function markLiveElement(string $selector, array $box, ?string $edited = null, ?int $shotId = null): bool
+    public function markLiveElement(string $selector, array $box, ?int $shotId = null): bool
     {
         $screenshot = $this->activeScreenshot();
 
@@ -573,10 +569,6 @@ new class extends Component
             $this->startPin($num('x') / $css['w'], $num('y') / $css['h'], $num('w') / $css['w'], $num('h') / $css['h']);
         } else {
             return false;
-        }
-
-        if ($this->pendingX !== null && $edited !== null && trim($edited) !== '') {
-            $this->draftSuggestedCopy = mb_substr(FeedbackText::sanitizeBody($edited), 0, 2000);
         }
 
         return $this->pendingX !== null;
@@ -618,7 +610,6 @@ new class extends Component
         $this->pendingParent = null;
         $this->draftBody = '';
         $this->draftBodyReferences = [];
-        $this->draftSuggestedCopy = '';
     }
 
     public function savePin(): void
@@ -632,13 +623,11 @@ new class extends Component
         }
 
         $this->draftBody = FeedbackText::sanitizeBody($this->draftBody);
-        $this->draftSuggestedCopy = FeedbackText::sanitizeBody($this->draftSuggestedCopy);
         $this->guestName = FeedbackText::sanitizeName($this->guestName);
 
         $rules = [
             'draftBody' => FeedbackText::bodyRules(),
             'draftSeverity' => ['required', 'in:'.implode(',', Annotation::severities())],
-            'draftSuggestedCopy' => [($this->pendingPdfAnchor['kind'] ?? null) === 'replace' ? 'required' : 'nullable', 'string', 'max:2000'],
         ];
 
         $messages = [
@@ -687,7 +676,6 @@ new class extends Component
                 $this->draftSeverity,
                 $this->draftBody,
                 [
-                    'suggested_copy' => $this->draftSuggestedCopy !== '' ? $this->draftSuggestedCopy : null,
                     'source' => Annotation::SOURCE_HUMAN,
                     'target' => $this->pendingTarget,
                     'pdf_anchor' => $this->pendingPdfAnchor,
@@ -700,7 +688,6 @@ new class extends Component
                 'author' => $this->guestName,
                 'severity' => $this->draftSeverity,
                 'body' => $this->draftBody,
-                'suggested_copy' => $this->draftSuggestedCopy !== '' ? $this->draftSuggestedCopy : null,
                 'x' => $this->pendingX,
                 'y' => $this->pendingY,
                 'area' => $area,
@@ -1143,7 +1130,6 @@ new class extends Component
             [
                 'source' => Annotation::sourceFromFinding($finding),
                 'promoted_from_finding_id' => $finding->id,
-                'suggested_copy' => $finding->suggested_copy,
                 'pdf_anchor' => $finding->pdf_anchor,
             ]
             // A guest's pick carries over as it was; a hint that points

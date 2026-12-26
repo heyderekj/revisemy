@@ -258,8 +258,8 @@
                             if (! this.$refs.liveFrame || e.source !== this.$refs.liveFrame.contentWindow || ! data || data.source !== 'rm-live') return;
                             if (data.type === 'size') {
                                 this.tellLiveScale();
-                            } else if (this.live && (data.type === 'pick' || data.type === 'edit')) {
-                                $wire.markLiveElement(String(data.selector || ''), data.box || {}, data.type === 'edit' ? String(data.after || '') : null, {{ $shot->id }})
+                            } else if (this.live && data.type === 'pick') {
+                                $wire.markLiveElement(String(data.selector || ''), data.box || {}, {{ $shot->id }})
                                     .then((marked) => {
                                         this.liveMarkError = !marked;
                                         if (!marked) return;
@@ -1143,7 +1143,6 @@
                 class="pointer-events-none fixed inset-0 z-50"
                 x-data="{
                     manualType: false,
-                    copyOpen: false,
                     left: null,
                     top: null,
                     origin: 'left center',
@@ -1290,25 +1289,13 @@
                                         x-on:input="if (! manualType) $wire.draftSeverity = window.rmSuggestMarkType($event.target.value)"
                                     @endif
                                     x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.savePin() }"></textarea>
-                                <div class="flex flex-wrap items-center justify-between gap-x-2 px-2 pb-2">
-                                    @if ($mode === 'owner')
+                                @if ($mode === 'owner')
+                                    <div class="px-2 pb-2">
                                         <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true" />
-                                    @endif
-                                    <button type="button"
-                                        class="inline-flex h-8 items-center gap-1 rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 focus-visible:outline-key"
-                                        x-cloak x-show="! copyOpen && ! $wire.draftSuggestedCopy && ({{ $mode === 'guest' ? 'true' : 'false' }} || ['must-fix', 'nit'].includes($wire.draftSeverity))"
-                                        aria-controls="mark-suggested-copy"
-                                        x-on:click="copyOpen = true; $nextTick(() => $refs.suggestedCopy.querySelector('textarea').focus())">
-                                        <flux:icon.plus variant="micro" class="size-3.5" />
-                                        Add copy
-                                    </button>
-                                </div>
+                                    </div>
+                                @endif
                             </div>
                             <flux:error name="draftBody" />
-                            <div id="mark-suggested-copy" class="mt-2" x-ref="suggestedCopy" x-cloak x-show="copyOpen || $wire.draftSuggestedCopy || @js(($pendingPdfAnchor['kind'] ?? null) === 'replace')">
-                                <flux:textarea wire:model="draftSuggestedCopy" rows="2" label="Suggested copy" placeholder="Enter the exact replacement text" />
-                                <flux:error name="draftSuggestedCopy" />
-                            </div>
                         </div>
                         @if ($mode === 'guest')
                             {{-- Asked once, after the note; then it reads as a line they can change. --}}

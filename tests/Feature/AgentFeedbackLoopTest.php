@@ -45,8 +45,9 @@ class AgentFeedbackLoopTest extends TestCase
             null,
             Annotation::SEVERITY_QUESTION,
             'Should the CTA say Start or Begin?',
-            ['suggested_copy' => 'Start free'],
         );
+        // Older marks can still carry exact words.
+        $mark->update(['suggested_copy' => 'Start free']);
 
         $mark->comments()->create([
             'author' => 'Owner',

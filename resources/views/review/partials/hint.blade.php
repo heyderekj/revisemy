@@ -58,9 +58,4 @@
         @endif
     </div>
     <p class="text-sm leading-relaxed text-zinc-700">{{ $finding->body }}</p>
-    @if ($finding->suggested_copy)
-        <p class="mt-2 rounded-lg bg-well px-2.5 py-1.5 text-xs leading-relaxed text-zinc-700">
-            <span class="text-muted-foreground">Suggested copy:</span> <span class="font-mono">{{ $finding->suggested_copy }}</span>
-        </p>
-    @endif
 </li>

@@ -71,7 +71,6 @@ class AddMarkTool extends Tool
             'body' => FeedbackText::bodyRules(),
             'element_references' => 'sometimes|array|max:'.ElementTarget::MAX_REFERENCES,
             'element_references.*' => 'regex:/^\d+(?::[A-Za-z ]{1,24})?$/D',
-            'suggested_copy' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $review = $this->reviews->findForWorkspace($workspace, $data['review_id']);
@@ -100,10 +99,6 @@ class AddMarkTool extends Tool
             return Response::error('Leave a note on this spot.');
         }
 
-        $suggestedCopy = isset($data['suggested_copy'])
-            ? FeedbackText::sanitizeBody($data['suggested_copy'])
-            : null;
-
         $mark = $this->lifecycle->createMark(
             $screenshot,
             (float) $data['x'],
@@ -117,7 +112,6 @@ class AddMarkTool extends Tool
             $data['severity'],
             $body,
             [
-                'suggested_copy' => $suggestedCopy !== '' ? $suggestedCopy : null,
                 'source' => Annotation::SOURCE_HUMAN,
                 'element' => isset($data['element']) ? (int) $data['element'] : ($data['selector'] ?? null),
                 'snap' => (bool) ($data['snap'] ?? true),
@@ -143,7 +137,6 @@ class AddMarkTool extends Tool
             'severity' => $schema->string()->enum(Annotation::severities())->description('must-fix, nit, question, or keep')->required(),
             'element_references' => $schema->array()->items($schema->string())->description('Captured Inspect references in index:property format'),
             'body' => $schema->string()->description('The human note for this mark')->required(),
-            'suggested_copy' => $schema->string()->description('Optional exact copy string for the agent to apply'),
             'element' => $schema->integer()->description('Optional index of the element the person picked, from get_shot_elements; the mark snaps to its box'),
             'selector' => $schema->string()->description('Optional selector of the picked element, when there is no index'),
             'snap' => $schema->boolean()->description('False keeps the mark free of any element (default true)'),

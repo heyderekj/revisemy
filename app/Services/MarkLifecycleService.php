@@ -292,7 +292,7 @@ class MarkLifecycleService
      * $options['target'] carries one already resolved (a guest's pick).
      *
      * @param  array{x: float, y: float, w: float, h: float}|null  $area
-     * @param  array{suggested_copy?: ?string, source?: string, promoted_from_finding_id?: ?int, element?: int|string|null, snap?: bool, target?: ?array<string, mixed>, element_references?: array}  $options
+     * @param  array{source?: string, promoted_from_finding_id?: ?int, element?: int|string|null, snap?: bool, target?: ?array<string, mixed>, element_references?: array}  $options
      */
     public function createMark(
         Screenshot $screenshot,
@@ -328,11 +328,6 @@ class MarkLifecycleService
             $source = Annotation::SOURCE_HUMAN;
         }
 
-        $suggestedCopy = $options['suggested_copy'] ?? null;
-        $suggestedCopy = is_string($suggestedCopy) && trim($suggestedCopy) !== ''
-            ? trim($suggestedCopy)
-            : null;
-
         $annotation = $screenshot->annotations()->create([
             'x' => max(0.0, min(1.0, $x)),
             'y' => max(0.0, min(1.0, $y)),
@@ -341,7 +336,6 @@ class MarkLifecycleService
             'element_references' => ($options['element_references'] ?? []) ?: null,
             'severity' => $severity,
             'body' => $body,
-            'suggested_copy' => $suggestedCopy,
             'pdf_anchor' => $options['pdf_anchor'] ?? null,
             'source' => $source,
             'promoted_from_finding_id' => $options['promoted_from_finding_id'] ?? null,

@@ -37,7 +37,6 @@ class Finding extends Model
         'author',
         'severity',
         'body',
-        'suggested_copy',
         'x',
         'y',
         'area',
