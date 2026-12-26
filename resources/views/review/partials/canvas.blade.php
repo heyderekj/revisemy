@@ -616,7 +616,7 @@
                                             x-bind:class="live ? 'bg-raised text-zinc-900 shadow-xs' : 'text-zinc-600 hover:text-zinc-900'"
                                             x-bind:aria-selected="live.toString()"
                                             x-on:click="live || toggleLive()"
-                                            title="The page’s code as captured: click a part to mark it, or change its words"
+                                            title="The page’s code as captured: click a part to mark it"
                                         ><flux:icon.code-bracket variant="micro" class="size-3.5" />Page preview</button>
                                     </div>
                                     <div class="min-w-0 @min-[28rem]:hidden">
