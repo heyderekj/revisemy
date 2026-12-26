@@ -440,6 +440,25 @@
                             </template>
                         </div>
                     </div>
+                    {{-- What the capture found broken, as at the top of the web review's Hints. --}}
+                    <div class="mt-3" x-show="shotProblems().length" data-problems>
+                        <p class="mb-2 text-sm font-medium text-zinc-700">Found on this page</p>
+                        <ul class="divide-y divide-border rounded-xl bg-raised shadow-xs ring-1 ring-black/[0.04]">
+                            <template x-for="problem in shotProblems()" :key="problem.key">
+                                <li class="flex items-start gap-3 p-3">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-sm font-medium text-zinc-900" x-text="problem.title"></p>
+                                        <p class="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]" x-text="problem.detail"></p>
+                                    </div>
+                                    <span class="inline-flex h-7 shrink-0 items-center text-xs text-muted-foreground" x-show="problem.mark" x-text="'Marked M' + problem.mark"></span>
+                                    <button type="button"
+                                        class="inline-flex h-7 shrink-0 items-center rounded-full bg-chip px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover disabled:opacity-50"
+                                        x-show="!problem.mark && isPending" :disabled="busy" :aria-label="'Mark it: ' + problem.title"
+                                        @click="markProblem(problem)">Mark it</button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
                     {{-- Hints: second opinion, after the marks as on the web review --}}
                     <div class="mt-3 flex flex-col gap-2" x-show="allFindings().length || checklistElsewhere()">
                         <p class="text-sm font-medium text-zinc-700">Hints</p>
@@ -1102,6 +1121,16 @@
             shotFindings() {
                 const shot = this.activeShot();
                 return shot && Array.isArray(shot.second_opinion) ? shot.second_opinion : [];
+            },
+            shotProblems() {
+                return this.activeShot()?.problems || [];
+            },
+            async markProblem(problem) {
+                const shot = this.activeShot();
+                if (!shot || this.busy) return;
+                await this.run(() => window.mcpBridge.callTool('add_mark', {
+                    review_id: this.payload.id, screenshot_id: shot.id, x: 0.5, y: 0, severity: 'must-fix', found: problem.key,
+                }));
             },
             allFindings() {
                 // Guests first, as on the web review: a person asked for these.

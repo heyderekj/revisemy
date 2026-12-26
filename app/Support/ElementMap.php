@@ -91,6 +91,7 @@ class ElementMap
             ],
             'elements' => $elements,
             'lines' => self::lines($raw['lines'] ?? null, $moved, $width, $height),
+            'problems' => PageProblems::sanitize($raw['problems'] ?? null, $moved),
         ], 'note' => null];
     }
 

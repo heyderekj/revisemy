@@ -9,6 +9,7 @@ use App\Support\MarkAsk;
 use App\Support\MarkFocus;
 use App\Support\MarkPointing;
 use App\Support\MarkTimeline;
+use App\Support\PageProblems;
 use App\Support\PdfPageMatch;
 use App\Support\TasteLenses;
 use Illuminate\Database\Eloquent\Builder;
@@ -1058,6 +1059,10 @@ class Review extends Model
                         'text_change' => PdfPageMatch::changes($previous->meta['pdf_text'] ?? '', $shot->meta['pdf_text'] ?? ''),
                     ] : []),
                 ] : null,
+                // What the capture found broken on the page itself.
+                ...(($problems = PageProblems::for($shot)) !== [] ? ['problems' => array_map(fn (array $problem) => $problem + [
+                    'mark' => $marks->first(fn (Annotation $mark) => ($mark->pointing['found'] ?? null) === $problem['key'])?->number,
+                ], $problems)] : []),
                 'second_opinion_status' => $shot->second_opinion_status,
                 'pins' => $pins,
                 'second_opinion' => $findings,

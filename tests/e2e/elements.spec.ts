@@ -311,6 +311,48 @@ test('the collector finds each word, a line at a time', async ({ page }) => {
     for (const [, , , spans, words] of own) expect(spans.length).toBe(2 * words.split(' ').length);
 });
 
+test('the collector names what broke, and leaves a healthy page alone', async ({ page }) => {
+    const script = await (await page.request.get('/capture/elements.js')).text();
+    const problemsOn = async (html: string) => {
+        await page.setContent(html);
+        await page.waitForTimeout(100);
+        return (await page.evaluate(script) as { problems: { kind: string; element: number | null; names?: string[]; detail?: string; count?: number }[] }).problems;
+    };
+
+    expect(await problemsOn(`<body style="margin:0;color:#111">
+        <h1>Plans</h1><p style="color:#595959">Dark enough to read</p>
+        <div style="background:#111"><a href="/buy" style="color:#fff">Buy now</a></div>
+        <div style="background-image:linear-gradient(#000,#333)"><p style="color:#fff">On a gradient</p></div>
+        <div style="position:relative;height:80px"><div style="position:absolute;inset:0;background:#000"></div><p style="position:relative;color:#fff">On a layer behind</p></div>
+        <button disabled style="color:#ccc">Not yet</button>
+        <a href="#a">Top</a><a href="#b">More</a></body>`)).toEqual([]);
+
+    const found = await problemsOn(`<body style="margin:0;color:#111">
+        <img src="data:text/plain,x" alt=""><img src="/not-there.png" width="200" height="100" alt="Boots">
+        <p style="color:#bbb">Faint words here</p><p style="color:#bbb">More faint words</p>
+        <button>Add to bag</button><button>Add to cart</button>
+        <div style="width:3000px;height:10px"><h2 style="width:2900px">Wide</h2></div></body>`);
+    expect(found.map((problem) => problem.kind).sort()).toEqual(['contrast', 'image', 'names', 'sideways']);
+    expect(found.find((problem) => problem.kind === 'contrast')).toMatchObject({ detail: 'Faint words here', count: 2 });
+    expect(found.find((problem) => problem.kind === 'names')?.names).toEqual(['Add to bag', 'Add to cart']);
+});
+
+test('something the capture found becomes a mark, and can be undone', async ({ page }) => {
+    const { review, api } = await seedReview('Found', { elements: true });
+    await open(page, review.review_url);
+
+    await page.getByRole('tab', { name: /Hints/ }).click();
+    const list = page.locator('[data-problems]');
+    await expect(list.getByText('Hard to read')).toBeVisible();
+    await list.getByRole('button', { name: 'Mark it: Hard to read' }).click();
+    await expect(list.getByText('Marked M1')).toBeVisible();
+    expect((await pins(api, review.id))[0]).toMatchObject({ severity: 'must-fix', element: { selector: '#hero > h1' } });
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(list.getByRole('button', { name: 'Mark it: Hard to read' })).toBeVisible();
+    expect(await pins(api, review.id)).toHaveLength(0);
+});
+
 test('a note can come with an example, and a question from the agent is answered with a tap', async ({ page }) => {
     const { review, api } = await seedReview('Show and answer', { elements: true });
     await open(page, review.review_url);

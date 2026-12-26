@@ -11,6 +11,7 @@ use App\Models\Screenshot;
 use App\Models\Workspace;
 use App\Support\ElementTarget;
 use App\Support\FeedbackText;
+use App\Support\PageProblems;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -294,6 +295,26 @@ class MarkLifecycleService
         MarkUpdated::dispatch($annotation);
 
         return $comment;
+    }
+
+    /**
+     * Turn something the capture found broken (PageProblems) into a mark, on
+     * the part it's about, or on the whole page. Once for each.
+     */
+    public function markProblem(Screenshot $screenshot, string $key): ?Annotation
+    {
+        $problem = PageProblems::find($screenshot, $key);
+
+        if ($problem === null || $screenshot->annotations()->get()->contains(fn (Annotation $mark) => ($mark->pointing['found'] ?? null) === $key)) {
+            return null;
+        }
+
+        $target = $problem['element'] !== null ? (ElementTarget::references($screenshot, [$problem['element']])[0] ?? null) : null;
+
+        return $this->createMark($screenshot, 0.5, 0, null, PageProblems::severity($problem['kind']), $problem['body'], [
+            'target' => $target ? ['via' => 'picked'] + $target : null,
+            'pointing' => ['found' => $key] + ($target ? [] : ['whole' => true]),
+        ]);
     }
 
     /**

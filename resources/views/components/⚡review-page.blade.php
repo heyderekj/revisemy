@@ -18,6 +18,7 @@ use App\Support\MarkAsk;
 use App\Support\MarkPointing;
 use App\Support\MarkBrief;
 use App\Support\NormalizedArea;
+use App\Support\PageProblems;
 use App\Support\ReviewFingerprint;
 use Flux\Flux;
 use Illuminate\Support\Arr;
@@ -1142,6 +1143,43 @@ new class extends Component
         // The box stays open on the mark, empty, for the next reply.
         $this->markCommentBody = '';
         $this->markCommentBodyReferences = [];
+        $this->loadReview();
+    }
+
+    /**
+     * What the capture found broken on this shot, with the number of the mark
+     * made from each, if there is one.
+     */
+    public function problems(): array
+    {
+        $shot = $this->isOwner() ? $this->activeScreenshot() : null;
+
+        return $shot === null ? [] : array_map(fn (array $problem) => $problem + [
+            'mark' => $shot->annotations->first(fn (Annotation $mark) => ($mark->pointing['found'] ?? null) === $problem['key'])?->number,
+        ], PageProblems::for($shot));
+    }
+
+    /** @param  ?string  $key  one of them, or null for all */
+    public function markProblem(?string $key, MarkLifecycleService $lifecycle): void
+    {
+        $shot = $this->activeScreenshot();
+
+        if (! $shot || ! $this->isOwner() || ! $this->review->isOpenForFeedback()) {
+            return;
+        }
+
+        $marks = array_values(array_filter(array_map(
+            fn (string $each) => $lifecycle->markProblem($shot, $each),
+            $key !== null ? [$key] : array_column($this->problems(), 'key'),
+        )));
+
+        if ($marks !== []) {
+            $this->offerUndo(
+                count($marks) === 1 ? 'Added M'.$marks[0]->number : 'Added '.count($marks).' marks',
+                ['kind' => 'findings', 'pins' => array_column($marks, 'id')],
+            );
+        }
+
         $this->loadReview();
     }
 

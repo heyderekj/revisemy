@@ -72,7 +72,7 @@ class AddMarkTool extends Tool
             'selector' => 'nullable|string|max:300',
             'snap' => 'nullable|boolean',
             'severity' => 'required|in:'.implode(',', Annotation::severities()),
-            'body' => ['required_without:ask', ...array_diff(FeedbackText::bodyRules(), ['required'])],
+            'body' => ['required_without_all:ask,found', ...array_diff(FeedbackText::bodyRules(), ['required'])],
             'ask' => 'nullable|in:'.implode(',', MarkAsk::all()),
             'move_to' => 'nullable|integer|min:0',
             'move_place' => 'nullable|in:'.implode(',', array_keys(MarkAsk::PLACES)),
@@ -83,6 +83,7 @@ class AddMarkTool extends Tool
             'words' => 'nullable|array|size:4',
             'words.*' => 'integer|min:0',
             'whole_page' => 'nullable|boolean',
+            'found' => 'nullable|string|max:20',
             'example' => 'nullable|string|starts_with:data:image/|max:1000000',
             'element_references' => 'sometimes|array|max:'.ElementTarget::MAX_REFERENCES,
             'element_references.*' => 'regex:/^\d+(?::[A-Za-z ]{1,24})?$/D',
@@ -106,6 +107,12 @@ class AddMarkTool extends Tool
 
         if ($screenshot->captureFailed()) {
             return Response::error('Replace the failed screenshot before adding a mark.');
+        }
+
+        if (isset($data['found'])) {
+            return $this->lifecycle->markProblem($screenshot, $data['found'])
+                ? Response::structured($review->refresh()->toAgentPayload())
+                : Response::error('That one is already marked.');
         }
 
         $strokes = MarkPointing::strokes($data['strokes'] ?? null);
@@ -189,6 +196,7 @@ class AddMarkTool extends Tool
             'strokes' => $schema->array()->description('Lines drawn by hand: each a list of [x, y] points (0–1)'),
             'words' => $schema->array()->items($schema->integer())->description('The words pointed at, as [line, word, line, word] in the shot\'s list'),
             'whole_page' => $schema->boolean()->description('True when the note is about the whole page, not one place'),
+            'found' => $schema->string()->description('The key of a problem the capture found, from the screenshot\'s problems, to mark it as it is'),
             'example' => $schema->string()->description('A picture that shows what the person means, as a data URL'),
             'element' => $schema->integer()->description('Optional index of the element the person picked, from get_shot_elements; the mark snaps to its box'),
             'selector' => $schema->string()->description('Optional selector of the picked element, when there is no index'),

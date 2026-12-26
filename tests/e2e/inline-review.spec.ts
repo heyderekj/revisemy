@@ -354,3 +354,13 @@ test('the inline review sends an example, and answers the agent with a tap', asy
     await newer.getByRole('button', { name: 'Get started' }).first().click();
     await expect.poll(async () => (await pins()).find((pin: any) => pin.id === mark.id).awaiting_reply).toBe(true);
 });
+
+test('the inline review marks what the capture found', async ({ page }) => {
+    const { api, review, newer } = await openInHost(page, 'Inline found', { elements: true });
+
+    const list = newer.locator('[data-problems]');
+    await list.getByRole('button', { name: 'Mark it: A script stopped' }).click();
+    await expect(list.getByText('Marked M2')).toBeVisible();
+    const pins = (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins;
+    expect(pins.find((pin: any) => pin.whole_page)?.body).toContain('cart is not defined');
+});

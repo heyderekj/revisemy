@@ -188,6 +188,7 @@ class BrowsershotCaptureDriver implements CaptureDriver
             // networkidle0 = strict; networkidle2 = non-strict (default).
             ->waitUntilNetworkIdle(config('revisemy.capture.wait_until', 'networkidle2') === 'networkidle0')
             ->delay($waitMs)
+            ->evaluateOnNewDocument(CaptureSettleScript::errorListener())
             ->waitForFunction(
                 CaptureSettleScript::expression(sweep: $sweep, hideConsent: $hideConsent, collectElements: $collectElements, hideChat: $hideChat),
                 timeout: $budgetMs + CaptureSettleScript::OUTER_HEADROOM_MS,

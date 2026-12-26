@@ -64,6 +64,10 @@ export const FIXTURE_ELEMENTS = {
         [1, 100, 48, [100, 100, 210, 60, 280, 100, 390, 100], 'Plans for every team'],
         [2, 218, 24, [130, 38, 172, 38], 'Buy now'],
     ],
+    problems: [
+        { kind: 'contrast', element: 1, detail: 'Plans for every team', ratio: 2.1, need: 3, count: 1 },
+        { kind: 'script', element: null, detail: 'TypeError: cart is not defined (shop.js, line 12)' },
+    ],
 };
 
 export async function seedReview(title = 'Pricing page', { elements = false, shots = 1 }: { elements?: boolean; shots?: number } = {}): Promise<Seeded> {

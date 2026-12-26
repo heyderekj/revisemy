@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Capture\CaptureSettleScript;
 use App\Services\MarkCrop;
 use App\Services\TryTokenService;
+use App\Support\PageProblems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -615,5 +616,58 @@ class ElementMarksTest extends TestCase
         $this->assertStringContainsString(CaptureSettleScript::collectorSource(), CaptureSettleScript::functionBody(collectElements: true));
         $this->get('/capture/elements.js')->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=utf-8')->assertContent($collector);
         ReviseMyServer::resource(ElementCollector::class)->assertSee('version: 2');
+    }
+
+    public function test_what_the_capture_found_reaches_the_agent_and_becomes_a_mark_once(): void
+    {
+        [$user, $review] = $this->setUpReview();
+        $shot = $review->screenshots()->firstOrFail();
+        $problems = PageProblems::sanitize([
+            ['kind' => 'contrast', 'element' => 1, 'detail' => 'Plans for every team', 'ratio' => 2.13, 'need' => 3, 'count' => 4],
+            ['kind' => 'script', 'element' => null, 'detail' => 'cart is not defined (shop.js, line 12)'],
+            ['kind' => 'names', 'element' => 2, 'names' => ['Add to bag', 'Add to cart']],
+            // Not enough to say anything, or not something we know.
+            ['kind' => 'names', 'names' => ['Add to bag']],
+            ['kind' => 'sideways'],
+            ['kind' => 'rude', 'detail' => 'x'],
+            'junk',
+        ], [0 => 0, 1 => 1, 2 => 2]);
+        $this->assertSame(['contrast', 'script', 'names'], array_column($problems, 'kind'));
+        $shot->update(['meta' => ['problems' => $problems] + $shot->meta]);
+
+        Livewire::test('review-page', ['token' => $review->token])
+            ->assertSee('Found on this page')
+            ->assertSee('has 2.1:1 contrast. Aim for 3:1. 4 parts use these colors.')
+            ->call('markProblem', $problems[0]['key'])
+            ->call('markProblem', $problems[0]['key'])
+            ->assertSee('Marked M1')
+            ->call('markProblem', null);
+
+        $marks = Annotation::query()->orderBy('number')->get();
+        $this->assertSame(['#hero > h1', null, '#buy'], $marks->map(fn (Annotation $mark) => $mark->target['selector'] ?? null)->all());
+        $this->assertSame(['must-fix', 'must-fix', 'nit'], $marks->pluck('severity')->all());
+        $this->assertTrue($marks[1]->pointing['whole']);
+
+        $payload = $review->fresh()->toAgentPayload()['screenshots'][0];
+        $this->assertSame([1, 2, 3], array_column($payload['problems'], 'mark'));
+        $this->assertArrayNotHasKey('problems', $payload['meta']);
+
+        ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, [
+            'review_id' => $review->public_id, 'screenshot_id' => $shot->id, 'x' => 0.5, 'y' => 0, 'severity' => 'must-fix', 'found' => $problems[0]['key'],
+        ])->assertHasErrors();
+    }
+
+    public function test_a_guest_does_not_see_what_the_capture_found(): void
+    {
+        [, $review] = $this->setUpReview();
+        $shot = $review->screenshots()->firstOrFail();
+        $problems = PageProblems::sanitize([['kind' => 'sideways', 'by' => 40]], []);
+        $shot->update(['meta' => ['problems' => $problems] + $shot->meta]);
+
+        Livewire::test('review-page', ['token' => $review->share_token])
+            ->assertDontSee('Found on this page')
+            ->call('markProblem', $problems[0]['key']);
+
+        $this->assertSame(0, Annotation::query()->count());
     }
 }
