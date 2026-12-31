@@ -15,6 +15,26 @@ return [
     'entries' => [
 
         [
+            'version' => '2.3.0',
+            'date' => '2026-12-31',
+            'title' => 'Put a feedback button on your own site',
+            'highlights' => [
+                'Add a Feedback button to any site with one line of code. People draw on the page, green for what they like and red for what they don’t, and it lands in your reviews as suggestions',
+                'More ways to point: pick out words, mark several parts at once, draw, move or resize a part, put it inside another, match one to another, or mark the whole page',
+                'The tool you’re using sits in one slot. Press it and the others fan out',
+                'A new mark is a note and one row, and it saves without a note. Ask for Remove, Move, or a change of size or room in one press',
+                'Add a picture of what you have in mind, and answer your agent’s question with a tap',
+                'All sizes shows desktop, tablet and phone side by side, and one mark can cover them all',
+                'Busy pages full of video and motion now keep a picture even when time runs short, and a size that fails is tried again',
+                'Long pages stay sharp from top to bottom',
+            ],
+            'links' => [
+                ['label' => 'Feedback widget', 'href' => '/widget'],
+                ['label' => 'Marks', 'href' => '/precise-marks'],
+            ],
+        ],
+
+        [
             'version' => '2.2.0',
             'date' => '2026-12-11',
             'title' => 'Your agent remembers what you decided, and your team can join',

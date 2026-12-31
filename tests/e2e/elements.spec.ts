@@ -184,6 +184,8 @@ test('a part is moved by pointing at where it goes, and the agent is told', asyn
 async function takeUp(page: Page, tool: string) {
     await page.locator('[data-tool-slot]').click();
     await page.getByRole('menuitem', { name: tool, exact: true }).click();
+    // What catches a press beside the fan goes a moment after it, and a test clicks faster than a person.
+    await expect(page.locator('[data-fan-scrim]')).toBeHidden();
 }
 
 test('the slot fans the other tools out, and the one picked takes it', async ({ page }) => {
@@ -206,6 +208,7 @@ test('the slot fans the other tools out, and the one picked takes it', async ({ 
     await slot.press('ArrowUp');
     await expect(page.getByRole('menuitem', { name: 'Several' })).toBeFocused();
     await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('menuitem', { name: 'Move' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(slot).toHaveText('Move');
     await expect(slot).toBeFocused();

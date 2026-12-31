@@ -27,6 +27,7 @@
                         <li><span class="font-medium text-zinc-800">Project decisions</span> — what people kept, answered and approved on a project’s reviews, so later passes start from it. These stay after the reviews they came from are deleted, for as long as the workspace exists.</li>
                         <li><span class="font-medium text-zinc-800">Guest share settings</span> — share tokens and optional expiry for guest links.</li>
                         <li><span class="font-medium text-zinc-800">Optional webhook URL</span> — if you pass <code class="font-mono text-[13px] text-zinc-900">webhook_url</code> on create, we store it to deliver <code class="font-mono text-[13px] text-zinc-900">review.decided</code> events.</li>
+                        <li><span class="font-medium text-zinc-800">Feedback widget</span> — when someone sends feedback from a site that uses the widget, we store a picture of the part of the page they could see, what they drew and wrote, their name if they gave one, and the page’s address without anything after a “?” or “#”. It goes to the reviews of whoever added the widget. Their IP address is used only to limit how much one person can send.</li>
                     </ul>
                 </section>
 

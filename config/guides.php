@@ -454,8 +454,8 @@ return [
             'problem' => 'A note like “give the button more space” can leave your agent guessing which button you mean and what spacing it starts with.',
             'loop_steps' => [
                 ['text' => 'Open a review and click a spot or drag around an area. When the capture includes an element map, you can select the whole button, heading, or card.'],
-                ['text' => 'Pick a tool for anything a click can’t say: one note on several parts, move or resize a part, put it inside another, match one to another, draw, or mark the whole page. Drag across words to mark just those.'],
-                ['text' => 'Press Ask for… to say Remove, Move, or a different size without typing, or write a note. You can also save it with neither. Add a picture when you have an example in mind.'],
+                ['text' => 'Press Point beside Page and Snap to swap tools, for anything a click can’t say: one note on several parts, move or resize a part, put it inside another, match one to another, or draw. Page puts one note on the whole page. Drag across words to mark just those.'],
+                ['text' => 'Write a note, or press Ask for… to say Remove, Move, or a change of size or room without typing. You can also save it with neither. Add a picture when you have an example in mind.'],
                 ['text' => 'Use Inspect to see captured values like font size, colour, and padding. Attach the relevant value to your mark or reply.'],
                 ['text' => 'Ask for changes. Your agent gets your note and, when available, the element’s selector, text, and styles.'],
             ],

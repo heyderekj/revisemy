@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Services\WidgetInbox;
 use Illuminate\Support\Str;
 
 /**
@@ -22,6 +23,7 @@ final class PageMarkdown
             $path === '/' || $path === '/index' => self::home(),
             $path === '/for' => self::useCaseIndex(),
             $path === '/new' => self::startReview(),
+            $path === '/widget' => self::widget(),
             $path === '/alternatives' => self::alternativeIndex(),
             $path === '/skills' => self::skillsIndex(),
             $path === '/docs' => self::doc('index'),
@@ -101,6 +103,23 @@ final class PageMarkdown
             ."2. Paste the review link to your agent. It calls `get_review` with the link and picks the review up as its own.\n"
             ."3. Your agent works through your marks and sends the next pass for you to check.\n\n"
             ."A review link started on the site works once: the first agent to open it keeps it. Guest links never hand a review over.\n\n";
+
+        return $md;
+    }
+
+    protected static function widget(): string
+    {
+        $md = self::head('Feedback widget', 'Put a Feedback button on your own site. People draw on the page, green for what they like and red for what they don’t, and it lands in your reviews with a picture of what they saw.', '/widget');
+
+        $md .= "## Set it up\n\n"
+            ."1. Type your site’s address at /widget and copy the script tag.\n"
+            ."2. Paste it before `</body>`, or ask your agent to.\n"
+            ."3. Everyone sees the button, or only people whose link ends in `?feedback` when you choose “Only with a link”.\n\n";
+
+        $md .= "## What you get\n\n"
+            ."- Each note is a suggestion until you accept it. Accepted ones become marks your agent works from.\n"
+            .'- Up to '.WidgetInbox::MAX_SHOTS.' notes share a review, which costs '.config('billing.costs.images').' '.Str::plural('credit', (int) config('billing.costs.images')).".\n"
+            ."- It only takes feedback from the addresses you listed, and from localhost.\n\n";
 
         return $md;
     }

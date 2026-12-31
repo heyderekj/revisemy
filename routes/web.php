@@ -108,8 +108,8 @@ Route::get('/new/{submission}', [SubmitReviewController::class, 'submission'])->
 
 // The feedback widget: getting one, and the scripts a site loads. The scripts
 // go to other people's pages, so they take no session or cookies.
+Route::get('/widget', [WidgetController::class, 'index'])->name('widget');
 Route::middleware('noindex')->group(function () {
-    Route::get('/widget', [WidgetController::class, 'index'])->name('widget');
     Route::post('/widget', [WidgetController::class, 'store'])->middleware('throttle:10,1')->name('widget.store');
     Route::delete('/widget/{widget}', [WidgetController::class, 'destroy'])->whereNumber('widget')->name('widget.destroy');
 });
