@@ -16,6 +16,7 @@ use App\Http\Controllers\SkillsController;
 use App\Http\Controllers\SubmitReviewController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\UseCaseController;
+use App\Http\Controllers\WidgetController;
 use App\Models\Review;
 use App\Services\Capture\CaptureSettleScript;
 use App\Services\ReviewPreview;
@@ -104,6 +105,16 @@ Route::middleware('noindex')->group(function () {
 Route::get('/new', [SubmitReviewController::class, 'show'])->name('reviews.new');
 Route::post('/new', [SubmitReviewController::class, 'store'])->middleware('throttle:10,1')->name('reviews.submit');
 Route::get('/new/{submission}', [SubmitReviewController::class, 'submission'])->middleware('throttle:120,1')->where('submission', '[A-Za-z0-9-]{16,64}')->name('reviews.submission');
+
+// The feedback widget: getting one, and the scripts a site loads. The scripts
+// go to other people's pages, so they take no session or cookies.
+Route::middleware('noindex')->group(function () {
+    Route::get('/widget', [WidgetController::class, 'index'])->name('widget');
+    Route::post('/widget', [WidgetController::class, 'store'])->middleware('throttle:10,1')->name('widget.store');
+    Route::delete('/widget/{widget}', [WidgetController::class, 'destroy'])->whereNumber('widget')->name('widget.destroy');
+});
+Route::get('/widget.js', [WidgetController::class, 'script'])->withoutMiddleware('web')->name('widget.script');
+Route::get('/widget/picture.js', [WidgetController::class, 'picture'])->withoutMiddleware('web')->name('widget.picture');
 
 Route::get('/upgrade', [BillingController::class, 'upgrade'])->name('billing.upgrade');
 
