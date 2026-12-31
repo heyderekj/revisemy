@@ -6,12 +6,21 @@
         </h2>
         <a href="/widget" class="link text-[15px] font-medium">Get the feedback widget →</a>
     </div>
-    <div class="rm-dot-grid border-y border-border bg-well p-[var(--rm-pad)]">
-        <x-widget-preview class="h-[25rem] sm:h-80" />
-        <ul class="mt-6 grid gap-x-6 gap-y-2 text-[15px] text-zinc-600 sm:grid-cols-3">
-            <li><span class="font-medium text-zinc-900">They draw on the page.</span> Green for what they like, red for what they don’t.</li>
-            <li><span class="font-medium text-zinc-900">You decide what counts.</span> Each note is a suggestion until you accept it.</li>
-            <li><span class="font-medium text-zinc-900">Show it to anyone, or a few.</span> Everyone sees the button, or only people with your link.</li>
+    <div class="grid gap-px border-y border-border bg-border lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div class="rm-dot-grid bg-well p-[var(--rm-pad)]">
+            <x-widget-preview class="h-[25rem]" />
+        </div>
+        <ul class="grid gap-px text-[15px] leading-relaxed text-zinc-600">
+            @foreach ([
+                ['They draw on the page', 'Green for what they like, red for what they don’t.'],
+                ['You decide what counts', 'Each note is a suggestion until you accept it.'],
+                ['Show it to anyone, or a few', 'Everyone sees the button, or only people with your link.'],
+            ] as [$title, $line])
+                <li class="flex flex-col justify-center gap-1 bg-background px-[var(--rm-pad)] py-6">
+                    <span class="font-medium text-zinc-900">{{ $title }}</span>
+                    <span class="text-pretty">{{ $line }}</span>
+                </li>
+            @endforeach
         </ul>
     </div>
 </section>
