@@ -181,7 +181,7 @@ class WidgetTest extends TestCase
         $this->post('/widget', ['hosts' => 'not an address'])->assertSessionHasErrors('hosts');
         $this->assertGuest('web');
 
-        $this->post('/widget', ['hosts' => 'https://www.Example.com/about, my-site-*.vercel.app'])->assertRedirect('/widget');
+        $this->post('/widget', ['hosts' => 'https://www.Example.com/about, my-site-*.vercel.app'])->assertRedirect('/widget#yours');
         $widget = Widget::query()->sole();
         $this->assertSame(['example.com', 'my-site-*.vercel.app'], $widget->hosts);
 

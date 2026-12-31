@@ -54,7 +54,7 @@ class WidgetController extends Controller
             $workspace->widgets()->create(['hosts' => $hosts]);
         }
 
-        return redirect()->route('widget');
+        return redirect()->to(route('widget').'#yours');
     }
 
     /** The reviews it made stay; only the widget goes. */
