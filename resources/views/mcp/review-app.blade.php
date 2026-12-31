@@ -216,11 +216,6 @@
                     <div class="absolute bottom-3 right-3 z-30 flex items-center gap-0.5 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07]">
                         <button type="button" class="h-7 rounded-full px-2.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-chip"
                             x-show="(payload.context || payload.taste?.label) && !brief" @click="brief = true">Brief</button>
-                        <button type="button" class="flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors"
-                            x-show="isPending && elementsFor(activeShot())"
-                            :class="pickOn ? 'bg-chip text-foreground' : 'text-zinc-500 hover:bg-chip/60 hover:text-zinc-900'"
-                            :aria-pressed="pickOn.toString()" @click="togglePick()"
-                            title="When on, a click marks the whole part of the page under it">Snap</button>
                         <select aria-label="Zoom preset" :value="fit" @change="setFit($event.target.value)"
                             class="h-7 rounded-full bg-transparent px-2.5 text-xs font-medium text-zinc-700 hover:bg-chip">
                             <option value="width">Fit width</option>
@@ -362,7 +357,7 @@
                     <p class="mt-2 text-center text-xs text-muted-foreground" x-text="!isPending ? 'Click a numbered mark to read it.' : (elementsFor(activeShot()) ? 'Click a part to mark it, drag for an area, or Alt-click for a spot.' : 'Drag to mark a region, or click for a point.')"></p>
 
                     {{-- ways to point (components/mark-tools, as on the page) --}}
-                    <x-mark-tools x-show="isPending && !placing && !composer.open && (!coarse || marking)" can-point="elementsFor(activeShot())" class="mx-auto mt-2 w-fit max-w-full flex-wrap justify-center rounded-full bg-raised p-0.5 ring-1 ring-black/[0.07]" />
+                    <x-mark-tools x-show="isPending && !placing && !composer.open && (!coarse || marking)" can-point="elementsFor(activeShot())" class="relative z-40 mx-auto mt-2 w-fit max-w-full rounded-full bg-raised p-0.5 ring-1 ring-black/[0.07]" />
 
                     {{-- mark composer --}}
                     <div class="mt-3 rounded-2xl bg-card px-3 py-3 sm:px-4" data-mark-card x-show="composer.open && !placing" @keydown.escape="closeComposer()">
