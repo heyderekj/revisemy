@@ -22,7 +22,8 @@ test('a person marks a region and sends it back for changes', async ({ page }) =
     const note = page.getByRole('dialog', { name: 'Leave a note' });
     await expect(note).toBeVisible();
     const markType = note.getByRole('radiogroup', { name: 'Kind of mark' });
-    const body = note.getByPlaceholder(/Be specific/);
+    const kind = note.getByRole('button', { name: /^Kind of mark/ });
+    const body = note.getByRole('textbox', { name: 'Mark note' });
     // Praise is a keep, a polite request is still a fix, and only a real question waits for an answer.
     for (const [words, type] of [
         ['These sections are great!', 'Keep this'],
@@ -32,11 +33,17 @@ test('a person marks a region and sends it back for changes', async ({ page }) =
         ['Is this the right photo?', 'Question'],
     ]) {
         await body.fill(words);
-        await expect(markType.getByRole('radio', { name: type })).toBeChecked();
+        await expect(kind).toHaveAccessibleName('Kind of mark: ' + type);
     }
-    await markType.getByTitle('Must fix').click();
+    // The button opens the four by name.
+    await expect(markType).toBeHidden();
+    await kind.click();
+    await markType.getByText('Must fix', { exact: true }).click();
+    await expect(markType).toBeHidden();
+    await expect(kind).toHaveAccessibleName('Kind of mark: Must fix');
+    await expect(body).toBeFocused();
     await body.fill('Should this crowd the headline?');
-    await expect(markType.getByRole('radio', { name: 'Must fix' })).toBeChecked();
+    await expect(kind).toHaveAccessibleName('Kind of mark: Must fix');
     await body.fill('The headline crowds the nav.');
 
     await note.getByRole('button', { name: 'Save mark' }).click();
@@ -57,6 +64,28 @@ test('a person marks a region and sends it back for changes', async ({ page }) =
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).decision_note).toBe('Keep the navigation visible.');
 });
 
+test('a mark saves with nothing written', async ({ page }) => {
+    const { review, api } = await seedReview('No words');
+    await page.goto(path(review.review_url));
+    await outline(page);
+
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+    await note.getByRole('button', { name: /^Kind of mark/ }).click();
+    await note.getByRole('radiogroup').getByText('Nice to have').click();
+    // An ask shows on its button, and a second press takes it back.
+    const ask = note.locator('[data-ask-button]');
+    await ask.click();
+    await note.locator('[data-mark-asks]').getByRole('button', { name: 'Remove it' }).click();
+    await expect(ask).toHaveText('Remove it');
+    await ask.click();
+    await note.locator('[data-mark-asks]').getByRole('button', { name: 'Remove it' }).click();
+    await expect(ask).toHaveText('Ask for…');
+    await note.getByRole('button', { name: 'Save mark' }).click();
+    await expect(note).toBeHidden();
+    await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins[0])
+        .toMatchObject({ body: 'This could be better.', severity: 'nit' });
+});
+
 test('a person approves a pass with nothing marked', async ({ page }) => {
     const { review, api } = await seedReview('Empty pass');
     await page.goto(path(review.review_url));
@@ -71,7 +100,7 @@ test('a removed mark comes back with Undo, and a decision can be called off', as
     await page.goto(path(review.review_url));
     await outline(page);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
-    await note.getByPlaceholder(/Be specific/).fill('Tighten the gap under the hero.');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Tighten the gap under the hero.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
@@ -96,11 +125,11 @@ test('the review answers to the keyboard', async ({ page }) => {
     await outline(page);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
     // The note takes the keys as soon as it opens, so typing never decides the review.
-    await expect(note.getByPlaceholder(/Be specific/)).toBeFocused();
+    await expect(note.getByRole('textbox', { name: 'Mark note' })).toBeFocused();
     await page.keyboard.type('a');
     await expect(page.getByText(/Approving in \d+s/)).toHaveCount(0);
-    await note.getByPlaceholder(/Be specific/).fill('Saved with the keyboard.');
-    await note.getByPlaceholder(/Be specific/).press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Saved with the keyboard.');
+    await note.getByRole('textbox', { name: 'Mark note' }).press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
     await expect(note).toBeHidden();
 
     await page.keyboard.press('j');
@@ -118,7 +147,7 @@ test('clicking a mark opens it beside the shot', async ({ page }) => {
     await page.goto(path(review.review_url));
     await outline(page);
     let note = page.getByRole('dialog', { name: 'Leave a note' });
-    await note.getByPlaceholder(/Be specific/).fill('The headline crowds the nav.');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('The headline crowds the nav.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
@@ -127,7 +156,7 @@ test('clicking a mark opens it beside the shot', async ({ page }) => {
     const box = (await shot.boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.8);
     note = page.getByRole('dialog', { name: /Leave a note/ });
-    await note.getByPlaceholder(/Be specific/).fill('Price needs a period.');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Price needs a period.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
@@ -210,7 +239,7 @@ test('a public submission shares a working guest link and guests can react', asy
     await expect.poll(() => page.getByRole('img', { name: 'Screenshot 1' }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     await outline(page);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
-    await note.getByPlaceholder(/Be specific/).fill('Give the headline more room.');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Give the headline more room.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
     await page.locator('[data-mark-id]').first().click();
@@ -260,7 +289,7 @@ test('a public submission shares a working guest link and guests can react', asy
         await guest.mouse.click(box.x + box.width * 0.75, box.y + box.height * 0.75);
         const suggestion = guest.getByRole('dialog', { name: 'Suggest a change' });
         await suggestion.getByPlaceholder('Your name').fill('Alex');
-        await suggestion.getByPlaceholder(/Be specific/).fill('Use a shorter label.');
+        await suggestion.getByRole('textbox', { name: 'Mark note' }).fill('Use a shorter label.');
         await suggestion.getByRole('button', { name: 'Suggest', exact: true }).click();
         await expect(suggestion).toBeHidden();
         const guestPin = guest.locator('[data-finding]').first();
@@ -304,7 +333,7 @@ test('a personal feedback link opens the requested mark and puts the reply on it
     await page.goto(path(review.review_url));
     await outline(page);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
-    await note.getByPlaceholder(/Be specific/).fill('Check the checkout button.');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Check the checkout button.');
     await note.getByRole('button', { name: 'Save mark' }).click();
 
     await page.getByRole('button', { name: 'Open mark M1' }).first().click();

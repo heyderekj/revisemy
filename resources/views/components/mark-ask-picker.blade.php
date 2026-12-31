@@ -1,10 +1,11 @@
 {{-- The asks that need no typing (App\Support\MarkAsk): Remove it, Move it,
-     Bigger, Smaller, and four more behind More. A mark on several parts has
-     its own set. Shared by the note on the review page and in the inline
-     review, as JS expressions: `model` is where the ask is kept, `placing`
-     starts pointing at the other part, `place` is where a move goes, `canPoint`
-     says whether the shot knows its parts, `several` whether the mark is on
-     more than one, and `reset` runs on every press. --}}
+     Bigger, Smaller and the rest, behind the second button of
+     components/mark-options. A mark on several parts has its own set. Shared by
+     the note on the review page and in the inline review, as JS expressions:
+     `model` is where the ask is kept, `placing` starts pointing at the other
+     part, `place` is where a move goes, `canPoint` says whether the shot knows
+     its parts, `several` whether the mark is on more than one, and `reset` runs
+     on every press. --}}
 @props(['model', 'placing', 'place', 'canPoint' => 'true', 'severity', 'several' => 'false', 'reset' => ''])
 @use('App\Support\MarkAsk')
 @php
@@ -29,21 +30,20 @@
         }
     }
 @endphp
-<div {{ $attributes->class('flex flex-wrap items-center gap-1') }} role="group" aria-label="Ask without typing" data-mark-asks x-data="{ more: false }">
+<div {{ $attributes->class('flex flex-wrap items-center gap-1') }} role="group" aria-label="Ask without typing" data-mark-asks>
     @foreach ([[$one, false], [array_map(null, array_keys(MarkAsk::severalLabels()), MarkAsk::severalLabels(), array_keys(MarkAsk::severalLabels())), true]] as [$asks, $forSeveral])
-        @foreach ($asks as $at => [$do, $label, $kind])
+        @foreach ($asks as [$do, $label, $kind])
             @php
                 $points = in_array($do, [MarkAsk::MOVE, MarkAsk::MATCH], true);
                 $on = "{$model} === '{$do}'".($do === MarkAsk::MOVE ? ' && ('.$place.($kind === MarkAsk::INSIDE ? ' === ' : ' !== ')."'inside')" : '');
                 $shown = array_filter([
                     $forSeveral ? $several : "! ({$several})",
                     $points ? $canPoint : null,
-                    ! $forSeveral && $at > 3 ? "(more || {$on})" : null,
                 ]);
             @endphp
             <button type="button"
                 class="inline-flex h-9 items-center gap-1 rounded-full px-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-key md:h-7 md:text-xs"
-                x-bind:class="{{ $on }} ? 'bg-key text-accent-contrast' : 'bg-chip text-zinc-700 hover:bg-chip-hover'"
+                x-bind:class="{{ $on }} ? 'bg-foreground text-background' : 'bg-chip text-zinc-700 hover:bg-chip-hover'"
                 x-bind:aria-pressed="({{ $on }}).toString()"
                 x-show="{{ implode(' && ', $shown) }}"
                 x-on:click="
@@ -55,6 +55,4 @@
             </button>
         @endforeach
     @endforeach
-    <button type="button" x-show="! more && ! ({{ $several }})" x-on:click="more = true" aria-label="More asks" title="More asks"
-        class="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-key md:size-7"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" class="size-4"><path d="M4.5 8a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0zM9.25 8a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0zM14 8a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0z" /></svg></button>
 </div>

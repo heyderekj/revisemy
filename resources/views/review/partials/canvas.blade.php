@@ -1459,7 +1459,8 @@
                         const at = window.rmPlaceBeside(new DOMRect(left, top, width * scale, height * scale), panel.offsetWidth || 320, this.anchorHeight);
                         if (! at) return false;
                         this.left = at.left;
-                        this.top = at.top;
+                        // Grown by what was opened or typed: move up before it leaves the window.
+                        this.top = Math.max(8, Math.min(at.top, window.innerHeight - panel.offsetHeight - 8));
                         this.origin = at.origin;
                         this.placed = true;
                         return true;
@@ -1499,6 +1500,10 @@
                 x-init="
                     $nextTick(() => placeWhenReady());
                     unhook = window.Livewire?.hook?.('morph.updated', () => schedulePlace());
+                    {{-- "Wider" redraws this whole card, and is often pressed twice. --}}
+                    if (! $store.rmFocus.widening) $store.rmFocus.drawer = null;
+                    $store.rmFocus.widening = false;
+                    $watch('$store.rmFocus.drawer', () => $nextTick(() => place()));
                     $watch('$store.rmFocus.placing', (placing) => { if (! placing) $nextTick(() => { place(); focusNote(); }); });
                 "
                 x-show="! $store.rmFocus.placing"
@@ -1527,56 +1532,42 @@
 
                 <div
                     x-ref="panel"
+                    data-mark-card
                     x-bind:style="panelStyle"
                     {{-- Out of the way of the corner being pulled. --}}
                     x-bind:class="pulling && 'md:opacity-0'"
-                    class="rm-note-composer pointer-events-auto fixed inset-x-0 bottom-0 z-50 max-h-[min(78svh,34rem)] overflow-y-auto rounded-t-2xl bg-lift p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-3.5 shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:inset-x-auto md:bottom-auto md:w-[min(24rem,calc(100vw-1rem))] md:rounded-2xl md:p-3.5 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
+                    class="rm-note-composer pointer-events-auto fixed inset-x-0 bottom-0 z-50 max-h-[min(78svh,34rem)] overflow-y-auto rounded-t-2xl bg-lift p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-3.5 shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:rounded-2xl md:p-3.5 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
                     role="dialog"
                     aria-label="{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}"
                     x-on:keydown.escape.window="$store.rmFocus.placing ? $store.rmFocus.placing = false : $wire.cancelPin()"
                 >
-                    <div class="mb-2 flex max-md:-mt-1.5 items-center gap-1">
-                        @if (isset($pendingPointing['words']) || isset($pendingPointing['whole']))
-                            <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground" data-pending-words>
-                                <span class="font-semibold text-zinc-700">{{ isset($pendingPointing['whole']) ? 'Whole page' : 'Words' }}</span>
-                                {{ $pendingPointing['words']['quote'] ?? '' }}
-                            </p>
-                        @elseif ($pendingPointing)
-                            @php($names = collect($pendingPointing['parts'] ?? [])->map(fn ($part) => $part['kind'] ?? 'Element')->implode(', '))
-                            <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground" data-pending-parts>
-                                <span class="font-semibold text-zinc-700">{{ isset($pendingPointing['strokes']) ? 'Drawing' : count($pendingPointing['parts']).' parts' }}</span>
-                                {{ isset($pendingPointing['strokes']) && $names !== '' ? 'over '.$names : $names }}
-                            </p>
-                        @elseif ($pendingTarget)
-                            {{-- What the mark is tied to; the agent gets the same. --}}
-                            <x-element-chip :target="$pendingTarget" quiet class="min-w-0 flex-1" />
-                            @if ($pendingParent !== null)
-                                <button type="button" class="h-9 shrink-0 rounded-md px-2 text-xs font-medium text-zinc-500 transition hover:bg-chip hover:text-zinc-900 md:h-6 md:px-1.5 md:text-[11px]" wire:click="widenPendingElement" title="Mark the part around it instead">Wider</button>
-                            @endif
-                            <button type="button"
-                                class="h-9 shrink-0 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-6 md:text-[11px]"
-                                wire:click="dropPendingElement" title="Keep the marked area and detach the element">Use area</button>
-                        @else
-                            <flux:heading size="sm" class="flex-1">{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}</flux:heading>
-                        @endif
-                        <button
-                            type="button"
-                            class="flex size-9 shrink-0 items-center justify-center rounded-md text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 md:-mr-1 md:size-7"
-                            wire:click="cancelPin"
-                            aria-label="Close note"
-                        >
-                            <flux:icon.x-mark variant="micro" class="size-4" />
-                        </button>
-                    </div>
                     <div class="space-y-3">
                         @if ($pendingPdfAnchor)
                             <blockquote class="border-l-2 border-key px-2 text-sm text-zinc-700">{{ $pendingPdfAnchor['quote'] }}</blockquote>
                         @endif
-                        @if ($pendingW !== null && ! $pendingPdfAnchor)
-                            <x-mark-ask-picker model="$wire.draftAsk" severity="$wire.draftSeverity" placing="$store.rmFocus.placing" place="$wire.pendingMove?.place"
-                                reset="$wire.draftScale = null" :can-point="$shot->hasElementTargets() && $pendingTarget && ! isset($pendingPointing['words']) ? 'true' : 'false'"
-                                :several="isset($pendingPointing['parts']) && ! isset($pendingPointing['strokes']) ? 'true' : 'false'" />
-                        @endif
+                        <div x-ref="note">
+                            <x-element-reference-chips :references="$draftBodyReferences" action="toggleDraftElementReference" class="pb-1.5" />
+                            <div class="flex items-start gap-2">
+                            {{-- Never needed: a mark saved with no words says what its kind does (Annotation::wordless). --}}
+                            @php($invite = isset($pendingPointing['whole']) ? 'Add a note on the whole page, if you like' : 'Add a note, if you like')
+                            <textarea wire:model="draftBody" rows="2" aria-label="Mark note" enterkeyhint="send"
+                                placeholder="{{ $invite }}"
+                                x-bind:placeholder="$wire.draftAsk ? 'Add why, if it helps' : '{{ $invite }}'"
+                                class="field-sizing-content block max-h-48 min-h-11 w-full resize-none border-0 bg-transparent p-0 text-base text-zinc-800 outline-none placeholder:text-zinc-500 sm:text-sm"
+                                x-on:input="
+                                    if (manualType) return;
+                                    const type = window.rmSuggestMarkType($event.target.value);
+                                    $wire.draftSeverity = $wire.draftAsk && type === '{{ \App\Models\Annotation::SEVERITY_KEEP }}' ? '{{ \App\Models\Annotation::SEVERITY_MUST_FIX }}' : type;
+                                "
+                                x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.savePin(example) }"></textarea>
+                            <button type="button"
+                                class="-mt-2 -mr-2 flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:-mt-1 md:-mr-1 md:size-7"
+                                wire:click="cancelPin" aria-label="Close note">
+                                <flux:icon.x-mark variant="micro" class="size-4" />
+                            </button>
+                            </div>
+                            <flux:error name="draftBody" />
+                        </div>
                         @if ($pendingMove)
                             <p class="flex items-center gap-1 rounded-lg bg-well py-1 pr-1 pl-2.5 text-sm text-zinc-700 md:text-xs" data-pending-move x-show="$wire.draftAsk === '{{ $pendingMove['do'] }}'">
                                 <span class="min-w-0 flex-1 truncate">{{ $pendingMove['do'] === \App\Support\MarkAsk::MATCH ? 'Make it look like '.\App\Support\ElementTarget::summary($pendingMove['to']) : 'Move it '.\App\Support\MarkAsk::where($pendingMove) }}</span>
@@ -1587,23 +1578,6 @@
                             <span class="min-w-0 flex-1 truncate">About <span class="font-medium tabular-nums" x-text="$wire.draftScale + '%'"></span> of the size it is now</span>
                             <button type="button" class="h-9 shrink-0 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-6" x-on:click="$wire.draftScale = null">Reset</button>
                         </p>
-                        <div x-ref="note">
-                            <x-element-reference-chips :references="$draftBodyReferences" action="toggleDraftElementReference" class="pb-1.5" />
-                            <div class="flex items-start gap-1">
-                            <textarea wire:model="draftBody" rows="2" aria-label="Mark note" enterkeyhint="send"
-                                placeholder="Be specific — what feels off, and what would be better?"
-                                x-bind:placeholder="$wire.draftAsk ? 'Add why, if it helps' : 'Be specific — what feels off, and what would be better?'"
-                                class="field-sizing-content block max-h-48 min-h-11 w-full resize-none border-0 bg-transparent p-0 text-base text-zinc-800 outline-none placeholder:text-zinc-500 sm:text-sm"
-                                x-on:input="
-                                    if (manualType) return;
-                                    const type = window.rmSuggestMarkType($event.target.value);
-                                    $wire.draftSeverity = $wire.draftAsk && type === '{{ \App\Models\Annotation::SEVERITY_KEEP }}' ? '{{ \App\Models\Annotation::SEVERITY_MUST_FIX }}' : type;
-                                "
-                                x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.savePin(example) }"></textarea>
-                            <x-mark-example model="example" class="-mt-2 -mr-2 md:-mt-1.5 md:-mr-1.5" />
-                            </div>
-                            <flux:error name="draftBody" />
-                        </div>
                         @if ($mode === 'guest')
                             {{-- Asked once, after the note; then it reads as a line they can change. --}}
                             <div x-data="{ asking: true }"
@@ -1629,20 +1603,55 @@
                             </div>
                         @endif
                         <x-mark-example model="example" show />
-                        @if ($sizes = $this->pendingSizes())
-                            <p class="flex items-center gap-1 text-sm text-muted-foreground md:text-xs" data-pending-sizes>
-                                <span class="min-w-0 truncate">{{ \App\Support\MarkSizes::says($sizes) }}</span>
-                                <button type="button" class="h-9 shrink-0 rounded-md px-1.5 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900 md:h-6"
-                                    wire:click="$toggle('draftAllSizes')">{{ $draftAllSizes ? 'Only '.$sizes['from'] : \App\Support\MarkSizes::says($this->pendingSizes(true)) }}</button>
-                            </p>
-                        @endif
-                        <div class="flex items-center justify-between gap-2">
-                            <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true; if ($event.target.value === '{{ \App\Models\Annotation::SEVERITY_KEEP }}') $wire.draftAsk = null" />
+                        <x-mark-options drawer="$store.rmFocus.drawer" severity="$wire.draftSeverity" ask="$wire.draftAsk" place="$wire.pendingMove?.place"
+                            :several="isset($pendingPointing['parts']) && ! isset($pendingPointing['strokes']) ? 'true' : 'false'">
+                            <x-slot:kinds>
+                                <x-mark-type-picker x-model="$wire.draftSeverity" x-on:change="manualType = true; if ($event.target.value === '{{ \App\Models\Annotation::SEVERITY_KEEP }}') $wire.draftAsk = null" />
+                            </x-slot:kinds>
+                            @if ($pendingW !== null && ! $pendingPdfAnchor)
+                                <x-slot:asks>
+                                    <x-mark-ask-picker model="$wire.draftAsk" severity="$wire.draftSeverity" placing="$store.rmFocus.placing" place="$wire.pendingMove?.place"
+                                        reset="$wire.draftScale = null" :can-point="$shot->hasElementTargets() && $pendingTarget && ! isset($pendingPointing['words']) ? 'true' : 'false'"
+                                        :several="isset($pendingPointing['parts']) && ! isset($pendingPointing['strokes']) ? 'true' : 'false'" />
+                                </x-slot:asks>
+                            @endif
+                            <x-slot:more>
+                                {{-- What the mark is tied to; the agent gets the same. --}}
+                                @if (isset($pendingPointing['words']) || isset($pendingPointing['whole']))
+                                    <p class="truncate px-2 py-1 text-muted-foreground" data-pending-words>
+                                        <span class="font-semibold text-zinc-700">{{ isset($pendingPointing['whole']) ? 'Whole page' : 'Words' }}</span>
+                                        {{ $pendingPointing['words']['quote'] ?? '' }}
+                                    </p>
+                                @elseif ($pendingPointing)
+                                    @php($names = collect($pendingPointing['parts'] ?? [])->map(fn ($part) => $part['kind'] ?? 'Element')->implode(', '))
+                                    <p class="truncate px-2 py-1 text-muted-foreground" data-pending-parts>
+                                        <span class="font-semibold text-zinc-700">{{ isset($pendingPointing['strokes']) ? 'Drawing' : count($pendingPointing['parts']).' parts' }}</span>
+                                        {{ isset($pendingPointing['strokes']) && $names !== '' ? 'over '.$names : $names }}
+                                    </p>
+                                @elseif ($pendingTarget)
+                                    <div class="flex items-center pl-2">
+                                        <x-element-chip :target="$pendingTarget" quiet class="flex-1" />
+                                        @if ($pendingParent !== null)
+                                            <button type="button" class="h-10 shrink-0 rounded-lg px-2 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900 md:h-7" x-on:click="$store.rmFocus.widening = true" wire:click="widenPendingElement" title="Mark the part around it instead">Wider</button>
+                                        @endif
+                                        <button type="button" class="h-10 shrink-0 rounded-lg px-2 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900 md:h-7"
+                                            wire:click="dropPendingElement" title="Keep the marked area and detach the element">Use area</button>
+                                    </div>
+                                @endif
+                                @if ($sizes = $this->pendingSizes())
+                                    <p class="flex items-center gap-1 pl-2 text-muted-foreground" data-pending-sizes>
+                                        <span class="min-w-0 flex-1 truncate">{{ \App\Support\MarkSizes::says($sizes) }}</span>
+                                        <button type="button" class="h-10 shrink-0 rounded-lg px-2 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900 md:h-7"
+                                            wire:click="$toggle('draftAllSizes')">{{ $draftAllSizes ? 'Only '.$sizes['from'] : \App\Support\MarkSizes::says($this->pendingSizes(true)) }}</button>
+                                    </p>
+                                @endif
+                                <x-mark-example model="example" />
+                                @if ($pendingTarget && ! $pendingPointing)
+                                    <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" quiet class="px-2 max-md:hidden" />
+                                @endif
+                            </x-slot:more>
                             <flux:button size="sm" variant="primary" x-on:click="$wire.savePin(example)" title="Or press Enter" class="shrink-0 !rounded-full max-md:!h-11">{{ $mode === 'guest' ? 'Suggest' : 'Save mark' }}</flux:button>
-                        </div>
-                        @if ($pendingTarget && ! $pendingPointing)
-                            <x-element-inspect :target="$pendingTarget" :screenshot="$shot" reference-action="toggleDraftElementReference" :selected-references="$draftBodyReferences" quiet class="!mt-2 max-md:hidden" />
-                        @endif
+                        </x-mark-options>
                     </div>
                 </div>
             </div>

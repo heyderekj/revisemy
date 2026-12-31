@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Annotation;
 use App\Models\Screenshot;
 
 /**
@@ -165,14 +166,15 @@ class MarkAsk
     }
 
     /**
-     * A mark's body: the ask, then anything the person added.
+     * A mark's body: the ask, then anything the person added. Neither is
+     * needed: a mark with no words says what its kind does.
      *
      * @param  array<string, mixed>|null  $ask
      * @param  list<array<string, mixed>>  $parts
      */
-    public static function body(?array $ask, string $words, array $parts = []): string
+    public static function body(?array $ask, string $words, string $severity, array $parts = []): string
     {
-        return $ask === null ? $words : trim(self::sentence($ask, $parts).' '.$words);
+        return trim(($ask === null ? '' : self::sentence($ask, $parts)).' '.$words) ?: Annotation::wordless($severity);
     }
 
     /**

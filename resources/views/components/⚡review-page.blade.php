@@ -826,8 +826,8 @@ new class extends Component
         $ask = $this->pendingAsk();
 
         $rules = [
-            // An ask says enough on its own.
-            'draftBody' => $ask ? ['nullable', 'string', 'max:2000'] : FeedbackText::bodyRules(),
+            // A mark needs no note, unless it was asked for something that doesn't fit it.
+            'draftBody' => $this->draftAsk !== null && $ask === null ? FeedbackText::bodyRules() : ['nullable', 'string', 'max:2000'],
             'draftSeverity' => ['required', 'in:'.implode(',', Annotation::severities())],
         ];
 
@@ -851,7 +851,7 @@ new class extends Component
             return;
         }
 
-        $body = MarkAsk::body($ask, $this->draftBody, $this->pendingParts());
+        $body = MarkAsk::body($ask, $this->draftBody, $this->draftSeverity, $this->pendingParts());
 
         try {
             $example = app(MarkLifecycleService::class)->storeExample($screenshot, $example);
@@ -1986,6 +1986,9 @@ new class extends Component
                 placing: false,
                 {{-- The Size tool was used, so the note opens with the handle out. --}}
                 sizing: false,
+                {{-- Which choices are open under a new mark's note: 'kind', 'ask' or 'more'. --}}
+                drawer: null,
+                widening: false,
                 open(id, from = 'canvas', toggle = true) {
                     this.finding = null;
                     if (toggle && this.mark === id) { this.close(); return; }

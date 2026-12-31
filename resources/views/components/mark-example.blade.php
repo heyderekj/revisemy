@@ -14,13 +14,14 @@
         x-data="{ failed: false, async take(file) { const picture = await window.rmPicture(file); this.failed = ! picture; if (picture) {{ $model }} = picture; } }"
         x-on:paste.window="
             const file = Array.from($event.clipboardData?.files || []).find((item) => item.type.startsWith('image/'));
-            if (file && $root.offsetParent) { $event.preventDefault(); take(file); }
+            if (file && $root.closest('[data-mark-card]')?.getClientRects().length) { $event.preventDefault(); take(file); }
         ">
         <button type="button" x-on:click="$refs.file.click()"
-            class="flex size-11 items-center justify-center rounded-full text-zinc-600 transition-colors hover:bg-chip hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-key md:size-8"
-            aria-label="Show an example" x-bind:title="failed ? 'That file isn’t a picture we can read' : 'Show an example: pick a picture, or paste one'"
+            class="flex h-10 w-full items-center gap-1.5 rounded-lg px-2 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-key md:h-7"
+            title="Pick a picture, or paste one"
             x-bind:class="failed && 'text-problem-ink'">
-            <flux:icon.photo variant="micro" class="size-4" />
+            <flux:icon.photo variant="micro" class="size-3.5" />
+            <span x-text="failed ? 'That file isn’t a picture we can read' : 'Show an example'">Show an example</span>
         </button>
         <input type="file" accept="image/*" class="hidden" x-ref="file" aria-label="Pick a picture" x-on:change="take($event.target.files[0]); $event.target.value = ''">
     </div>

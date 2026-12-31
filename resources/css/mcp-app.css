@@ -16,6 +16,8 @@
 @source '../views/components/who-pill.blade.php';
 @source '../views/components/mark-type-picker.blade.php';
 @source '../views/components/mark-ask-picker.blade.php';
+@source '../views/components/mark-options.blade.php';
+@source '../views/components/mark-example.blade.php';
 
 @theme {
     --font-sans: 'Figtree', ui-sans-serif, system-ui, -apple-system, sans-serif;
