@@ -96,3 +96,13 @@ Check after deploy:
 curl -sI https://revisemy.com/mcp/revisemy          # 405, application/json
 curl -sI -X DELETE https://revisemy.com/mcp/revisemy # 405, application/json
 ```
+
+## Upgrading laravel/mcp to 1.4 (2026-12-31)
+
+Moving from 0.9 to 1.4 clears a security advisory in the package's client, which ReviseMy doesn't use. Comparing every answer before and after found three changes that would have cut hosts off:
+
+- `ValidateOrigin` answers 403 to any browser origin that isn't `APP_URL`, before sign-in. `routes/ai.php` leaves it off, because only the bearer token is trusted here. `mcp.allowed_origins` isn't enough: `*` still refuses `null` and `vscode-file://`.
+- JSON-RPC errors now carry a 400, 404 or 500. A host on the older handshake can read a 404 as a lost session, and Grok's errors stopped arriving as events. `AnswerOlderHosts` keeps them at 200 for those hosts.
+- A version header the package doesn't list is refused. `AnswerOlderHosts` drops the header for older hosts, which never needed it.
+
+Also different, and fine: no `Mcp-Session-Id` is issued, `initialize` offers 2025-11-25 instead of failing on a version it doesn't know (and to a host asking for 2024-11-05), and each tool's title is repeated in its annotations. `tests/Feature/McpHandshakeTest.php` holds all of this.

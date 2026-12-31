@@ -108,11 +108,11 @@ Lucidly has ticket numbers and projects. We shouldn't add either, but a review c
 
 ## Waiting on the platform
 
-Checked 2026-10-15 against MCP 2026-07-28, MCP Apps 2026-01-26 and laravel/mcp 0.9.6.
+Checked 2026-10-15 against MCP 2026-07-28 and MCP Apps 2026-01-26. laravel/mcp rechecked 2026-12-31 at 1.4.0, which speaks 2026-07-28 as well as the older handshake (`App\Http\Middleware\AnswerOlderHosts`).
 
-- **Asking the person mid-call** (elicitation, now "input required" in 2026-07-28). A question mark could become a native form in Claude Code, VS Code and Goose. Blocked: laravel/mcp can't send requests to the client or speak 2026-07-28, and claude.ai doesn't support elicitation.
+- **Asking the person mid-call** (elicitation, now "input required" in 2026-07-28). A question mark could become a native form in Claude Code, VS Code and Goose. Blocked in October because claude.ai doesn't support elicitation. laravel/mcp now speaks 2026-07-28, but its server side still has no way to ask for input.
 - **Tasks** (`io.modelcontextprotocol/tasks`). "Wait for the decision" is the textbook human-approval task. No host supports it yet; `wait_for_review` stands in.
-- **Subscriptions** (`subscriptions/listen`, `notifications/resources/updated`). Would let a host learn of a decision with no call open. Claude doesn't support them and laravel/mcp has no push.
+- **Subscriptions** (`subscriptions/listen`, `notifications/resources/updated`). Would let a host learn of a decision with no call open. Claude doesn't support them. laravel/mcp 1.4 answers `subscriptions/listen` but closes it at once, so there is still no push.
 - **Images in `ui/message`** (draft `hostCapabilities.message`). The handoff could carry the marked shot itself.
 - **Realtime in the inline review.** Reverb over `connectDomains` would replace the 12-second poll, if production runs Reverb.
 
