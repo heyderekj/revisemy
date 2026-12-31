@@ -208,6 +208,7 @@ test('the slot fans the other tools out, and the one picked takes it', async ({ 
     await slot.press('ArrowUp');
     await expect(page.getByRole('menuitem', { name: 'Several' })).toBeFocused();
     await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('menuitem', { name: 'Move' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(slot).toHaveText('Move');
     await expect(slot).toBeFocused();
