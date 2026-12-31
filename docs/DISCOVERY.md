@@ -38,7 +38,9 @@ Run them from the repo root. The `io.github.heyderekj/` namespace is proven by t
 
 ### Directories
 
-- **Anthropic's plugin directory**: submit the plugin in `plugin/` (see the Claude Code docs, "Submit to Anthropic's directory").
+- **Claude directory**: at claude.ai/directory/manage, from the organization that published Koati, submit `https://revisemy.com/mcp/revisemy` as an MCP connector first, then the `plugin/` folder as a plugin bundle, and pair the two.
+- **ChatGPT directory**: from the OpenAI organization verified as Testament Made, LLC. Put the portal's domain token in `REVISEMY_OPENAI_APPS_CHALLENGE`; the site serves it at `/.well-known/openai-apps-challenge`. ChatGPT connections get no billing tools (`App\Support\McpHost::hidesBilling()`).
+- **Both**: set `REVISEMY_SUPPORT_EMAIL` so the privacy page and terms give a support address. `tests/Feature/DirectoryReadinessTest.php` guards what the reviewers check.
 - **Smithery** (smithery.ai): add a remote server with `https://revisemy.com/mcp/revisemy`.
 - **Glama** (glama.ai/mcp/servers): it indexes public GitHub repos; claim the listing so the description and icon are yours.
 - **PulseMCP** (pulsemcp.com) and **mcp.so**: submit the repo and the hosted URL.

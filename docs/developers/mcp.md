@@ -50,7 +50,7 @@ The server offers two prompts. `design_checkup_loop` walks an agent through the 
 
 ## Community skills
 
-Describe what you want reviewed, for example, “Are our failed-payment messages clear enough to help someone recover? Put your findings on a ReviseMy review.” The agent can call `get_review_skill` with `focus: copy` to load Better Writing and a workflow for gathering evidence and posting findings. Other supported focuses are `typography`, `motion`, and `variants`. The agent can skip this tool for a general review.
+Describe what you want reviewed, for example, “Are our failed-payment messages clear enough to help someone recover? Put your findings on a ReviseMy review.” The agent can call `get_review_skill` with `focus: copy` for ReviseMy’s guidance on gathering evidence and posting findings. It also names the community skill that pairs with that focus, Better Writing here, and how to install it. Other supported focuses are `typography`, `motion`, and `variants`. The agent can skip this tool for a general review.
 
 Pass `skill` when the user names one, or call the tool without arguments to list the options. When available, the tool supplies the author's instructions at a fixed revision, source, and license. For motion and variants, it supplies ReviseMy guidance when the agent selects the focus, and loads the author's opt-in skill when the user asks for it. If the original instructions are unavailable, the agent can use an installed copy or ReviseMy's guidance and tell you what it used.
 

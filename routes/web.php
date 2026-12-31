@@ -150,6 +150,14 @@ Route::get('/llms.txt', [SeoController::class, 'llms']);
 Route::get('/llms-full.txt', [SeoController::class, 'llmsFull']);
 Route::get('/.well-known/mcp/server-card.json', [SeoController::class, 'serverCard']);
 Route::get('/.well-known/mcp.json', [SeoController::class, 'serverCard']);
+
+// OpenAI's plugin portal proves the domain by fetching this token as plain text.
+Route::get('/.well-known/openai-apps-challenge', function () {
+    $token = trim((string) config('revisemy.directory.openai_apps_challenge'));
+    abort_if($token === '', 404);
+
+    return response($token, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+});
 Route::get('/{path}.md', [SeoController::class, 'markdown'])->where('path', 'index|[a-z0-9-]+(/[a-z0-9-]+)?');
 Route::get('/robots.txt', [SeoController::class, 'robots']);
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap']);

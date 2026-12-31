@@ -157,6 +157,6 @@ class ReviseMyServer extends Server
             return $line.' Paid Plus is paused and there is no checkout tool on this server. On [insufficient_credits] call get_billing and tell the human when credits refill; never invent a payment link or ask them to upgrade.';
         }
 
-        return $line.' On [insufficient_credits] call get_billing, offer Plus or a one-time credit pack (never expires), then create_checkout with the chosen product — immediately paste share_markdown into chat rather than only saying “finish payment in the browser”.';
+        return $line.' On [insufficient_credits] call get_billing and tell the person when credits refill and what it lists. Call create_checkout only after the person asks to buy Plus or a credit pack, then paste its share_markdown into the chat.';
     }
 }

@@ -7,6 +7,7 @@ use App\Mcp\Resources\ReviewApp;
 use App\Services\ReviewService;
 use App\Support\AssistantCallback;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Arr;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -57,8 +58,30 @@ class GetReviewTool extends Tool
             "Status: {$payload['status_label']}\n".
             "Next action: {$next['action']} — {$next['summary']}\n".
             "Review link: {$payload['review_url']}\n\n".
-            json_encode($payload, JSON_UNESCAPED_SLASHES)
+            json_encode(self::forText($payload), JSON_UNESCAPED_SLASHES)
         ))->withStructuredContent($payload);
+    }
+
+    /**
+     * The payload as the model reads it in the text block. Each mark is in
+     * work_packets.pins with its screenshot_index, so the per-screenshot
+     * copies and the severity buckets (filters of the same marks, counted in
+     * loop) stay in the structured content only, where the inline review
+     * reads them. That keeps a poll to one copy of each mark and hint.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public static function forText(array $payload): array
+    {
+        $payload['screenshots'] = array_map(
+            fn (array $shot) => Arr::except($shot, ['pins', 'second_opinion', 'second_opinion_resolved']),
+            $payload['screenshots'] ?? [],
+        );
+
+        $payload['work_packets'] = Arr::only($payload['work_packets'] ?? [], ['pins', 'carried_over', 'second_opinion']);
+
+        return $payload;
     }
 
     /**
