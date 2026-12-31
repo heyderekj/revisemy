@@ -137,7 +137,19 @@ class DirectoryReadinessTest extends TestCase
 
         $this->assertContains('get_billing', $tools->pluck('name'));
         $this->assertStringContainsString('Costs 5 credits.', json_encode($tools->firstWhere('name', 'create_review'), JSON_UNESCAPED_UNICODE));
-        $this->assertStringContainsString('create_checkout', $this->instructions());
+        $instructions = $this->instructions();
+        $this->assertStringContainsString('create_checkout', $instructions);
+        $this->assertStringContainsString('only after the person asks', $instructions);
+        $this->assertStringNotContainsString('offer Plus', $instructions);
+        $this->assertStringNotContainsString('immediately paste', $instructions);
+    }
+
+    public function test_no_tool_relays_instructions_from_other_sources(): void
+    {
+        $this->connectedFrom('https://claude.ai/api/mcp/auth_callback');
+
+        $this->assertStringNotContainsString('upstream', json_encode($this->tools()));
+        $this->assertStringNotContainsString('upstream', $this->instructions());
     }
 
     public function test_chatgpt_hears_only_when_reviews_refill_when_out_of_credits(): void

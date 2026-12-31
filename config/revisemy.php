@@ -235,4 +235,23 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Directory listings
+    |--------------------------------------------------------------------------
+    |
+    | support_email is the address the privacy page, the terms and the
+    | Claude and ChatGPT listings give for help and data requests; until it
+    | is set those pages point at GitHub issues. openai_apps_challenge is
+    | the token OpenAI's plugin portal asks for to prove the domain: it is
+    | served as plain text at /.well-known/openai-apps-challenge, and that
+    | path answers 404 while it is empty.
+    |
+    */
+
+    'directory' => [
+        'support_email' => env('REVISEMY_SUPPORT_EMAIL'),
+        'openai_apps_challenge' => env('REVISEMY_OPENAI_APPS_CHALLENGE'),
+    ],
+
 ];

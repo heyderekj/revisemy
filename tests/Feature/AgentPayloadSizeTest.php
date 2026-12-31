@@ -160,4 +160,24 @@ class AgentPayloadSizeTest extends TestCase
         $this->assertArrayHasKey('styles', $payload['work_packets']['pins'][0]['element']);
         $this->assertArrayNotHasKey('styles', $payload['work_packets']['must_fix'][0]['element']);
     }
+
+    public function test_get_review_text_carries_each_mark_once(): void
+    {
+        $review = $this->setUpReview();
+
+        $response = $this->postJson('/mcp/revisemy', [
+            'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+            'params' => ['name' => 'get_review', 'arguments' => ['id' => $review->public_id]],
+        ])->assertOk();
+
+        $text = $response->json('result.content.0.text');
+        $body = 'The spacing under the heading is inconsistent with the rest of the page.';
+
+        // Six marks, each once in work_packets.pins.
+        $this->assertSame(6, substr_count($text, $body));
+        // The inline review still gets every copy.
+        $this->assertCount(3, $response->json('result.structuredContent.screenshots.0.pins'));
+        $this->assertCount(2, $response->json('result.structuredContent.work_packets.must_fix'));
+        $this->assertCount(6, $response->json('result.structuredContent.work_packets.pins'));
+    }
 }

@@ -318,9 +318,6 @@ return [
             'mcp' => [
                 'id' => 'prototype',
                 'review_focus' => 'variants',
-                'explicit_only' => true,
-                'repository' => 'emilkowalski/skills',
-                'blob' => 'dbcc1a23c66933f7372c0aacbce2b0d7cc6100b6',
                 'workflow' => 'When asked to build variants, put them in an isolated prototype the person can try. When asked to review existing variants, try the same task, data, starting state and viewport in each. Use named captures for the options, share the working links and ask the person to choose a direction.',
             ],
         ],
@@ -345,9 +342,6 @@ return [
             'mcp' => [
                 'id' => 'review-animations',
                 'review_focus' => 'motion',
-                'explicit_only' => true,
-                'repository' => 'emilkowalski/skills',
-                'blob' => '591397b5308266f76671dacc3e44830a3e3e535f',
                 'workflow' => 'Replay the interaction and try reversing it mid-transition and using reduced motion. Attach findings to the relevant state and include the trigger, observed behavior, and a specific adjustment. A still capture can show where an issue occurs. Verify the motion itself in the browser or source.',
             ],
         ],
@@ -362,8 +356,6 @@ return [
             'mcp' => [
                 'id' => 'better-writing',
                 'review_focus' => 'copy',
-                'repository' => 'jakubkrehel/skills',
-                'blob' => '54f93d31197446fc5b4d8645fddaa3ec91baa5c2',
                 'workflow' => 'Capture the states that contain the words, including error and recovery states if you can reach them. For each finding, include the current wording, exact suggested wording, and what the person can do next. Match the product’s existing terms.',
             ],
         ],
@@ -378,8 +370,6 @@ return [
             'mcp' => [
                 'id' => 'better-typography',
                 'review_focus' => 'typography',
-                'repository' => 'jakubkrehel/skills',
-                'blob' => '843e22d6c32b930d8aa225d7150201bf6f6c80b6',
                 'workflow' => 'Check the same text on desktop and at a narrow viewport. Reproduce clipping, awkward wraps, or a loss of hierarchy. Give the affected string, viewport width, and what you observed. Include the computed value or source location when you can verify it.',
             ],
         ],

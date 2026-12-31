@@ -1,11 +1,12 @@
+@php($support = config('revisemy.directory.support_email'))
 <x-simple-page
     title="Terms — ReviseMy"
-    description="Terms of use for ReviseMy — O'Saasy-licensed software, try tokens, review links, and no warranty. Product-truth draft — not formal legal counsel."
+    description="Terms of use for ReviseMy at revisemy.com: workspaces, credits, your content, acceptable use and no warranty."
     eyebrow="Legal"
     heading="Terms"
-    updated="October 2, 2026"
+    updated="December 31, 2026"
 >
-    <p class="text-sm text-muted-foreground">A product-truth draft for an open-source tool, not lawyer-reviewed counsel.</p>
+    <p class="text-sm text-muted-foreground">ReviseMy at revisemy.com is run by Testament Made, LLC. By using it, you agree to these terms.</p>
 
     <div class="mt-10">
 <div class="space-y-8 text-[15px] leading-relaxed text-zinc-600">
@@ -15,7 +16,7 @@
                         The ReviseMy source code is released under the
                         <a href="https://osaasy.dev/" class="link" target="_blank" rel="noreferrer">O’Saasy License</a>
                         (<a href="https://github.com/heyderekj/revisemy/blob/main/LICENSE" class="link" target="_blank" rel="noreferrer">LICENSE in the repo</a>).
-                        That license governs the code — including the reservation of hosted SaaS rights. These terms describe how the hosted demo / try-token experience is intended to be used.
+                        That license governs the code — including the reservation of hosted SaaS rights. These terms cover the hosted service at revisemy.com.
                     </p>
                 </section>
 
@@ -52,14 +53,39 @@
                 <section>
                     <h2 class="text-lg font-semibold tracking-tight text-zinc-900">Self-hosted instances</h2>
                     <p class="mt-3">
-                        If you deploy your own instance, you set the terms for your users. The O’Saasy license still applies to the software; these hosted-demo notes do not automatically bind your deployment.
+                        If you deploy your own instance, you set the terms for your users. The O’Saasy license still applies to the software; these terms don’t bind your deployment.
+                    </p>
+                </section>
+
+                <section>
+                    <h2 class="text-lg font-semibold tracking-tight text-zinc-900">Limits</h2>
+                    <p class="mt-3">
+                        To the extent the law allows, Testament Made, LLC isn’t liable for indirect or consequential losses, or for lost data, and its total liability is limited to what you paid ReviseMy in the 12 months before the claim.
+                    </p>
+                </section>
+
+                <section>
+                    <h2 class="text-lg font-semibold tracking-tight text-zinc-900">Ending access</h2>
+                    <p class="mt-3">
+                        You can stop using ReviseMy at any time and ask for your workspace to be deleted. We may suspend a workspace that breaks these terms or puts the service at risk.
                     </p>
                 </section>
 
                 <section>
                     <h2 class="text-lg font-semibold tracking-tight text-zinc-900">Changes</h2>
                     <p class="mt-3">
-                        We may update this draft as the product evolves. The “Last updated” date at the top will change when we do.
+                        When these terms change, the date at the top changes with it. Using ReviseMy after a change means you accept it.
+                    </p>
+                </section>
+
+                <section>
+                    <h2 class="text-lg font-semibold tracking-tight text-zinc-900">Contact</h2>
+                    <p class="mt-3">
+                        @if ($support)
+                            Questions about these terms: email <a href="mailto:{{ $support }}" class="link">{{ $support }}</a>.
+                        @else
+                            Questions about these terms: open an issue on <a href="https://github.com/heyderekj/revisemy/issues" class="link" target="_blank" rel="noreferrer">GitHub</a>.
+                        @endif
                     </p>
                 </section>
             </div>
