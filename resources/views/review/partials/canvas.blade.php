@@ -908,24 +908,10 @@
                     ])>
                         {{-- Touch: put away while the feedback drawer is up, where it sat on the marks. Fingers pinch to zoom. --}}
                         <div x-show="!live && ! placing() && @js(! $shot->captureFailed()) && ! (coarse && $store.rmPanel.open)" class="pointer-events-none absolute inset-x-3 bottom-3 z-30 flex justify-center">
-                        {{-- One bar at md and up; on phones the tools sit on a row of their own above the zoom. --}}
-                        <div class="flex flex-wrap-reverse items-center gap-2 max-md:w-full md:pointer-events-auto md:gap-1 md:rounded-full md:bg-raised md:p-1 md:shadow-lg md:shadow-black/10 md:ring-1 md:ring-black/[0.08]">
+                        {{-- Two bars, what you mark with and how you look at it, side by side at md and up; on phones the tools sit on a row of their own above the zoom. --}}
+                        <div class="flex flex-wrap-reverse items-center gap-2 max-md:w-full md:justify-center">
                         {{-- Phones: the room on its right is Mark and Cancel's, so the tools always take the row above. --}}
-                        <div data-zoom-controls class="pointer-events-auto flex items-center gap-0.5 max-md:mr-28 max-md:rounded-full max-md:bg-raised/95 max-md:p-0.5 max-md:shadow-md max-md:shadow-black/[0.06] max-md:ring-1 max-md:ring-black/[0.07] max-md:backdrop-blur">
-                            <template x-if="elements">
-                                <div class="flex items-center">
-                                    <button
-                                        type="button"
-                                        data-pick-toggle
-                                        class="flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors md:h-7"
-                                        x-bind:class="pickOn ? 'bg-chip text-foreground' : 'text-zinc-500 hover:bg-chip/60 hover:text-zinc-900'"
-                                        x-bind:aria-pressed="pickOn.toString()"
-                                        x-on:click="togglePick()"
-                                        title="When on, a click marks the whole part of the page under it"
-                                    ><flux:icon.cursor-arrow-rays variant="micro" class="size-3.5" />Snap</button>
-                                    <span class="mx-0.5 h-4 w-px bg-zinc-200" aria-hidden="true"></span>
-                                </div>
-                            </template>
+                        <div data-zoom-controls class="pointer-events-auto flex items-center gap-0.5 backdrop-blur max-md:mr-28 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] md:bg-raised md:p-1 md:shadow-lg md:shadow-black/10">
                             <button
                                 type="button"
                                 class="flex size-9 items-center justify-center rounded-full text-sm text-zinc-600 transition hover:bg-chip disabled:opacity-40 md:size-7"
@@ -958,7 +944,7 @@
                         </div>
                         @if ($review->isOpenForFeedback() && ($mode === 'owner' || $review->allowsGuestAccess()))
                             {{-- Touch: they come up with Mark, so they never crowd the shot. --}}
-                            <x-mark-tools x-show="! coarse || marking" class="pointer-events-auto max-md:order-last max-md:rounded-full max-md:bg-raised/95 max-md:p-0.5 max-md:shadow-md max-md:shadow-black/[0.06] max-md:ring-1 max-md:ring-black/[0.07] max-md:backdrop-blur md:order-first md:border-r md:border-border md:pr-1" />
+                            <x-mark-tools x-show="! coarse || marking" class="pointer-events-auto max-md:order-last md:order-first rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] md:bg-raised md:p-1 md:shadow-lg md:shadow-black/10" />
                         @endif
                         </div>
                         </div>

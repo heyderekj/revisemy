@@ -276,7 +276,10 @@ test('the inline review points at several parts, matches one to another and keep
         const box = (await shot.boundingBox())!;
         return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
     };
-    const tool = (name: string) => newer.locator(`[data-tool=${name}]`).click();
+    const tool = async (name: string) => {
+        await newer.locator('[data-tool-slot]').click();
+        await newer.locator(`[data-tool=${name}]`).click();
+    };
     const save = async (body: string) => {
         await newer.getByRole('button', { name: 'Save mark' }).click();
         await expect.poll(async () => (await pins()).map((pin: any) => pin.body)).toContain(body);
