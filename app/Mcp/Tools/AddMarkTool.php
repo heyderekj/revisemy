@@ -73,7 +73,7 @@ class AddMarkTool extends Tool
             'selector' => 'nullable|string|max:300',
             'snap' => 'nullable|boolean',
             'severity' => 'required|in:'.implode(',', Annotation::severities()),
-            'body' => ['required_without_all:ask,found', ...array_diff(FeedbackText::bodyRules(), ['required'])],
+            'body' => ['nullable', ...array_diff(FeedbackText::bodyRules(), ['required'])],
             'ask' => 'nullable|in:'.implode(',', MarkAsk::all()),
             'move_to' => 'nullable|integer|min:0',
             'move_place' => 'nullable|in:'.implode(',', array_keys(MarkAsk::PLACES)),
@@ -132,11 +132,13 @@ class AddMarkTool extends Tool
             isset($data['scale']) ? (int) $data['scale'] : null,
             $parts !== [],
         );
-        $body = MarkAsk::body($ask, FeedbackText::sanitizeBody($data['body'] ?? ''), $parts);
+        $note = FeedbackText::sanitizeBody($data['body'] ?? '');
 
-        if ($body === '') {
+        if ($note === '' && $ask === null && isset($data['ask'])) {
             return Response::error('Leave a note on this spot.');
         }
+
+        $body = MarkAsk::body($ask, $note, $data['severity'], $parts);
 
         try {
             $example = $this->lifecycle->storeExample($screenshot, $data['example'] ?? null);
@@ -196,7 +198,7 @@ class AddMarkTool extends Tool
             'area' => $schema->object()->description('Optional normalized rectangle {x, y, w, h} (top-left origin)'),
             'severity' => $schema->string()->enum(Annotation::severities())->description('must-fix, nit, question, or keep')->required(),
             'element_references' => $schema->array()->items($schema->string())->description('Captured Inspect references in index:property format'),
-            'body' => $schema->string()->description('The human note for this mark. Optional with an ask'),
+            'body' => $schema->string()->description('The human note for this mark. Optional'),
             'ask' => $schema->string()->enum(MarkAsk::all())->description('What the person asks for without typing it'),
             'move_to' => $schema->integer()->description('For ask move or match: index of the other element, from get_shot_elements'),
             'move_place' => $schema->string()->enum(array_keys(MarkAsk::PLACES))->description('For ask move: which side of that element, or inside it'),

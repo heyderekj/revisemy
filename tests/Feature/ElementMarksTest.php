@@ -484,6 +484,37 @@ class ElementMarksTest extends TestCase
             ->assertHasErrors('draftBody');
     }
 
+    public function test_a_mark_needs_no_note(): void
+    {
+        [$user, $review] = $this->setUpReview();
+
+        foreach (array_keys(Annotation::severityLabels()) as $severity) {
+            Livewire::test('review-page', ['token' => $review->token])
+                ->call('startPin', 0.1, 0.1, 0.2, 0.2)
+                ->set('draftSeverity', $severity)
+                ->call('savePin')
+                ->assertHasNoErrors();
+        }
+
+        Livewire::test('review-page', ['token' => $review->share_token])
+            ->set('guestName', 'Sam')
+            ->call('startPin', 0.5, 0.5)
+            ->call('savePin')
+            ->assertHasNoErrors();
+
+        ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, [
+            'review_id' => $review->public_id,
+            'screenshot_id' => $review->screenshots()->value('id'),
+            'x' => 0.5, 'y' => 0.5, 'severity' => Annotation::SEVERITY_QUESTION,
+        ])->assertOk();
+
+        $this->assertSame(
+            ['This needs work.', 'This could be better.', 'I have a question about this.', 'Keep this as it is.', 'I have a question about this.'],
+            Annotation::query()->orderBy('number')->pluck('body')->all(),
+        );
+        $this->assertSame('This needs work.', Finding::query()->sole()->body);
+    }
+
     public function test_a_guest_can_ask_and_say_what_kind_and_both_carry_over(): void
     {
         [, $review] = $this->setUpReview();
@@ -509,7 +540,7 @@ class ElementMarksTest extends TestCase
         [$user, $review] = $this->setUpReview();
         $spot = ['review_id' => $review->public_id, 'screenshot_id' => $review->screenshots()->first()->id, 'x' => 0.2, 'y' => 0.3, 'element' => 2, 'severity' => 'must-fix'];
 
-        ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, $spot)->assertHasErrors();
+        // Pointing at itself is no ask, and there's no note to fall back on.
         ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, $spot + ['ask' => 'move', 'move_to' => 2, 'move_place' => 'above'])->assertHasErrors();
         ReviseMyServer::actingAs($user)->tool(AddMarkTool::class, $spot + ['ask' => 'move', 'move_to' => 1, 'move_place' => 'above'])->assertHasNoErrors();
 

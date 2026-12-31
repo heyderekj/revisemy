@@ -10,7 +10,7 @@ test('a mark keeps a timeline of who did what, for the owner and a guest', async
     const box = (await page.getByRole('img', { name: 'Screenshot 1' }).boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
-    await note.getByPlaceholder(/Be specific/).fill('Button label is vague.');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Button label is vague.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
     await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Send to agent' }).click();

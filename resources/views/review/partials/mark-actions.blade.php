@@ -36,7 +36,7 @@
 {{-- The reply box is always there on an open mark: type and press Enter.
      Shift+Enter starts a new line. A guest signs once; the name is kept. --}}
 @if (! $previous && $boxHere && $activeCommentMarkId === $pin->id && $answeringMarkId !== $pin->id)
-    <div class="mt-3 space-y-2" data-mark-reply
+    <div class="mt-2 space-y-2" data-mark-reply
         @if ($mode === 'guest')
             x-data="{ named: false }"
             x-init="if (! $wire.guestName) { $wire.guestName = localStorage.getItem('revisemy_guest_name') || '' } named = !! $wire.guestName"
@@ -60,22 +60,16 @@
             <flux:error name="guestName" />
         @endif
         <x-element-reference-chips :references="$markCommentBodyReferences" action="toggleCommentElementReference" :mark-id="$pin->id" />
-        <div class="rounded-xl bg-well p-1.5 ring-1 ring-border transition-shadow focus-within:ring-2 focus-within:ring-key">
+        <div class="flex items-end gap-1.5 rounded-[1.25rem] bg-well p-1 pl-2 transition-shadow focus-within:ring-2 focus-within:ring-key">
             <textarea
                 wire:model="markCommentBody"
                 rows="1"
                 aria-label="Reply on this mark"
                 placeholder="Reply…"
-                class="field-sizing-content block max-h-40 min-h-8 w-full resize-none border-0 bg-transparent px-2 py-1.5 text-base leading-5 text-zinc-800 outline-none placeholder:text-zinc-500 md:text-sm md:leading-5"
+                class="field-sizing-content block max-h-40 min-h-8 min-w-0 flex-1 resize-none border-0 bg-transparent px-1.5 py-1.5 max-md:min-h-9 text-base leading-5 text-zinc-800 outline-none placeholder:text-zinc-500 md:text-sm md:leading-5"
                 x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); $wire.addMarkComment({{ $pin->id }}) }"
             ></textarea>
-            <div class="flex items-center justify-end gap-2">
-                @if ($mode === 'owner' && ! $review->isExpired())
-                    <button type="button" class="mr-auto inline-flex h-9 items-center rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900 md:h-7"
-                        wire:click="startFeedbackRequest({{ $pin->id }})">Request feedback</button>
-                @endif
-                <flux:button size="xs" variant="primary" wire:click="addMarkComment({{ $pin->id }})" class="shrink-0 !rounded-full !px-3 max-md:!h-9">Reply</flux:button>
-            </div>
+            <flux:button size="xs" variant="primary" wire:click="addMarkComment({{ $pin->id }})" class="shrink-0 !rounded-full !h-8 !px-3 max-md:!h-9">Reply</flux:button>
         </div>
         <flux:error name="markCommentBody" />
     </div>
