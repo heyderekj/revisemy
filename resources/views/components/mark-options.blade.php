@@ -8,7 +8,7 @@
 @use('App\Support\MarkAsk')
 @php
     $pill = 'inline-flex h-10 min-w-0 items-center gap-1 rounded-full px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-key md:h-8 md:px-2.5 md:text-xs';
-    $asked = "{$ask} === 'move' && {$place} === 'inside' ? 'Put it inside' : ".\Illuminate\Support\Js::from(MarkAsk::labels() + MarkAsk::severalLabels())."[{$ask}]";
+    $asked = "{$ask} === 'move' && {$place} === 'inside' ? 'Put inside' : ".\Illuminate\Support\Js::from(MarkAsk::labels() + MarkAsk::severalLabels())."[{$ask}]";
     $asked = "{$several} ? ".\Illuminate\Support\Js::from(MarkAsk::severalLabels())."[{$ask}] : {$asked}";
 @endphp
 <div {{ $attributes->class('space-y-2.5') }} data-mark-options

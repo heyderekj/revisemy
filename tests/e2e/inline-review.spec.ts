@@ -254,7 +254,7 @@ test('the inline review moves a part by pointing at where it goes', async ({ pag
     };
     await page.mouse.click(...(await at(200, 230)));
     await newer.locator('[data-ask-button]').click();
-    await newer.getByRole('button', { name: 'Move it', exact: true }).click();
+    await newer.locator('[data-mark-asks]').getByRole('button', { name: 'Move', exact: true }).click();
     await shot.scrollIntoViewIfNeeded();
     await page.mouse.move(...(await at(300, 110)));
     await expect(newer.locator('[data-drop-line]')).toContainText('Above Heading “Plans for every team”');
@@ -289,7 +289,7 @@ test('the inline review points at several parts, matches one to another and keep
     await page.mouse.click(...(await at(300, 120)));
     await newer.getByRole('button', { name: 'Write a note' }).click();
     await newer.locator('[data-ask-button]').click();
-    await newer.getByRole('button', { name: 'Line them up' }).click();
+    await newer.getByRole('button', { name: 'Line up' }).click();
     await save('Line these up.');
 
     await tool('match');

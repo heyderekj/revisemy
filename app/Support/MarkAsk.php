@@ -35,6 +35,12 @@ class MarkAsk
 
     public const SAME = 'same';
 
+    /** Two ways along one scale, by the name they share. */
+    public const STEPS = [
+        'Size' => [self::SMALLER, self::BIGGER],
+        'Room' => [self::TIGHTER, self::ROOMIER],
+    ];
+
     /** The place that puts a part in another one, not next to it. */
     public const INSIDE = 'inside';
 
@@ -58,11 +64,11 @@ class MarkAsk
     public static function labels(): array
     {
         return [
-            self::REMOVE => 'Remove it',
-            self::MOVE => 'Move it',
+            self::REMOVE => 'Remove',
+            self::MOVE => 'Move',
             self::BIGGER => 'Bigger',
             self::SMALLER => 'Smaller',
-            self::MATCH => 'Make it match',
+            self::MATCH => 'Match',
             self::ROOMIER => 'More room',
             self::TIGHTER => 'Less room',
         ];
@@ -76,10 +82,10 @@ class MarkAsk
     public static function severalLabels(): array
     {
         return [
-            self::REMOVE => 'Remove them',
-            self::ALIGN => 'Line them up',
-            self::ORDER => 'In this order',
-            self::SAME => 'Make them match',
+            self::REMOVE => 'Remove',
+            self::ALIGN => 'Line up',
+            self::ORDER => 'In order',
+            self::SAME => 'Match',
         ];
     }
 

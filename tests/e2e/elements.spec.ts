@@ -151,7 +151,7 @@ test('a part is moved by pointing at where it goes, and the agent is told', asyn
     await page.mouse.click(button.x, button.y);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
     await note.locator('[data-ask-button]').click();
-    await note.getByRole('button', { name: 'Move it', exact: true }).click();
+    await note.getByRole('button', { name: 'Move', exact: true }).click();
 
     // The note steps aside; the line follows the pointer to the heading's top half.
     await expect(note).toBeHidden();
@@ -163,7 +163,7 @@ test('a part is moved by pointing at where it goes, and the agent is told', asyn
     await page.keyboard.press('Escape');
     await expect(note).toBeVisible();
     await note.locator('[data-ask-button]').click();
-    await note.getByRole('button', { name: 'Move it', exact: true }).click();
+    await note.getByRole('button', { name: 'Move', exact: true }).click();
     await expect(note).toBeHidden();
     await page.mouse.click(heading.x, heading.y);
     await expect(note.locator('[data-pending-move]')).toContainText('Move it above Heading “Plans for every team”');
@@ -195,8 +195,8 @@ test('one note covers several parts, in the order they were clicked', async ({ p
     const note = page.getByRole('dialog', { name: 'Leave a note' });
     await expect(note.locator('[data-pending-parts]')).toContainText('2 parts');
     await note.locator('[data-ask-button]').click();
-    await note.getByRole('button', { name: 'In this order' }).click();
-    await expect(note.locator('[data-ask-button]')).toHaveText('In this order');
+    await note.getByRole('button', { name: 'In order' }).click();
+    await expect(note.locator('[data-ask-button]')).toHaveText('In order');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 

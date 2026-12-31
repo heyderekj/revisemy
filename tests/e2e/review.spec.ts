@@ -75,10 +75,10 @@ test('a mark saves with nothing written', async ({ page }) => {
     // An ask shows on its button, and a second press takes it back.
     const ask = note.locator('[data-ask-button]');
     await ask.click();
-    await note.locator('[data-mark-asks]').getByRole('button', { name: 'Remove it' }).click();
-    await expect(ask).toHaveText('Remove it');
+    await note.locator('[data-mark-asks]').getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(ask).toHaveText('Remove');
     await ask.click();
-    await note.locator('[data-mark-asks]').getByRole('button', { name: 'Remove it' }).click();
+    await note.locator('[data-mark-asks]').getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(ask).toHaveText('Ask for…');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
