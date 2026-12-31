@@ -79,6 +79,26 @@ class HostedCaptureDriver implements CaptureDriver
     protected const IDLE_BUDGET_MS = 3_000;
 
     /**
+     * Longest /function waits for the network after the page's DOM is in
+     * (ms). A page that streams video or holds a socket open never goes
+     * quiet, and would otherwise hold the navigation for its whole timeout.
+     */
+    protected const NAV_QUIET_MS = 10_000;
+
+    /** The same wait on the lighter second try of a size that failed. */
+    protected const LEAN_NAV_QUIET_MS = 3_000;
+
+    /**
+     * The floor shot: the whole page at 1x or less, as a JPEG, taken before
+     * the sharp one. It is what a session sends back when the sharp shot
+     * doesn't finish in time, and what the thumbnail, vision copy and crop
+     * slices are cut from.
+     */
+    protected const FLOOR_PIXELS = 16_000_000;
+
+    protected const FLOOR_JPEG_QUALITY = 85;
+
+    /**
      * What each budget may be cut to when the plan's session cap is shorter
      * than they add up to, in the order they give way (ms).
      */
@@ -97,8 +117,22 @@ class HostedCaptureDriver implements CaptureDriver
 export default async function ({ page, context }) {
   // Everything before the shots must be done by stopAt, so the session
   // always ends with a picture rather than being cut off mid-settle.
-  const stopAt = Date.now() + context.sessionMs - context.reserveMs;
+  const started = Date.now();
+  const stopAt = started + context.sessionMs - context.reserveMs;
   const left = () => Math.max(0, stopAt - Date.now());
+  // The session is cut off at sessionMs with nothing sent back, so the
+  // reply has to be on its way by endAt whatever state the shots are in.
+  const endAt = started + context.sessionMs - context.headroomMs;
+  const remaining = () => Math.max(0, endAt - Date.now());
+  // A promise's value, or undefined once ms have passed. The work it stands
+  // for isn't cancelled; whoever asked just stops waiting on it.
+  const within = (promise, ms) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(undefined), Math.max(0, ms));
+    Promise.resolve(promise).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
   // How long each phase took (ms), so the waits can be tuned from real pages.
   const timings = {};
   let since = Date.now();
@@ -159,19 +193,39 @@ export default async function ({ page, context }) {
             : { angle: 0, type: 'portraitPrimary' },
         }).catch(() => {});
       }
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))).catch(() => {});
+      await page.evaluate(() => new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+        setTimeout(resolve, 1000);
+      })).catch(() => {});
     }
     return layout();
   };
   await page.setViewport(want);
   await page.evaluateOnNewDocument(context.listen).catch(() => {});
+  await page.evaluateOnNewDocument(context.gate).catch(() => {});
   timed('setup');
-  // A page that never goes quiet still has something to shoot.
-  const navigation = await page.goto(context.url, { waitUntil: context.waitUntil, timeout: context.timeout }).catch((e) => {
+  // The page's own answer, kept here because the wait below can end before
+  // goto() hands its response back.
+  let httpStatus = null;
+  page.on('response', (response) => {
+    try {
+      if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) {
+        httpStatus = response.status();
+      }
+    } catch (e) {}
+  });
+  // A page that never goes quiet still has something to shoot. Once its DOM
+  // is in, the wait for the network (waitUntil) gets navQuietMs and no more:
+  // a video wall or an open socket would otherwise hold the navigation for
+  // its whole timeout, and the settle's own gates wait for what is on screen.
+  const parsed = new Promise((resolve) => page.once('domcontentloaded', resolve));
+  const arrived = page.goto(context.url, { waitUntil: context.waitUntil, timeout: context.timeout }).catch((e) => {
     if (!e || e.name !== 'TimeoutError') {
       throw e;
     }
   });
+  await Promise.race([arrived, parsed.then(() => new Promise((resolve) => setTimeout(resolve, context.navQuietMs)))]);
+  arrived.catch(() => {});
   timed('goto');
   await ensureViewport();
   // waitMs is the most to wait for the network to go quiet after load, not
@@ -180,7 +234,10 @@ export default async function ({ page, context }) {
     await page.waitForNetworkIdle({ idleTime: 250, timeout: Math.min(context.waitMs, left()), concurrency: 0 }).catch(() => {});
     timed('wait');
   }
-  await page.evaluate('(' + context.settle + ')(' + Math.max(1000, left() - context.idleMs - context.againMs) + ')');
+  // The settle stops itself at its limit; a page whose main thread is stuck
+  // can't, so nothing here waits on it past that limit either.
+  const settleMs = Math.max(1000, left() - context.idleMs - context.againMs);
+  await within(page.evaluate('(' + context.settle + ')(' + settleMs + ')').catch(() => {}), settleMs + 1500);
   timed('settle');
 
   // The sweep and the load gate start fetches the first load never made.
@@ -188,12 +245,12 @@ export default async function ({ page, context }) {
   // with an open chat or analytics socket never go idle, so this is short.
   const idleMs = Math.min(context.idleMs, Math.max(0, left() - context.againMs));
   if (idleMs > 0) {
-    const finished = () => page.evaluate(() => performance.getEntriesByType('resource').length);
+    const finished = () => within(page.evaluate(() => performance.getEntriesByType('resource').length).catch(() => 0), 2000);
     const before = await finished();
     await page.waitForNetworkIdle({ idleTime: 300, timeout: idleMs, concurrency: 2 }).catch(() => {});
     timed('idle');
     if ((await finished()) !== before && left() > 500) {
-      await page.evaluate((ms) => (window.__rmSettleAgain ? window.__rmSettleAgain(ms) : null), left());
+      await within(page.evaluate((ms) => (window.__rmSettleAgain ? window.__rmSettleAgain(ms) : null), left()).catch(() => {}), left() + 1500);
       timed('again');
     }
   }
@@ -204,7 +261,7 @@ export default async function ({ page, context }) {
   const fixesBefore = viewportFixes;
   const seen = await ensureViewport();
   if (viewportFixes > fixesBefore && left() > 500) {
-    await page.evaluate((ms) => (window.__rmSettleAgain ? window.__rmSettleAgain(ms) : null), Math.max(1000, left())).catch(() => {});
+    await within(page.evaluate((ms) => (window.__rmSettleAgain ? window.__rmSettleAgain(ms) : null), Math.max(1000, left())).catch(() => {}), Math.max(1000, left()) + 1500);
     timed('refit');
   }
 
@@ -214,7 +271,7 @@ export default async function ({ page, context }) {
   // the storage cap is scaled down further.
   // Measured without the bottom bars the settle placed at the page's end,
   // whose own overflow would otherwise add a blank strip under the footer.
-  const doc = await page.evaluate(() => {
+  const doc = await within(page.evaluate(() => {
     const bars = Array.from(document.querySelectorAll('[data-rm-fixed="bottom"]'));
     const shown = bars.map((el) => [el.style.getPropertyValue('display'), el.style.getPropertyPriority('display')]);
     bars.forEach((el) => el.style.setProperty('display', 'none', 'important'));
@@ -224,7 +281,7 @@ export default async function ({ page, context }) {
     };
     bars.forEach((el, i) => (shown[i][0] ? el.style.setProperty('display', shown[i][0], shown[i][1]) : el.style.removeProperty('display')));
     return size;
-  });
+  }).catch(() => null), 5000) || { width: want.width, height: want.height };
   const dpr = context.viewport.deviceScaleFactor || 1;
   // Desktop is exactly the viewport: a visitor sees that width, and a page
   // that spills a little past it (an off-canvas menu, a 100vw row) would
@@ -233,19 +290,41 @@ export default async function ({ page, context }) {
   // the viewport, which would cut off the right side.
   const width = want.isMobile ? Math.max(doc.width, want.width) : want.width;
   const height = context.fullPage ? doc.height : context.viewport.height;
-  const state = await page.evaluate(() => ({
+  const state = await within(page.evaluate(() => ({
     elements: window.__rmElements || null,
     stable: window.__rmSettleStable === true,
     loaded: window.__rmLoadComplete === true,
     incomplete: window.__rmIncomplete || 0,
     quality: window.__rmQuality || {},
     timings: window.__rmTimings || {},
-  }));
-  const snapshot = context.withHtml ? await page.evaluate(() => ({
+  })).catch(() => null), 5000) || { elements: null, stable: false, loaded: false, incomplete: 0, quality: {}, timings: {} };
+  const snapshot = context.withHtml ? await within(page.evaluate(() => ({
     html: (document.doctype ? new XMLSerializer().serializeToString(document.doctype) : '') + document.documentElement.outerHTML,
     base: document.baseURI,
-  })) : null;
+  })).catch(() => null), 5000) || null : null;
   timed('read');
+
+  // Everything is read, so the page can be brought to a stop for its
+  // pictures. A page that animates forever (a video wall, a scene drawn
+  // every frame, a marquee) keeps its main thread busy, and a full-page
+  // screenshot also resizes the window under it, which sets its resize
+  // handlers and canvases to work at the size of the whole page. Each shot
+  // of such a page takes seconds instead of a fraction of one. So: hold its
+  // videos on the frame they show, hold its animation frames, and keep the
+  // screenshot's own resize from reaching it. playbackRate, not pause(): a
+  // paused video can bring a play button up over itself.
+  await within(page.evaluate(() => {
+    for (const video of document.querySelectorAll('video')) {
+      try {
+        video.playbackRate = 0;
+      } catch (e) {}
+    }
+    if (window.__rmFrames) {
+      window.__rmFrames('stop');
+    }
+    window.addEventListener('resize', (event) => event.stopImmediatePropagation(), true);
+  }).catch(() => {}), 2000);
+  timed('quiet');
   const shoot = (type, clip, scale, extra) => page.screenshot({
     type,
     encoding: 'base64',
@@ -254,6 +333,105 @@ export default async function ({ page, context }) {
     ...extra,
   });
   const pixels = (s) => width * dpr * s * height * dpr * s;
+
+  // The floor shot: the whole page at 1x or less, as a JPEG. It is cheap,
+  // it comes first, and once it is in hand this session has a picture to
+  // send back whatever the sharper shot below does. The rail thumbnail,
+  // the vision copy and the crop slices are all 1x or less too, so they are
+  // cut from it on a canvas instead of drawing the page again for each.
+  const floorScale = Math.min(
+    1 / dpr,
+    context.maxHeight / (height * dpr),
+    context.maxWidth / (width * dpr),
+    Math.sqrt(context.floorPixels / (width * height)) / dpr,
+  );
+  const floorStarted = Date.now();
+  const floorImage = await within(shoot('jpeg', { width, height }, floorScale, { quality: context.floorQuality }), remaining());
+  if (!floorImage) {
+    throw new Error('The page could not be drawn before the session ended.');
+  }
+  const floorMs = Date.now() - floorStarted;
+  timed('floor');
+
+  // The sharp shot's scale: the viewport's DPR, scaled down only as far as
+  // the pixel budget and the tallest image need.
+  const tallest = context.fullPage ? Math.max(context.maxHeight, context.stitchHeight || 0) : context.maxHeight;
+  let scale = Math.min(1, Math.sqrt(context.maxPixels / pixels(1)), tallest / (height * dpr), context.maxWidth / (width * dpr));
+
+  // Floor pixels per CSS px, and what to cut from the floor shot. Each
+  // piece names the CSS rows it covers and the pixels it gets per CSS px.
+  const k = dpr * floorScale;
+  const pieces = [];
+  if (context.thumbWidth > 0) {
+    // The rail thumbnail: the top of the page, already small, so the app
+    // never decodes a tall capture to make one.
+    pieces.push({ key: 'thumb', top: 0, tall: Math.min(height, Math.ceil(width * 1.25)), out: Math.min(k, context.thumbWidth / width), quality: 0.75 });
+  }
+  // The vision copy: the top of the page at no more than 1x, small enough
+  // that a vision model reads it as sent. Regions found on it map back to
+  // the full shot through crop, the share of the shot's height it covers.
+  const visionHeight = context.visionEdge > 0 ? Math.min(height, Math.max(context.viewport.height, context.visionEdge)) : 0;
+  if (visionHeight > 0) {
+    const fit = Math.min(1, context.visionEdge / Math.max(width, visionHeight), Math.sqrt(context.visionPixels / (width * visionHeight)));
+    pieces.push({ key: 'vision', top: 0, tall: visionHeight, out: Math.min(k, fit), quality: 0.8 });
+  }
+  // Crop slices: the whole page top to bottom at no more than 1x, in pieces
+  // PHP can decode, so a crop for a mark far down a long page has a source.
+  // Only needed when the main shot is too big to decode itself.
+  const sliced = [];
+  if (context.slicePixels > 0 && pixels(scale) > context.slicePixels) {
+    const sliceHeight = Math.max(
+      Math.min(Math.max(Math.floor(context.slicePixels / width), 1600), 4000),
+      Math.ceil(height / context.maxSlices),
+    );
+    const fit = Math.min(1, Math.sqrt(context.slicePixels / (width * sliceHeight)));
+    for (let top = 0; top < height && sliced.length < context.maxSlices; top += sliceHeight) {
+      const piece = { key: 'slice' + sliced.length, top, tall: Math.min(sliceHeight, height - top), out: Math.min(k, fit), quality: 0.82 };
+      sliced.push(piece);
+      pieces.push(piece);
+    }
+  }
+  const cut = async () => {
+    const sheet = await page.browser().newPage();
+    try {
+      return await sheet.evaluate(async (image, pieces, k, width) => {
+        const source = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + image)).blob());
+        const made = {};
+        for (const piece of pieces) {
+          const y = Math.min(source.height - 1, Math.round(piece.top * k));
+          const rows = Math.max(1, Math.min(source.height - y, Math.round(piece.tall * k)));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(width * piece.out));
+          canvas.height = Math.max(1, Math.round(piece.tall * piece.out));
+          const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(source, 0, y, source.width, rows, 0, 0, canvas.width, canvas.height);
+          const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', piece.quality));
+          made[piece.key] = blob ? await new Promise((done) => {
+            const reader = new FileReader();
+            reader.onload = () => done(String(reader.result).split(',')[1] || null);
+            reader.onerror = () => done(null);
+            reader.readAsDataURL(blob);
+          }) : null;
+        }
+        source.close();
+        return made;
+      }, floorImage, pieces, k, width);
+    } finally {
+      await sheet.close().catch(() => {});
+    }
+  };
+  // Never more than half of what is left: the sharp shot needs the rest.
+  const made = pieces.length > 0
+    ? await within(cut().catch(() => null), Math.min(context.shootMs, remaining() / 2)) || {}
+    : {};
+  const thumb = made.thumb || null;
+  const vision = made.vision ? { image: made.vision, crop: visionHeight / height } : null;
+  const slices = sliced
+    .filter((piece) => made[piece.key])
+    .map((piece) => ({ image: made[piece.key], top: piece.top, height: piece.tall }));
+  timed('cut');
+
   const single = async (s) => {
     if (pixels(s) <= context.pngMaxPixels) {
       const png = await shoot('png', { width, height }, s, {});
@@ -280,6 +458,7 @@ export default async function ({ page, context }) {
       const tall = Math.min(band, height - top);
       parts.push({ top, tall, png: await shoot('png', { y: top, width, height: tall }, s, {}) });
     }
+    const joining = Date.now();
     const sheet = await page.browser().newPage();
     try {
       return await sheet.evaluate(async (parts, w, h, k, q) => {
@@ -308,6 +487,7 @@ export default async function ({ page, context }) {
       }, parts, Math.round(width * k), Math.round(height * k), k, context.jpegQuality);
     } finally {
       await sheet.close().catch(() => {});
+      timings.join = Date.now() - joining;
     }
   };
   let stitchError = null;
@@ -324,62 +504,47 @@ export default async function ({ page, context }) {
     }
     return single(s);
   };
-  const tallest = context.fullPage ? Math.max(context.maxHeight, context.stitchHeight || 0) : context.maxHeight;
-  let scale = Math.min(1, Math.sqrt(context.maxPixels / pixels(1)), tallest / (height * dpr), context.maxWidth / (width * dpr));
-  let shot = await encode(scale);
-  scale = shot.scale;
-  while (shot.image.length * 0.75 > context.maxBytes && scale > 0.25) {
-    shot = await encode(scale * 0.85);
-    scale = shot.scale;
+
+  // The sharp shot, in the time that is left. The floor shot says how fast
+  // this page draws; a sharp shot that wouldn't fit is scaled down until it
+  // does, and one that would be no sharper than the floor isn't taken. If
+  // it still isn't back in time, or fails, the floor shot is the picture:
+  // a softer capture, never a missing one.
+  let shot = null;
+  let degraded = null;
+  if (context.lean) {
+    degraded = 'retry';
+  } else {
+    const perPixel = floorMs / Math.max(1, width * height * k * k);
+    const needs = (s) => perPixel * pixels(s) * (height * dpr * s > context.maxHeight + 0.5 ? 2 : 1.5) + 1500;
+    const spare = remaining() - 1500;
+    if (needs(scale) > spare) {
+      scale = Math.min(scale, Math.sqrt(Math.max(0, spare - 1500) / (perPixel * pixels(1) * 2)));
+      degraded = 'time';
+    }
+    if (degraded !== 'time' || scale * dpr > k * 1.15) {
+      const sharp = (async () => {
+        let best = await encode(scale);
+        while (best.image.length * 0.75 > context.maxBytes && best.scale > 0.25) {
+          best = await encode(best.scale * 0.85);
+        }
+        return best;
+      })();
+      try {
+        shot = await within(sharp, remaining() - 500) || null;
+        degraded = shot ? degraded : 'time';
+      } catch (e) {
+        degraded = 'error';
+      }
+      sharp.catch(() => {});
+    }
   }
+  if (!shot) {
+    shot = { image: floorImage, format: 'jpeg', scale: floorScale };
+  }
+  scale = shot.scale;
   const image = shot.image;
   timed('main');
-  const shootStarted = Date.now();
-
-  // The rail thumbnail: the top of the page, already small, so the app
-  // never decodes a tall capture to make one.
-  const thumb = context.thumbWidth > 0
-    ? await shoot('jpeg', { width, height: Math.min(height, Math.ceil(width * 1.25)) }, Math.min(1, context.thumbWidth / (width * dpr)), { quality: 75 })
-    : null;
-  timed('thumb');
-
-  // The vision copy: the top of the page at no more than 1x, small enough
-  // that a vision model reads it as sent. Regions found on it map back to
-  // the full shot through crop, the share of the shot's height it covers.
-  let vision = null;
-  if (context.visionEdge > 0) {
-    const visionHeight = Math.min(height, Math.max(context.viewport.height, context.visionEdge));
-    const fit = Math.min(1, context.visionEdge / Math.max(width, visionHeight), Math.sqrt(context.visionPixels / (width * visionHeight)));
-    vision = {
-      image: await shoot('jpeg', { width, height: visionHeight }, fit / dpr, { quality: 80 }),
-      crop: visionHeight / height,
-    };
-    timed('vision');
-  }
-
-  // Crop slices: the whole page top to bottom at no more than 1x, in pieces
-  // PHP can decode, so a crop for a mark far down a long page has a source.
-  // Only needed when the main shot is too big to decode itself.
-  const slices = [];
-  if (context.slicePixels > 0 && pixels(scale) > context.slicePixels) {
-    const sliceHeight = Math.max(
-      Math.min(Math.max(Math.floor(context.slicePixels / width), 1600), 4000),
-      Math.ceil(height / context.maxSlices),
-    );
-    const fit = Math.min(1, Math.sqrt(context.slicePixels / (width * sliceHeight)));
-    for (let top = 0; top < height && slices.length < context.maxSlices; top += sliceHeight) {
-      if (Date.now() - shootStarted > context.shootMs - 1500) {
-        break;
-      }
-      const sliceTall = Math.min(sliceHeight, height - top);
-      slices.push({
-        image: await shoot('jpeg', { y: top, width, height: sliceTall }, fit / dpr, { quality: 82 }),
-        top,
-        height: sliceTall,
-      });
-    }
-    timed('slices');
-  }
 
   // The settle's own phases, inside 'settle' and 'again' above.
   for (const [key, ms] of Object.entries(state.timings)) {
@@ -391,6 +556,7 @@ export default async function ({ page, context }) {
       image,
       format: shot.format,
       stitchError,
+      degraded,
       css: { width, height },
       thumb,
       vision,
@@ -403,8 +569,8 @@ export default async function ({ page, context }) {
       loaded: state.loaded,
       incomplete: state.incomplete,
       quality: state.quality,
-      httpStatus: navigation?.status() ?? null,
-      browser: await page.browser().version().catch(() => null),
+      httpStatus,
+      browser: await within(page.browser().version().catch(() => null), 1000) || null,
       timings,
       layout: seen || null,
       viewportFixes,
@@ -464,6 +630,7 @@ JS;
         ToolProgress::report('Capturing '.ToolProgress::viewports(array_keys($requests)), 'shoot');
         $replies = $this->sendAll($requests);
         $shots = [];
+        $missed = [];
 
         // One reply at a time, each dropped once decoded: three tall pages'
         // worth of base64 never sits in memory beside its decoded copy.
@@ -475,14 +642,87 @@ JS;
                     throw ValidationException::withMessages(['capture' => $this->unreachableMessage($label)]);
                 }
 
-                $shots[] = $this->functionShot($reply['response'], $viewport, $requests[$label]['dpr'], $baseMeta, $reply['ms']);
+                $shots[$label] = $this->functionShot($reply['response'], $viewport, $requests[$label]['dpr'], $baseMeta, $reply['ms']);
             } catch (ValidationException $e) {
-                $shots[] = CaptureQuality::failedShot($baseMeta + CaptureProfile::meta($viewport, 'function'), $e->validator->errors()->first('capture'));
+                $missed[$label] = ['viewport' => $viewport, 'reason' => $e->validator->errors()->first('capture')];
             }
             unset($replies[$label]);
         }
 
-        return CaptureQuality::requireSuccessfulShot($shots);
+        if ($missed !== []) {
+            $shots += $this->captureAgain($endpoint, $url, $missed, $baseMeta, $fullPage);
+        }
+
+        return CaptureQuality::requireSuccessfulShot(array_map(fn (array $viewport) => $shots[$viewport['label']], $viewports));
+    }
+
+    /**
+     * A size whose session came back with no picture (cut off, crashed, the
+     * host busy) is tried again rather than left out. First a lighter
+     * /function session: no scroll sweep, 1x, the shortest waits. Then
+     * /screenshot, the host's own simplest path. Only a size all three turn
+     * down is marked failed, with the first reason.
+     *
+     * @param  array<string, array{viewport: array<string, mixed>, reason: string}>  $missed  keyed by viewport label
+     * @param  array<string, mixed>  $baseMeta
+     * @return array<string, array<string, mixed>> shots keyed by viewport label
+     */
+    protected function captureAgain(string $endpoint, string $url, array $missed, array $baseMeta, bool $fullPage): array
+    {
+        $shots = [];
+        $requests = [];
+
+        foreach ($missed as $label => $miss) {
+            Log::warning('Hosted capture: no picture from /function, trying a lighter session', ['label' => $label, 'url' => $url, 'reason' => $miss['reason']]);
+            $requests[$label] = $this->functionRequest($endpoint, $url, $miss['viewport'], $fullPage, sweep: false, withHtml: true, lean: true);
+        }
+
+        ToolProgress::report('Capturing '.ToolProgress::viewports(array_keys($requests)).' again', 'shoot');
+        $replies = $this->sendAll($requests);
+
+        foreach ($requests as $label => $request) {
+            $reply = $replies[$label];
+            try {
+                if ($reply['response'] !== null) {
+                    $shots[$label] = $this->functionShot($reply['response'], $missed[$label]['viewport'], $request['dpr'], $baseMeta, $reply['ms']);
+                    $shots[$label]['meta']['degraded'] = 'retry';
+                    unset($missed[$label]);
+                }
+            } catch (ValidationException|FunctionUnavailable) {
+                // Still nothing: /screenshot gets the last word below.
+            }
+            unset($replies[$label]);
+        }
+
+        if ($missed === []) {
+            return $shots;
+        }
+
+        try {
+            $last = $this->captureViaScreenshot(
+                ['url' => $url],
+                array_column($missed, 'viewport'),
+                $baseMeta,
+                fullPage: $fullPage,
+                sweep: false,
+                hideConsent: reset($missed)['viewport']['settings']['hide_consent'] ?? true,
+            );
+        } catch (ValidationException) {
+            $last = [];
+        }
+
+        foreach (array_keys($missed) as $index => $label) {
+            $shot = $last[$index] ?? null;
+
+            if ($shot !== null && $shot['meta']['origin'] !== 'capture_failed') {
+                $shot['meta']['degraded'] = 'retry';
+                $shots[$label] = $shot;
+            } else {
+                $shots[$label] = CaptureQuality::failedShot($baseMeta + CaptureProfile::meta($missed[$label]['viewport'], 'function'), $missed[$label]['reason']);
+            }
+        }
+
+        return $shots;
     }
 
     /**
@@ -596,11 +836,12 @@ JS;
      * @param  array{width: int, height: int, label: string, dpr: int|null, mobile: bool, device?: string}  $viewport
      * @return array{endpoint: string, payload: array<string, mixed>, timeout: int, dpr: int}
      */
-    protected function functionRequest(string $endpoint, string $url, array $viewport, bool $fullPage, bool $sweep, bool $withHtml): array
+    protected function functionRequest(string $endpoint, string $url, array $viewport, bool $fullPage, bool $sweep, bool $withHtml, bool $lean = false): array
     {
         $collect = (bool) config('revisemy.capture.collect_elements', true);
-        $budget = $this->functionBudget($sweep, $collect);
-        $dpr = $viewport['dpr'] ?? $this->urlDeviceScaleFactor();
+        $sweep = $sweep && ! $lean;
+        $budget = $this->functionBudget($sweep, $collect, $lean);
+        $dpr = $lean ? 1 : ($viewport['dpr'] ?? $this->urlDeviceScaleFactor());
 
         $context = [
             'url' => $url,
@@ -612,10 +853,14 @@ JS;
                 'hasTouch' => $viewport['mobile'],
             ],
             'userAgent' => $viewport['user_agent'],
-            'waitUntil' => $this->gotoOptions()['waitUntil'],
+            // The second try stops waiting at load: it is after a picture.
+            'waitUntil' => $lean ? 'load' : $this->gotoOptions()['waitUntil'],
             'timeout' => $this->gotoOptions()['timeout'],
+            'navQuietMs' => $lean ? self::LEAN_NAV_QUIET_MS : self::NAV_QUIET_MS,
             'waitMs' => $this->waitMs(),
+            'lean' => $lean,
             'listen' => CaptureSettleScript::errorListener(),
+            'gate' => CaptureSettleScript::frameGate(),
             'settle' => CaptureSettleScript::functionBody(
                 sweep: $sweep,
                 hideConsent: $viewport['settings']['hide_consent'],
@@ -628,6 +873,10 @@ JS;
             'sessionMs' => $budget['sessionMs'],
             // Kept back from stopAt for the shots and the reply.
             'reserveMs' => $budget['shootMs'] + CaptureSettleScript::OUTER_HEADROOM_MS,
+            // The reply is on its way this long before the session is cut off.
+            'headroomMs' => CaptureSettleScript::OUTER_HEADROOM_MS,
+            'floorPixels' => self::FLOOR_PIXELS,
+            'floorQuality' => self::FLOOR_JPEG_QUALITY,
             'idleMs' => $budget['idleMs'],
             'againMs' => CaptureSettleScript::againBudgetMs($collect),
             'shootMs' => $budget['shootMs'],
@@ -729,6 +978,9 @@ JS;
             ] + CaptureQuality::browserMeta($data)
               + ['incomplete_images' => (int) ($data['incomplete'] ?? 0)]
               + (is_string($data['stitchError'] ?? null) ? ['stitch_error' => mb_substr($data['stitchError'], 0, 200)] : [])
+              // Why the pixels are the floor shot's, or softer than asked for:
+              // 'time', 'error', or 'retry' on a lighter second try.
+              + (in_array($data['degraded'] ?? null, ['time', 'error', 'retry'], true) ? ['degraded' => $data['degraded']] : [])
               + ($timings !== [] ? ['timings' => $timings] : [])
               + (is_array($data['elements'] ?? null) ? ['elements_source' => 'same_load'] : [])
               + (is_numeric($data['css']['width'] ?? null) && $cssHeight > 0
@@ -782,7 +1034,7 @@ JS;
      *
      * @return array{sweepMs: int, loadMs: int, idleMs: int, shootMs: int, sessionMs: int, httpTimeout: int}
      */
-    public function functionBudget(bool $sweep, bool $collect): array
+    public function functionBudget(bool $sweep, bool $collect, bool $lean = false): array
     {
         $budget = [
             'sweepMs' => $sweep ? CaptureSettleScript::timeoutMs() : 0,
@@ -790,6 +1042,13 @@ JS;
             'idleMs' => min(self::IDLE_BUDGET_MS, CaptureSettleScript::loadTimeoutMs()),
             'shootMs' => self::SHOOT_BUDGET_MS,
         ];
+
+        // The lighter second try starts from the least each wait can be.
+        if ($lean) {
+            foreach (self::BUDGET_FLOORS as $key => $floor) {
+                $budget[$key] = min($budget[$key], $floor);
+            }
+        }
 
         // Navigation, settle, network idle, a second settle, then the shots.
         $needed = fn (): int => $this->gotoOptions()['timeout'] + $this->waitMs()
@@ -939,9 +1198,14 @@ JS;
             }
         })
             ->concurrency(max(1, (int) config('revisemy.capture.concurrency', 3)))
-            ->progress(function (Batch $batch, string $label) use ($landed): void {
+            ->progress(function (Batch $batch, string $label, mixed $response = null) use ($landed): void {
                 $landed($label);
-                ToolProgress::report('Captured '.ToolProgress::viewport($label), 'shot:'.$label);
+
+                // A reply that isn't a picture (cut off, turned away) is
+                // tried again, so it isn't captured yet.
+                if (! $response instanceof Response || $response->successful()) {
+                    ToolProgress::report('Captured '.ToolProgress::viewport($label), 'shot:'.$label);
+                }
             })
             ->catch(fn (Batch $batch, string $label) => $landed($label))
             ->send();

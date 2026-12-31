@@ -75,6 +75,9 @@ final class CaptureQuality
         if (($meta['http_status'] ?? 0) >= 400) {
             $issues[] = 'The page returned HTTP '.$meta['http_status'].'.';
         }
+        if (($meta['degraded'] ?? null) === 'retry') {
+            $issues[] = 'The first try at this size failed, so this is a lighter capture that did not scroll the page first.';
+        }
         if (($meta['sweep_complete'] ?? null) === false) {
             $issues[] = 'The scroll sweep ran out of time.';
         }
