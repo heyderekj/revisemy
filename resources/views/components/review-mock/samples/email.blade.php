@@ -3,7 +3,7 @@
 <div class="@container relative aspect-[16/10] w-full overflow-hidden bg-well text-zinc-900">
     {{-- Envelope --}}
     <div class="absolute inset-x-[6%] top-[5%] flex items-center gap-[1.4cqw] rounded-[1cqw] bg-raised px-[2cqw] py-[1.2cqw]">
-        <span class="flex size-[3.4cqw] shrink-0 items-center justify-center rounded-full bg-attention text-[1.4cqw] font-semibold text-attention-ink">F</span>
+        <span class="flex size-[3.4cqw] shrink-0 items-center justify-center rounded-full bg-attention text-[1.4cqw] font-semibold text-ink">F</span>
         <div class="min-w-0 text-[1.3cqw] leading-snug">
             <p><span class="font-semibold">Fieldnote Coffee</span> <span class="text-zinc-400">· 7:02 AM</span></p>
             <p class="truncate"><span class="font-medium">October beans are here</span> <span class="text-zinc-500">— October beans are here. Read more inside.</span></p>

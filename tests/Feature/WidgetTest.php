@@ -194,6 +194,16 @@ class WidgetTest extends TestCase
         $this->assertSame(0, Widget::query()->count());
     }
 
+    public function test_the_page_can_be_found(): void
+    {
+        $this->get('/widget')->assertOk()->assertHeaderMissing('X-Robots-Tag')->assertDontSee('noindex', false);
+        $this->get('/sitemap.xml')->assertSee('/widget</loc>', false);
+        $this->get('/widget.md')->assertOk()->assertSee('Only with a link');
+        $this->get('/docs')->assertSee('href="/widget"', false);
+        $this->get('/')->assertSee('href="/widget"', false);
+        $this->get('/privacy')->assertSee('Feedback widget');
+    }
+
     public function test_a_site_may_use_the_widgets_font(): void
     {
         $this->get('/widget/figtree-600.woff2')->assertOk()->assertHeader('Access-Control-Allow-Origin', '*')->assertHeader('Content-Type', 'font/woff2');

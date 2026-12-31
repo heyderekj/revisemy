@@ -35,6 +35,7 @@ final class DocsNav
                 $guide('second-opinion'),
                 $guide('live-page-review'),
                 $guide('pdf-markup', 'PDFs'),
+                ['href' => '/widget', 'label' => 'Feedback on your site'],
             ],
             'For agencies' => [
                 $guide('teams', 'Invite your team'),

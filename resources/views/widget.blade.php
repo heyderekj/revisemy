@@ -5,8 +5,6 @@
 <x-layouts.app
     title="Feedback widget — ReviseMy"
     description="Put a feedback button on your site. People draw on the page to show what they like and what they don’t."
-    robots="noindex, nofollow"
-    schema="none"
 >
     <x-site-shell :cta="false">
         <x-home-section first>
