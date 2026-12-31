@@ -21,11 +21,15 @@ const DEMO = 'demo';
 const SVG = 'http://www.w3.org/2000/svg';
 
 const ICONS = {
-    pen: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     undo: '<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
 };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+// ReviseMy's mark, traced from the app icon: a note, and the line it's drawing.
+const GLYPH = '<path fill-rule="evenodd" d="M45 88.3 179.2 54.7 205.5 159.7 172 168.3 144 198.8 104.7 185.3 71.3 193.5ZM73.8 105.5 88.7 164.8 106 160.3 137 171.3 159.3 147.2 176.7 142.8 162 83.7Z"/><path class="bar" d="M144 198.8h112v20H144z"/>';
+const glyph = '<svg class="glyph" viewBox="43 52 213 169" aria-hidden="true">' + GLYPH + '</svg>';
+const tile = '<svg class="tile" viewBox="0 0 256 256" aria-hidden="true">' + GLYPH + '</svg>';
 
 // What each pen draws.
 const SQUIGGLE = '<svg class="squiggle" viewBox="0 0 100 28" aria-hidden="true"><path d="M5 20C14 10 23 4 29 6c8 3-4 15 4 17 10 3 19-17 29-15 8 2-2 13 6 15 9 2 18-6 27-12"/></svg>';
@@ -56,10 +60,11 @@ function start() {
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `
         <div class="widget">
-            <button type="button" class="pill" aria-expanded="false">${icon('pen')}Feedback</button>
+            <button type="button" class="pill btn-lit" aria-expanded="false">${glyph}Feedback</button>
             <div class="sheet" hidden aria-hidden="true"><svg></svg></div>
             <form class="card" role="dialog" aria-label="Feedback" hidden>
                 <div class="head">
+                    ${tile}
                     <h2 tabindex="-1" aria-live="polite">Feedback</h2>
                     <button type="button" class="round undo" aria-label="Undo line" title="Undo line" hidden>${icon('undo')}</button>
                     <button type="button" class="round close" aria-label="Close" title="Close">${icon('close')}</button>
@@ -67,20 +72,20 @@ function start() {
                 <p class="done" hidden></p>
                 <div class="ask">
                     <div class="feelings">
-                        <button type="button" data-feeling="like" aria-pressed="false">${SQUIGGLE}Like</button>
-                        <button type="button" data-feeling="dislike" aria-pressed="false">${SQUIGGLE}Don’t like</button>
+                        <button type="button" class="btn-quiet" data-feeling="like" aria-pressed="false">${SQUIGGLE}Like</button>
+                        <button type="button" class="btn-quiet" data-feeling="dislike" aria-pressed="false">${SQUIGGLE}Don’t like</button>
                     </div>
                     <textarea rows="3" maxlength="2000" placeholder="What works? What would you change?" aria-label="Your note"></textarea>
                     <input type="text" maxlength="40" autocomplete="name" placeholder="Name (optional)" aria-label="Name (optional)">
-                    <p class="kept">Sends a picture of what’s on your screen. <a href="${base}/privacy" target="_blank" rel="noopener">Privacy</a></p>
+                    <p class="kept">ReviseMy sends a picture of what’s on your screen. <a href="${base}/privacy" target="_blank" rel="noopener">Privacy</a></p>
                     <p class="problem" role="alert" hidden></p>
-                    <button type="submit" class="send">Send</button>
+                    <button type="submit" class="send btn-lit">Send</button>
                 </div>
             </form>
         </div>`;
 
     // The tokens are written for a page. Here the page is the shadow host.
-    const styles = css.replace(/:root\b/g, ':host').replace(/\.dark(?=\s*\{)/g, ':host(.dark)');
+    const styles = css.replace(/:root\b/g, ':host').replace(/\.dark(?=[\s{])/g, ':host(.dark)');
     try {
         const sheet = new CSSStyleSheet();
         sheet.replaceSync(styles);
@@ -88,6 +93,17 @@ function start() {
     } catch {
         root.prepend(Object.assign(document.createElement('style'), { textContent: styles }));
     }
+
+    // A shadow root can't bring its own font, so the page is lent it under a
+    // name no site uses. One that won't allow it gets the system's.
+    const lend = (weight) => {
+        try {
+            const face = new FontFace('ReviseMy Figtree', `url(${base}/widget/figtree-${weight}.woff2)`, { weight: String(weight), display: 'swap' });
+            document.fonts.add(face);
+            face.load().catch(() => document.fonts.delete(face));
+        } catch { /* no FontFace */ }
+    };
+    lend(600);
 
     const night = matchMedia('(prefers-color-scheme: dark)');
     const dress = () => host.classList.toggle('dark', night.matches);
@@ -131,6 +147,7 @@ function start() {
     // Loaded when it's first opened. A page that won't let it load, or one
     // the browser can't draw, is said so when someone sends.
     let tools = null;
+    let lent = false;
     const load = () => tools ??= new Promise((resolve, reject) => {
         const tag = document.createElement('script');
         tag.src = `${base}/widget/picture.js`;
@@ -170,6 +187,7 @@ function start() {
 
     const open = () => {
         clearTimeout(closing);
+        lent = lent || lend(400) || true;
         release();
         [strokes, line, pen, busy] = [[], null, null, false];
         lines.replaceChildren();
@@ -179,6 +197,7 @@ function start() {
         say();
         refresh();
         card.hidden = false;
+        widget.classList.remove('sent');
         widget.classList.add('open');
         pill.setAttribute('aria-expanded', 'true');
         // On a phone this would bring the keyboard up over the page.
@@ -336,6 +355,7 @@ function start() {
             release();
             ask.hidden = true;
             done.hidden = false;
+            widget.classList.add('sent');
             title.textContent = 'Thank you';
             done.textContent = key === DEMO ? 'That’s the whole thing. This one wasn’t sent.' : 'Your feedback was sent.';
             title.focus({ preventScroll: true });

@@ -115,6 +115,7 @@ Route::middleware('noindex')->group(function () {
 });
 Route::get('/widget.js', [WidgetController::class, 'script'])->withoutMiddleware('web')->name('widget.script');
 Route::get('/widget/picture.js', [WidgetController::class, 'picture'])->withoutMiddleware('web')->name('widget.picture');
+Route::get('/widget/figtree-{weight}.woff2', [WidgetController::class, 'font'])->withoutMiddleware('web')->whereIn('weight', ['400', '600'])->name('widget.font');
 
 Route::get('/upgrade', [BillingController::class, 'upgrade'])->name('billing.upgrade');
 

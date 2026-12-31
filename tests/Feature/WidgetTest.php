@@ -194,6 +194,12 @@ class WidgetTest extends TestCase
         $this->assertSame(0, Widget::query()->count());
     }
 
+    public function test_a_site_may_use_the_widgets_font(): void
+    {
+        $this->get('/widget/figtree-600.woff2')->assertOk()->assertHeader('Access-Control-Allow-Origin', '*')->assertHeader('Content-Type', 'font/woff2');
+        $this->get('/widget/figtree-123.woff2')->assertNotFound();
+    }
+
     public function test_the_scripts_are_for_any_page_and_keep_their_names_to_themselves(): void
     {
         foreach (['/widget.js', '/widget/picture.js'] as $path) {

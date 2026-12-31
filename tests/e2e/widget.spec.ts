@@ -86,6 +86,7 @@ test('someone circles part of a site and it lands in the reviews', async ({ page
     await page.getByRole('button', { name: 'As Must fix' }).click();
     await page.getByRole('tab', { name: /My marks/ }).click();
     await page.locator('li[id^=fb-mark]', { hasText: 'The button gets lost here.' }).click();
+    await page.locator('[data-mark-details] summary:visible').click();
     await expect(page.getByText('Buy now').first()).toBeVisible();
 });
 

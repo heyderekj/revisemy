@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Vite;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Getting a feedback widget for a site, and the two scripts it runs there.
@@ -79,6 +80,17 @@ class WidgetController extends Controller
             Vite::content('resources/js/widget-picture.js')
             .";window.__reviseMyWidget.elements=()=>\n".CaptureSettleScript::collector().';',
         );
+    }
+
+    /** ReviseMy's type, for the widget: a browser wants leave to use it on another site. */
+    public function font(string $weight): BinaryFileResponse
+    {
+        return response()->file(public_path("fonts/figtree-latin-{$weight}.woff2"), [
+            'Content-Type' => 'font/woff2',
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+            'Access-Control-Allow-Origin' => '*',
+            'Cross-Origin-Resource-Policy' => 'cross-origin',
+        ]);
     }
 
     /**
