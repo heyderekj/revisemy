@@ -455,7 +455,7 @@ return [
             'loop_steps' => [
                 ['text' => 'Open a review and click a spot or drag around an area. When the capture includes an element map, you can select the whole button, heading, or card.'],
                 ['text' => 'Pick a tool for anything a click can’t say: one note on several parts, move or resize a part, put it inside another, match one to another, draw, or mark the whole page. Drag across words to mark just those.'],
-                ['text' => 'Press an ask like Remove it, Bigger or Smaller, or type a note. Add a picture when you have an example in mind.'],
+                ['text' => 'Press Ask for… to say Remove, Move, or a different size without typing, or write a note. You can also save it with neither. Add a picture when you have an example in mind.'],
                 ['text' => 'Use Inspect to see captured values like font size, colour, and padding. Attach the relevant value to your mark or reply.'],
                 ['text' => 'Ask for changes. Your agent gets your note and, when available, the element’s selector, text, and styles.'],
             ],

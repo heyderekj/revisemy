@@ -11,7 +11,7 @@ test('what the agent resolved waits on the board until a person verifies it', as
     const box = (await shot.boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
-    await note.getByPlaceholder(/Be specific/).fill('Button label is vague.');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Button label is vague.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
     await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Send to agent' }).click();
@@ -44,8 +44,8 @@ test('a mark moves on the board without dragging', async ({ page }) => {
     const box = (await page.getByRole('img', { name: 'Screenshot 1' }).boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.3);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
-    await note.getByPlaceholder(/Be specific/).fill('Logo is blurry.');
-    await note.getByPlaceholder(/Be specific/).press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Logo is blurry.');
+    await note.getByRole('textbox', { name: 'Mark note' }).press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
     await expect(note).toBeHidden();
     await page.locator('[data-drawer-handoff]').getByRole('button', { name: 'Send to agent' }).click();
     await page.getByRole('button', { name: 'Send now' }).click();

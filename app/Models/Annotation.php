@@ -149,6 +149,20 @@ class Annotation extends Model
     }
 
     /**
+     * What a mark says when the person saved it with no note: only what its
+     * kind already tells, so the agent asks or looks instead of guessing.
+     */
+    public static function wordless(string $severity): string
+    {
+        return match ($severity) {
+            self::SEVERITY_NIT => 'This could be better.',
+            self::SEVERITY_QUESTION => 'I have a question about this.',
+            self::SEVERITY_KEEP => 'Keep this as it is.',
+            default => 'This needs work.',
+        };
+    }
+
+    /**
      * Labels for display, including legacy tweak categories.
      *
      * @return array<string, string>
