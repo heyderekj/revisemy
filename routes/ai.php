@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AnswerOlderHosts;
 use App\Http\Middleware\AuthenticateMcp;
 use App\Http\Middleware\RecordAssistantCall;
 use App\Http\Middleware\StreamMcpResponse;
@@ -8,13 +9,18 @@ use App\Support\OAuthMetadata;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
+use Laravel\Mcp\Server\Middleware\ValidateOrigin;
 
 /*
  * Two ways in, one door. A try token pasted as a Bearer header (Sanctum), or
  * an assistant that connected by signing in (Passport) — the way Claude,
  * ChatGPT and Grok add a custom connector from just a URL.
  */
-$mcpMiddleware = [AuthenticateMcp::class, StreamMcpResponse::class, 'throttle:120,1', RecordAssistantCall::class];
+$mcpMiddleware = [AuthenticateMcp::class, 'throttle:120,1', RecordAssistantCall::class];
+
+// These two have the last word on every answer, including the ones the
+// package's own header checks give, so they wrap the route from outside.
+$mcpAnswers = [StreamMcpResponse::class, AnswerOlderHosts::class];
 
 // A host that opens the URL before it POSTs treats an HTML error page as a
 // broken connector, so GET and DELETE answer in JSON.
@@ -29,9 +35,15 @@ $mcp405 = fn () => response()->json([
 foreach (OAuthMetadata::MCP_PATHS as $path) {
     // AuthenticateMcp writes the 401 challenge itself (with scope and
     // invalid_token); the package's own header would overwrite it.
-    Mcp::web('/'.$path, ReviseMyServer::class)
+    //
+    // ValidateOrigin turns away every browser origin but our own. It protects
+    // servers that trust whoever can reach them. This one trusts only the
+    // bearer token, never a cookie, so any origin may call (config/cors.php).
+    // `mcp.allowed_origins` can't say that: it always refuses `null` and the
+    // desktop editors' own schemes.
+    Route::middleware($mcpAnswers)->group(fn () => Mcp::web('/'.$path, ReviseMyServer::class)
         ->middleware($mcpMiddleware)
-        ->withoutMiddleware(AddWwwAuthenticateHeader::class);
+        ->withoutMiddleware([AddWwwAuthenticateHeader::class, ValidateOrigin::class]));
 
     // Registered after Mcp::web(), which adds its own empty text/html 405 for
     // GET and DELETE. The route registered last is the one that answers.
