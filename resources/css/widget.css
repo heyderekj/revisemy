@@ -49,6 +49,16 @@ button:disabled {
     outline-offset: 2px;
 }
 
+svg.squiggle {
+    width: 50px;
+    height: 14px;
+    overflow: visible;
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 svg.icon {
     width: 18px;
     height: 18px;
@@ -103,7 +113,21 @@ svg.icon {
     z-index: 2147483646;
     cursor: crosshair;
     touch-action: none;
-    box-shadow: inset 0 0 0 3px var(--key);
+    box-shadow: inset 0 0 0 3px var(--pen);
+}
+
+[data-pen='like'],
+[data-feeling='like'],
+.sheet .like {
+    --pen: var(--done);
+    --pen-soft: var(--done-soft);
+}
+
+[data-pen='dislike'],
+[data-feeling='dislike'],
+.sheet .dislike {
+    --pen: var(--problem);
+    --pen-soft: var(--problem-soft);
 }
 
 .sheet svg {
@@ -118,16 +142,16 @@ svg.icon {
     stroke-linejoin: round;
 }
 
-/* Yellow on a white page needs an edge, as the review's own drawings have. */
+/* A light edge keeps a line readable on a page of its own colour. */
 .sheet .edge {
-    stroke: var(--key-ink);
-    stroke-width: 7;
-    opacity: 0.55;
+    stroke: white;
+    stroke-width: 9;
+    opacity: 0.85;
 }
 
 .sheet .ink {
-    stroke: var(--key);
-    stroke-width: 4;
+    stroke: var(--pen);
+    stroke-width: 5;
 }
 
 .card {
@@ -135,6 +159,8 @@ svg.icon {
     max-width: calc(100vw - 32px);
     padding: 16px;
     border-radius: 20px;
+    /* Clear of the button, which closes it again. */
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 56px);
     background: var(--raised);
     box-shadow: 0 0 0 1px var(--border), 0 12px 40px rgb(0 0 0 / 0.2);
     animation: rise 160ms cubic-bezier(0.23, 1, 0.32, 1);
@@ -160,6 +186,17 @@ svg.icon {
     }
 }
 
+/* On a phone the page needs the room more than the button does. */
+@media (max-width: 480px) {
+    .card {
+        bottom: max(16px, env(safe-area-inset-bottom));
+    }
+
+    .open .pill {
+        display: none;
+    }
+}
+
 /* Out of the way while a line goes under it. */
 .drawing .card {
     opacity: 0.25;
@@ -168,56 +205,71 @@ svg.icon {
 
 .head {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
+    align-items: center;
+    gap: 4px;
 }
 
 h2 {
+    flex: 1;
     font-size: 16px;
     line-height: 22px;
     font-weight: 600;
+    outline: none;
 }
 
-.hint {
+.done {
     margin-top: 2px;
-    font-size: 13px;
-    line-height: 18px;
+    font-size: 14px;
     color: var(--muted-foreground);
 }
 
-.close {
+.round {
     display: grid;
     place-items: center;
     width: 32px;
     height: 32px;
-    margin: -6px -6px 0 0;
+    padding: 0;
     border-radius: 999px;
     background: transparent;
     color: var(--muted-foreground);
 }
 
-.close:hover {
+.close {
+    margin-right: -7px;
+}
+
+.round:hover {
     background: var(--chip);
+    color: var(--foreground);
+}
+
+.ask {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
 }
 
 .feelings {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    margin-top: 14px;
 }
 
 .feelings button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    justify-items: center;
+    align-content: center;
     gap: 8px;
-    height: 48px;
+    height: 68px;
     border-radius: 14px;
     background: var(--well);
+    font-size: 15px;
     font-weight: 600;
-    transition: background-color 120ms;
+    transition: background-color 120ms, box-shadow 120ms;
+}
+
+.feelings svg {
+    stroke: var(--pen);
 }
 
 .feelings button:hover {
@@ -226,14 +278,8 @@ h2 {
 
 .feelings [aria-pressed='true'],
 .feelings [aria-pressed='true']:hover {
-    background: var(--foreground);
-    color: var(--background);
-}
-
-.more {
-    display: grid;
-    gap: 8px;
-    margin-top: 8px;
+    background: var(--pen-soft);
+    box-shadow: inset 0 0 0 2px var(--pen);
 }
 
 /* 16px, or a phone zooms the page in when it's tapped. */
@@ -254,46 +300,37 @@ textarea {
     opacity: 1;
 }
 
-.foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 12px;
+.kept {
+    padding: 2px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted-foreground);
+}
+
+.kept a {
+    color: inherit;
+    text-underline-offset: 2px;
 }
 
 .send {
-    height: 40px;
-    margin-left: auto;
-    padding: 0 20px;
+    height: 42px;
     border-radius: 999px;
     background: var(--key);
     color: var(--key-ink);
     font-weight: 600;
+    transition: background-color 120ms, opacity 120ms;
+}
+
+.send:disabled {
+    opacity: 0.45;
 }
 
 .send:not(:disabled):hover {
     background: var(--key-hover);
 }
 
-.undo {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 40px;
-    padding: 0 12px 0 8px;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--muted-foreground);
-    font-weight: 500;
-}
-
-.undo:hover {
-    background: var(--chip);
-}
-
 .problem {
-    margin-top: 10px;
+    padding: 0 2px;
     font-size: 13px;
     line-height: 18px;
     color: var(--problem-ink);

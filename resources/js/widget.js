@@ -5,9 +5,9 @@ import css from '../css/widget.css?inline';
  *
  *   <script src="https://revisemy.com/widget.js" data-key="w_…" async></script>
  *
- * Open it, circle something on the page, say Like or Don't like, send. It
- * goes to the owner's reviews with a picture of what was on the screen
- * (App\Services\WidgetInbox).
+ * Like is a green pen and Don't like a red one. Pick either or both, draw on
+ * the page, send. It goes to the owner's reviews with a picture of what was
+ * on the screen (App\Services\WidgetInbox).
  *
  * data-show="link" keeps it hidden until the address ends in ?feedback, then
  * shows it for the rest of that visit. data-side="left" moves it over.
@@ -22,12 +22,13 @@ const SVG = 'http://www.w3.org/2000/svg';
 
 const ICONS = {
     pen: '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/>',
-    like: '<path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3zm0 0l4-7a2.5 2.5 0 0 1 2.5 2.9L13 9h6a2 2 0 0 1 2 2.3l-1.2 8A2 2 0 0 1 17.8 21H7"/>',
-    dislike: '<path d="M17 14V3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3zm0 0l-4 7a2.5 2.5 0 0 1-2.5-2.9L11 15H5a2 2 0 0 1-2-2.3l1.2-8A2 2 0 0 1 6.2 3H17"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     undo: '<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
 };
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+// What each pen draws.
+const SQUIGGLE = '<svg class="squiggle" viewBox="0 0 100 28" aria-hidden="true"><path d="M5 20C14 10 23 4 29 6c8 3-4 15 4 17 10 3 19-17 29-15 8 2-2 13 6 15 9 2 18-6 27-12"/></svg>';
 
 const remember = {
     get: (store, name) => { try { return window[store].getItem(name); } catch { return null; } },
@@ -55,30 +56,25 @@ function start() {
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `
         <div class="widget">
-            <button type="button" class="pill">${icon('pen')}Feedback</button>
+            <button type="button" class="pill" aria-expanded="false">${icon('pen')}Feedback</button>
             <div class="sheet" hidden aria-hidden="true"><svg></svg></div>
             <form class="card" role="dialog" aria-label="Feedback" hidden>
                 <div class="head">
-                    <div>
-                        <h2 tabindex="-1">What do you think?</h2>
-                        <p class="hint">Circle what you mean on the page.</p>
-                    </div>
-                    <button type="button" class="close" aria-label="Close">${icon('close')}</button>
+                    <h2 tabindex="-1" aria-live="polite">Feedback</h2>
+                    <button type="button" class="round undo" aria-label="Undo line" title="Undo line" hidden>${icon('undo')}</button>
+                    <button type="button" class="round close" aria-label="Close" title="Close">${icon('close')}</button>
                 </div>
+                <p class="done" hidden></p>
                 <div class="ask">
                     <div class="feelings">
-                        <button type="button" data-feeling="like" aria-pressed="false">${icon('like')}Like</button>
-                        <button type="button" data-feeling="dislike" aria-pressed="false">${icon('dislike')}Don’t like</button>
+                        <button type="button" data-feeling="like" aria-pressed="false">${SQUIGGLE}Like</button>
+                        <button type="button" data-feeling="dislike" aria-pressed="false">${SQUIGGLE}Don’t like</button>
                     </div>
-                    <div class="more" hidden>
-                        <textarea rows="2" maxlength="2000" aria-label="Your note"></textarea>
-                        <input type="text" maxlength="40" autocomplete="name" placeholder="Your name (optional)" aria-label="Your name (optional)">
-                    </div>
+                    <textarea rows="3" maxlength="2000" placeholder="What works? What would you change?" aria-label="Your note"></textarea>
+                    <input type="text" maxlength="40" autocomplete="name" placeholder="Name (optional)" aria-label="Name (optional)">
+                    <p class="kept">Sends a picture of what’s on your screen. <a href="${base}/privacy" target="_blank" rel="noopener">Privacy</a></p>
                     <p class="problem" role="alert" hidden></p>
-                    <div class="foot" hidden>
-                        <button type="button" class="undo" hidden>${icon('undo')}Undo line</button>
-                        <button type="submit" class="send" hidden>Send</button>
-                    </div>
+                    <button type="submit" class="send">Send</button>
                 </div>
             </form>
         </div>`;
@@ -99,15 +95,16 @@ function start() {
     dress();
 
     const $ = (selector) => root.querySelector(selector);
-    const [widget, pill, sheet, card, title, hint, ask, more, note, name, problem, foot, undo, send] = [
-        '.widget', '.pill', '.sheet', '.card', 'h2', '.hint', '.ask', '.more', 'textarea', 'input', '.problem', '.foot', '.undo', '.send',
+    const [widget, pill, sheet, card, title, done, ask, note, name, problem, undo, send] = [
+        '.widget', '.pill', '.sheet', '.card', 'h2', '.done', '.ask', 'textarea', 'input', '.problem', '.undo', '.send',
     ].map($);
     const lines = $('.sheet svg');
-    const feelings = [...root.querySelectorAll('[data-feeling]')];
+    const pens = [...root.querySelectorAll('[data-feeling]')];
 
     let strokes = [];
     let line = null;
-    let feeling = null;
+    // The pen in hand: like, dislike or none.
+    let pen = null;
     let picture = null;
     let busy = false;
     let size = null;
@@ -121,12 +118,13 @@ function start() {
     };
 
     const refresh = () => {
-        feelings.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.feeling === feeling)));
-        more.hidden = send.hidden = feeling === null;
-        undo.hidden = strokes.length === 0;
-        foot.hidden = undo.hidden && send.hidden;
-        note.placeholder = feeling === 'like' ? 'What works? (optional)' : 'What’s off? (optional)';
-        send.disabled = busy;
+        pens.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.feeling === pen)));
+        sheet.dataset.pen = pen ?? '';
+        undo.hidden = strokes.length === 0 || ask.hidden;
+        if (!ask.hidden) {
+            title.textContent = pen && !strokes.length ? 'Draw on the page' : 'Feedback';
+        }
+        send.disabled = busy || (pen === null && !note.value.trim());
         send.textContent = busy ? 'Sending…' : 'Send';
     };
 
@@ -142,41 +140,58 @@ function start() {
     });
 
     /*
-     * The page can't scroll while the widget is open, so the picture can be
-     * taken as soon as they choose, while they type.
+     * The page scrolls until a pen is picked, so people can get to the part
+     * they mean. Then it holds still, and the picture can be taken while they
+     * draw and type.
      */
+    const hold = () => {
+        if (size) {
+            return;
+        }
+        size = {
+            width: document.documentElement.clientWidth, height: window.innerHeight,
+            scrollX: window.scrollX, scrollY: window.scrollY,
+        };
+        sheet.hidden = false;
+    };
+    const release = () => {
+        [size, picture] = [null, null];
+        sheet.hidden = true;
+    };
     const take = () => {
-        picture ??= load().then((tool) => tool.take({ ...size, skip: (node) => node === host }));
-        picture.catch(() => { picture = null; });
+        if (!picture) {
+            const mine = load().then((tool) => tool.take({ ...size, skip: (node) => node === host }));
+            mine.catch(() => { picture = picture === mine ? null : picture; });
+            picture = mine;
+        }
 
         return picture;
     };
 
     const open = () => {
         clearTimeout(closing);
-        size = {
-            width: document.documentElement.clientWidth, height: window.innerHeight,
-            scrollX: window.scrollX, scrollY: window.scrollY,
-        };
-        [strokes, line, feeling, picture, busy] = [[], null, null, null, false];
+        release();
+        [strokes, line, pen, busy] = [[], null, null, false];
         lines.replaceChildren();
         note.value = '';
-        title.textContent = 'What do you think?';
-        hint.textContent = 'Circle what you mean on the page.';
         ask.hidden = false;
+        done.hidden = true;
         say();
         refresh();
-        pill.hidden = true;
-        sheet.hidden = card.hidden = false;
-        title.focus({ preventScroll: true });
+        card.hidden = false;
+        widget.classList.add('open');
+        pill.setAttribute('aria-expanded', 'true');
+        // On a phone this would bring the keyboard up over the page.
+        (matchMedia('(hover: hover)').matches ? note : title).focus({ preventScroll: true });
         load().catch(() => {});
     };
 
     const close = () => {
         clearTimeout(closing);
-        sheet.hidden = card.hidden = true;
-        pill.hidden = false;
-        widget.classList.remove('drawing');
+        release();
+        card.hidden = true;
+        widget.classList.remove('open', 'drawing');
+        pill.setAttribute('aria-expanded', 'false');
         pill.focus({ preventScroll: true });
     };
 
@@ -184,7 +199,7 @@ function start() {
     const draw = () => line.shapes.forEach((shape) => shape.setAttribute('points', line.points.map((at) => at.join()).join(' ')));
 
     sheet.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0 || !event.isPrimary || busy || ask.hidden) {
+        if (event.button !== 0 || !event.isPrimary || busy || pen === null) {
             return;
         }
         event.preventDefault();
@@ -192,12 +207,12 @@ function start() {
         try { sheet.setPointerCapture(event.pointerId); } catch { /* already up */ }
         const shapes = ['edge', 'ink'].map((kind) => {
             const shape = document.createElementNS(SVG, 'polyline');
-            shape.setAttribute('class', kind);
+            shape.setAttribute('class', `${kind} ${pen}`);
             lines.append(shape);
 
             return shape;
         });
-        line = { points: [point(event)], shapes };
+        line = { points: [point(event)], shapes, pen };
         widget.classList.add('drawing');
     });
     sheet.addEventListener('pointermove', (event) => {
@@ -229,16 +244,16 @@ function start() {
     sheet.addEventListener('pointercancel', lift);
 
     // The drawing is on what's in view, so the page holds still under it.
-    const hold = (event) => {
-        if (!card.hidden && !event.composedPath().includes(note)) {
+    const still = (event) => {
+        if (size && !event.composedPath().includes(note)) {
             event.preventDefault();
         }
     };
-    window.addEventListener('wheel', hold, { passive: false });
-    window.addEventListener('touchmove', hold, { passive: false });
+    window.addEventListener('wheel', still, { passive: false });
+    window.addEventListener('touchmove', still, { passive: false });
     window.addEventListener('resize', () => {
         // A phone's keyboard changes the height, not the width.
-        if (!card.hidden && !busy && !ask.hidden && document.documentElement.clientWidth !== size.width) {
+        if (size && !busy && !ask.hidden && document.documentElement.clientWidth !== size.width) {
             close();
         }
     });
@@ -247,22 +262,29 @@ function start() {
         strokes.pop()?.shapes.forEach((shape) => shape.remove());
         refresh();
         if (undo.hidden) {
-            (feeling === null ? title : note).focus({ preventScroll: true });
+            note.focus({ preventScroll: true });
         }
     });
 
-    feelings.forEach((button) => button.addEventListener('click', () => {
+    pens.forEach((button) => button.addEventListener('click', () => {
         if (busy) {
             return;
         }
-        feeling = button.dataset.feeling;
+        // Pressed again before it's drawn anything, the pen goes back.
+        pen = pen === button.dataset.feeling && !strokes.length ? null : button.dataset.feeling;
         say();
+        if (pen) {
+            hold();
+            take().catch(() => {});
+        } else {
+            release();
+        }
         refresh();
-        take().catch(() => {});
     }));
+    note.addEventListener('input', refresh);
 
     // Every line keeps its share of the 400 points the server takes.
-    const drawn = () => strokes.map(({ points }) => {
+    const drawn = (by) => strokes.filter((stroke) => stroke.pen === by).map(({ points }) => {
         const step = Math.ceil(points.length / Math.floor(400 / strokes.length - 1));
 
         return points
@@ -276,13 +298,15 @@ function start() {
             return;
         }
         const form = new FormData();
-        form.append('feeling', feeling);
+        if (pen) {
+            form.append('feeling', pen);
+        }
         form.append('note', note.value.trim());
         form.append('name', name.value.trim());
         form.append('page', location.origin + location.pathname);
         form.append('picture', blob, 'page.jpg');
         form.append('dpr', String(dpr));
-        form.append('strokes', JSON.stringify(drawn()));
+        form.append('strokes', JSON.stringify({ like: drawn('like'), dislike: drawn('dislike') }));
         if (elements) {
             form.append('elements', JSON.stringify(elements));
         }
@@ -298,26 +322,31 @@ function start() {
 
     card.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (busy || feeling === null) {
+        if (busy || send.disabled) {
             return;
         }
         busy = true;
+        hold();
         say();
         refresh();
         try {
             await post();
             remember.set('localStorage', 'revisemy-name', name.value.trim());
             lines.replaceChildren();
-            sheet.hidden = true;
+            release();
             ask.hidden = true;
+            done.hidden = false;
             title.textContent = 'Thank you';
-            hint.textContent = key === DEMO ? 'That’s the whole thing. This one wasn’t sent.' : 'Your feedback was sent.';
+            done.textContent = key === DEMO ? 'That’s the whole thing. This one wasn’t sent.' : 'Your feedback was sent.';
             title.focus({ preventScroll: true });
             closing = setTimeout(close, 3000);
         } catch (error) {
             say(error.said || (picture ? 'That didn’t send. Try again.' : 'We couldn’t take a picture of this page, so nothing was sent.'));
         } finally {
             busy = false;
+            if (pen === null) {
+                release();
+            }
             refresh();
             // Turning Send off while it worked dropped the focus.
             if (!ask.hidden) {
@@ -326,7 +355,7 @@ function start() {
         }
     });
 
-    pill.addEventListener('click', open);
+    pill.addEventListener('click', () => (card.hidden ? open : close)());
     $('.close').addEventListener('click', close);
     // The site's own shortcuts shouldn't fire while someone types here, but
     // Escape closes the widget wherever the focus is.

@@ -102,7 +102,7 @@ class MarkFocus
      * the band's own shares.
      *
      * @param  array{x: float, y: float, w: float, h: float}  $window
-     * @return array{parts?: list<array{x: float, y: float, w: float, h: float, n: int}>, strokes?: list<list<array{0: float, 1: float}>>, words?: list<array{x: float, y: float, w: float, h: float}>}
+     * @return array{parts?: list<array{x: float, y: float, w: float, h: float, n: int}>, strokes?: list<list<array{0: float, 1: float}>>, pen?: string, words?: list<array{x: float, y: float, w: float, h: float}>}
      */
     protected static function drawnIn(Annotation $mark, array $window): array
     {
@@ -121,6 +121,7 @@ class MarkFocus
                 round(($point[0] - $window['x']) / $window['w'], 4),
                 round(($point[1] - $window['y']) / $window['h'], 4),
             ], $line), $drawing['strokes'] ?? []),
+            'pen' => $drawing['pen'] ?? null,
             'words' => array_map(fn (array $line) => self::toCropLocal($line, $window), $drawing['words'] ?? []),
         ]);
     }

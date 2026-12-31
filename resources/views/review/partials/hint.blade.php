@@ -1,9 +1,13 @@
 {{-- One hint: second opinion (S, owner only) or a guest's suggestion (G).
      Suggestions until the owner accepts them as marks. --}}
 @php($guest = $finding->isGuest())
-{{-- What a guest called it. On a site's widget they said Like or Don't like. --}}
+{{-- What a guest called it. On a site's widget it's the pen they used, if any. --}}
 @php($said = match (true) {
-    $review->origin === \App\Models\Review::ORIGIN_WIDGET => $finding->pinSeverity() === \App\Models\Annotation::SEVERITY_KEEP ? ' · Like' : ' · Don’t like',
+    $review->origin === \App\Models\Review::ORIGIN_WIDGET => match ($finding->severity) {
+        \App\Models\Annotation::SEVERITY_KEEP => ' · Like',
+        \App\Models\Annotation::SEVERITY_MUST_FIX => ' · Don’t like',
+        default => '',
+    },
     $finding->pinSeverity() === \App\Models\Annotation::SEVERITY_MUST_FIX => '',
     default => ' · '.\App\Models\Annotation::allSeverityLabels()[$finding->pinSeverity()],
 })

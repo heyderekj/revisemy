@@ -56,7 +56,7 @@ class WidgetTest extends TestCase
         $this->send($widget, [
             'note' => 'Hard to read.',
             'name' => 'Alex',
-            'strokes' => json_encode([[[0.08, 0.24], [0.26, 0.24], [0.26, 0.34], [0.08, 0.34], [0.08, 0.245]]]),
+            'strokes' => json_encode(['dislike' => [[[0.08, 0.24], [0.26, 0.24], [0.26, 0.34], [0.08, 0.34], [0.08, 0.245]]]]),
             'elements' => json_encode([
                 'version' => 2, 'docWidth' => 1200, 'docHeight' => 800, 'viewport' => ['width' => 1200, 'height' => 800],
                 'elements' => [['selector' => '#buy', 'tag' => 'a', 'kind' => 'Button', 'text' => 'Buy now', 'box' => ['x' => 100, 'y' => 200, 'w' => 200, 'h' => 60], 'parent' => null]],
@@ -91,6 +91,27 @@ class WidgetTest extends TestCase
 
         $this->assertSame(Annotation::SEVERITY_KEEP, $review->annotations()->sole()->severity);
         $this->assertSame(1, $review->project->decisions()->count());
+    }
+
+    public function test_both_pens_leave_one_suggestion_each_and_their_colour_stays_with_the_mark(): void
+    {
+        $line = fn (float $y) => [[[0.1, $y], [0.4, $y], [0.4, $y + 0.1]]];
+        $this->send($this->widget(), ['note' => 'Love the header, not the button.', 'strokes' => json_encode(['like' => $line(0.1), 'dislike' => $line(0.5)])])->assertCreated();
+
+        $review = Review::query()->sole();
+        $this->assertSame([['keep', 'like'], ['must-fix', 'dislike']], Finding::query()->orderBy('id')->get()->map(fn (Finding $finding) => [$finding->severity, $finding->pointing['pen']])->all());
+        $this->assertSame(1, $review->screenshots()->count());
+
+        Livewire::test('review-page', ['token' => $review->token])->call('acceptFinding', Finding::query()->latest('id')->value('id'))->assertHasNoErrors();
+        $this->assertSame('dislike', $review->annotations()->sole()->drawing()['pen']);
+    }
+
+    public function test_words_with_no_pen_are_enough_and_nothing_at_all_is_not(): void
+    {
+        $this->send($widget = $this->widget(), ['feeling' => null])->assertJsonValidationErrors('feeling');
+        $this->send($widget, ['feeling' => null, 'note' => 'Where are the prices?'])->assertCreated();
+
+        $this->assertSame(['suggestion', ['whole' => true]], [Finding::query()->sole()->severity, Finding::query()->sole()->pointing]);
     }
 
     public function test_notes_share_a_review_until_it_is_full_or_decided(): void

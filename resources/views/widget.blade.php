@@ -4,7 +4,7 @@
 
 <x-layouts.app
     title="Feedback widget — ReviseMy"
-    description="Put a feedback button on your site. People circle what they mean and say Like or Don’t like."
+    description="Put a feedback button on your site. People draw on the page to show what they like and what they don’t."
     robots="noindex, nofollow"
     schema="none"
 >
@@ -13,7 +13,7 @@
             <div class="rm-fade-up max-w-xl lg:mt-6">
                 <h1 class="text-[clamp(2rem,5vw,2.75rem)] font-semibold leading-[1.08] tracking-tight text-zinc-900">Feedback on your own site</h1>
                 <p class="mt-5 text-[15px] leading-relaxed text-pretty text-zinc-600 sm:text-base">
-                    One line of code adds a Feedback button. People circle what they mean, say Like or Don’t like, and it lands in your reviews with a picture of what they saw. You keep what matters, and your agent works from that.
+                    One line of code adds a Feedback button. People draw on the page, green for what they like and red for what they don’t, and it lands in your reviews with a picture of what they saw. You keep what matters, and your agent works from that.
                 </p>
                 <p class="mt-3 text-sm text-muted-foreground">Try it now: the button is in the corner of this page.</p>
 

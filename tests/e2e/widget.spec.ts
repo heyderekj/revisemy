@@ -30,7 +30,7 @@ async function newKey(page: Page): Promise<string> {
 async function openSite(page: Page, key: string, attributes = '') {
     html = `<!doctype html><meta name="viewport" content="width=device-width"><title>Shop</title>
         <style>html{font-size:10px}body{margin:0;font:18px sans-serif;background:#fff}header{position:sticky;top:0;background:#123;color:#fff;padding:20px}
-        section{height:700px;padding:40px}#plans{background:#e8f0ff}#buy{display:inline-block;padding:20px 40px;background:#2563eb;color:#fff}svg,button{display:none}</style>
+        section{height:700px;padding:40px}#plans{background:#e8f0ff}h2{width:max-content}#buy{display:inline-block;padding:20px 40px;background:#2563eb;color:#fff}svg,button{display:none}</style>
         <header>Shop header</header><section><h1>Welcome</h1></section>
         <section id="plans" wire:key="plans" @click="open = true"><h2>Plans for every team</h2><a id="buy" href="#">Buy now</a></section><section>More</section>
         <script src="${APP}/widget.js" data-key="${key}" ${attributes} async></script>`;
@@ -52,29 +52,40 @@ test('someone circles part of a site and it lands in the reviews', async ({ page
     await openSite(page, await newKey(page));
     await page.evaluate(() => window.scrollTo(0, 700));
     await page.getByRole('button', { name: 'Feedback' }).click();
+
+    // The page still scrolls until there's a pen in hand.
+    await page.mouse.move(300, 300);
+    await page.mouse.wheel(0, 40);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(740);
+    await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Like', exact: true }).click();
+    await circle(page, '#plans h2');
+    await page.getByRole('button', { name: 'Don’t like' }).click();
     await circle(page, '#buy');
 
     // The page holds still under the drawing.
     await page.mouse.wheel(0, 400);
-    expect(await page.evaluate(() => window.scrollY)).toBe(700);
+    expect(await page.evaluate(() => window.scrollY)).toBe(740);
 
-    await page.getByRole('button', { name: 'Don’t like' }).click();
     await page.getByLabel('Your note').fill('The button gets lost here.');
-    await page.getByLabel('Your name (optional)').fill('Alex');
+    await page.getByLabel('Name (optional)').fill('Alex');
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByText('Your feedback was sent.')).toBeVisible();
 
     await page.goto('/reviews');
-    await expect(page.getByText('1 suggestion to look at')).toBeVisible();
+    await expect(page.getByText('2 suggestions to look at')).toBeVisible();
     await page.getByRole('link', { name: /Feedback on localhost/ }).first().click();
     await expect(page.getByText('The button gets lost here.').first()).toBeVisible();
-    await expect(page.getByText('Alex · Don’t like')).toBeVisible();
+    await expect(page.getByText('Alex · Like')).toBeVisible();
+    await expect(page.locator('[data-ink].stroke-done')).toHaveCount(1);
+    await expect(page.locator('[data-ink].stroke-problem')).toHaveCount(1);
 
     // Kept, it's a mark like any other, on the button they circled.
-    await page.getByRole('button', { name: 'Accept as a mark' }).click();
+    const suggestion = page.locator('li[id^=fb-finding]', { hasText: 'Alex · Don’t like' });
+    await suggestion.getByRole('button', { name: 'Accept as a mark' }).click();
     await page.getByRole('button', { name: 'As Must fix' }).click();
     await page.getByRole('tab', { name: /My marks/ }).click();
-    await page.getByText('The button gets lost here.').first().click();
+    await page.locator('li[id^=fb-mark]', { hasText: 'The button gets lost here.' }).click();
     await expect(page.getByText('Buy now').first()).toBeVisible();
 });
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Exceptions\InsufficientCreditsException;
 use App\Http\Controllers\Controller;
+use App\Models\Annotation;
 use App\Models\Widget;
 use App\Services\WidgetInbox;
 use App\Support\ElementMap;
@@ -45,7 +46,8 @@ class WidgetFeedbackController extends Controller
         ]);
 
         $data = $request->validate([
-            'feeling' => ['required', Rule::in([WidgetInbox::LIKE, WidgetInbox::DISLIKE])],
+            // A pen, words, or both: without either there's nothing to say.
+            'feeling' => ['nullable', 'required_without:note', Rule::in([Annotation::PEN_LIKE, Annotation::PEN_DISLIKE])],
             'note' => ['nullable', 'string', 'max:2000'],
             'name' => FeedbackText::nameRules(required: false),
             'page' => ['required', 'string', 'max:2048', 'regex:#^https?://#i'],

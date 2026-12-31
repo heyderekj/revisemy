@@ -1715,6 +1715,7 @@
                     scale: pin.ask?.scale,
                     parts: pin.drawn ? [] : (pin.parts || []).map((part) => part.area),
                     strokes: pin.strokes,
+                    pen: pin.pen,
                     words: pin.words?.rects,
                 } : null;
             },
@@ -1725,6 +1726,7 @@
                     parts: pin.focus_preview.parts,
                     words: pin.focus_preview.words,
                     strokes: (pin.strokes || []).map((line) => line.map(([x, y]) => [(x - w.x) / w.w, (y - w.y) / w.h])),
+                    pen: pin.pen,
                 };
             },
             composerDrawing() {

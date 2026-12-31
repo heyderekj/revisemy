@@ -1162,7 +1162,7 @@
                                         x-show="! $store.rmFocus?.finding || $store.rmFocus.finding === {{ $finding->id }}"
                                     >
                                         <div
-                                            class="pointer-events-none absolute inset-0 rounded-md border border-dashed border-zinc-400/80 bg-zinc-400/10 transition"
+                                            @class(['pointer-events-none absolute inset-0 rounded-md transition', 'border border-dashed border-zinc-400/80 bg-zinc-400/10' => ! isset($finding->pointing['pen'])])
                                             title="{{ $finding->body }}"
                                             x-bind:class="$store.rmFocus?.finding === {{ $finding->id }} ? 'border-zinc-500 bg-zinc-400/20 ring-2 ring-zinc-400/40' : ''"
                                         ></div>
@@ -1176,6 +1176,13 @@
                                             G{{ $suggestionNumbers['g'][$finding->id] ?? ($guestIndex + 1) }}
                                         </button>
                                     </div>
+                                    {{-- What they drew on the site, in the pen they drew it with. --}}
+                                    @if (isset($finding->pointing['pen']))
+                                        <div wire:key="finding-drawing-{{ $finding->id }}" class="pointer-events-none absolute inset-0 z-[6]"
+                                            x-data="{ drawn: @js(\App\Support\MarkPointing::drawing(null, $finding->pointing, $shot->cssSize())), size: @js($shot->cssSize()) }">
+                                            <x-mark-drawing source="drawn" size="size" x-show="! $store.rmFocus?.finding || $store.rmFocus.finding === {{ $finding->id }}" />
+                                        </div>
+                                    @endif
                                 @elseif ($finding->x !== null && $finding->y !== null)
                                     <button
                                         type="button"

@@ -337,7 +337,9 @@ class MarkCrop
             imagestring($image, 5, $cx - 4, $cy - 8, (string) $part['n'], $key);
         }
 
-        foreach ([[$stroke + 4, imagecolorallocate($image, 255, 255, 255)], [$stroke, $ink]] as [$thick, $colour]) {
+        $pen = imagecolorallocate($image, ...Annotation::penRgb($focus['pen'] ?? null));
+
+        foreach ([[$stroke + 4, imagecolorallocate($image, 255, 255, 255)], [$stroke, $pen]] as [$thick, $colour]) {
             foreach ($focus['strokes'] ?? [] as $points) {
                 foreach ($points as $at => $point) {
                     [$px, $py] = [(int) round($point[0] * $width), $y($point[1])];
