@@ -30,6 +30,9 @@
         @case('device-phone-mobile')
             <flux:icon.device-phone-mobile variant="micro" class="{{ $glyph }}" />
             @break
+        @case('chat-bubble-left-ellipsis')
+            <flux:icon.chat-bubble-left-ellipsis variant="micro" class="{{ $glyph }}" />
+            @break
         @case('globe-alt')
             <flux:icon.globe-alt variant="micro" class="{{ $glyph }}" />
             @break
