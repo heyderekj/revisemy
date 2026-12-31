@@ -4,6 +4,7 @@ import Pusher from 'pusher-js';
 import './element-pick';
 import './example-picture';
 import './anchor-place';
+import './touch';
 
 window.Pusher = Pusher;
 window.rmPdfViewer = () => import('./pdf-viewer');

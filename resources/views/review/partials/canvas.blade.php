@@ -914,7 +914,7 @@
                         <div data-zoom-controls class="pointer-events-auto flex items-center gap-0.5 backdrop-blur max-md:mr-28 rounded-full bg-raised/95 p-0.5 shadow-md shadow-black/[0.06] ring-1 ring-black/[0.07] md:bg-raised md:p-1 md:shadow-lg md:shadow-black/10">
                             <button
                                 type="button"
-                                class="flex size-9 items-center justify-center rounded-full text-sm text-zinc-600 transition hover:bg-chip disabled:opacity-40 md:size-7"
+                                class="relative tap-y flex size-9 items-center justify-center rounded-full text-sm text-zinc-600 transition hover:bg-chip disabled:opacity-40 md:size-7"
                                 x-on:click="zoomOut()"
                                 x-bind:disabled="zoom <= zoomMin"
                                 aria-label="Zoom out"
@@ -922,7 +922,7 @@
                             <flux:dropdown position="top" align="center">
                                 <button
                                     type="button"
-                                    class="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-chip md:h-7"
+                                    class="relative tap-y inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-zinc-600 transition-colors hover:bg-chip md:h-7"
                                     aria-label="Zoom preset"
                                 >
                                     <span x-text="fit === 'width' ? 'Fit width' : (fit === 'page' ? 'Whole page' : 'Actual size')">Fit width</span>
@@ -936,7 +936,7 @@
                             </flux:dropdown>
                             <button
                                 type="button"
-                                class="flex size-9 items-center justify-center rounded-full text-sm text-zinc-600 transition hover:bg-chip disabled:opacity-40 md:size-7"
+                                class="relative tap-y flex size-9 items-center justify-center rounded-full text-sm text-zinc-600 transition hover:bg-chip disabled:opacity-40 md:size-7"
                                 x-on:click="zoomIn()"
                                 x-bind:disabled="zoom >= zoomMax"
                                 aria-label="Zoom in"
@@ -1529,11 +1529,18 @@
                     x-bind:style="panelStyle"
                     {{-- Out of the way of the corner being pulled. --}}
                     x-bind:class="pulling && 'md:opacity-0'"
-                    class="rm-note-composer pointer-events-auto fixed inset-x-0 bottom-0 z-50 max-h-[min(78svh,34rem)] overflow-y-auto rounded-t-2xl bg-lift p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-3.5 shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:rounded-2xl md:p-3.5 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
+                    {{-- Phones: it sits on the keyboard, never taller than what shows, and a pull on its grabber puts it away (touch.js). --}}
+                    data-sheet
+                    x-on:sheet-dismiss="$wire.cancelPin()"
+                    x-on:rm-keyboard.window="mobile() && $nextTick(() => window.rmRevealAbove(document.querySelector('[data-pending-mark]'), $el.offsetHeight))"
+                    class="rm-note-composer pointer-events-auto fixed inset-x-0 bottom-[var(--rm-keyboard,0px)] z-50 max-h-[min(78svh,34rem,calc(var(--rm-visible,100svh)-2.5rem))] overflow-y-auto rounded-t-2xl bg-lift p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-3.5 shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:rounded-2xl md:p-3.5 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
                     role="dialog"
                     aria-label="{{ $mode === 'guest' ? 'Suggest a change' : 'Leave a note' }}"
                     x-on:keydown.escape.window="$store.rmFocus.placing ? $store.rmFocus.placing = false : $wire.cancelPin()"
                 >
+                    <div class="-mx-4 -mt-4 flex h-5 touch-none items-center justify-center md:hidden" data-sheet-handle aria-hidden="true">
+                        <span class="h-1 w-9 rounded-full bg-border-strong"></span>
+                    </div>
                     <div class="space-y-3">
                         @if ($pendingPdfAnchor)
                             <blockquote class="border-l-2 border-key px-2 text-sm text-zinc-700">{{ $pendingPdfAnchor['quote'] }}</blockquote>

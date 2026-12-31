@@ -6,7 +6,7 @@
     <div class="mb-2 flex min-h-7 items-center justify-between gap-2">
         <h3 class="text-xs font-medium text-zinc-700">Found on this page</h3>
         @if ($canMark && $unmarked->count() > 1)
-            <button type="button" class="link text-xs" wire:click="markProblem(null)" wire:loading.attr="disabled" wire:target="markProblem">Mark all {{ $unmarked->count() }}</button>
+            <button type="button" class="relative tap link text-xs" wire:click="markProblem(null)" wire:loading.attr="disabled" wire:target="markProblem">Mark all {{ $unmarked->count() }}</button>
         @endif
     </div>
     <ul class="divide-y divide-border rounded-xl bg-raised shadow-xs ring-1 ring-black/[0.04]">
@@ -25,7 +25,7 @@
                         wire:loading.attr="disabled"
                         wire:target="markProblem"
                         aria-label="Mark it: {{ $problem['title'] }}"
-                        class="inline-flex h-7 shrink-0 items-center rounded-full bg-chip px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover disabled:opacity-50"
+                        class="relative tap inline-flex h-7 shrink-0 items-center rounded-full bg-chip px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-chip-hover disabled:opacity-50"
                     >Mark it</button>
                 @endif
             </li>

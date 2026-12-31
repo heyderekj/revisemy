@@ -6,11 +6,11 @@
     <header class="relative z-40 shrink-0 bg-well">
         <div class="flex items-center gap-2 px-3 py-1.5 sm:gap-3 md:pr-2 md:pl-6">
             <div class="flex shrink-0 items-center gap-1">
-                <a href="/" class="inline-flex shrink-0 items-center hover:opacity-90" aria-label="ReviseMy home">
+                <a href="/" class="relative tap inline-flex shrink-0 items-center hover:opacity-90" aria-label="ReviseMy home">
                     <x-revisemy-logo size="sm" />
                 </a>
                 @if ($this->canListReviews())
-                    <a href="/reviews" class="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900" aria-label="Your reviews">
+                    <a href="/reviews" class="relative tap inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900" aria-label="Your reviews">
                         <flux:icon.queue-list variant="micro" class="size-4" />
                         <span class="sr-only">Your reviews</span>
                     </a>
@@ -145,7 +145,7 @@
                     {{-- A guest's way to a review of their own. Quiet, and no account. --}}
                     <a
                         href="{{ route('reviews.new') }}"
-                        class="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-zinc-900"
+                        class="relative tap inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-zinc-900"
                         aria-label="Start your own review"
                         onclick="if(window.fathom)fathom.trackEvent('Guest start review')"
                     >
@@ -172,7 +172,7 @@
                     <span class="font-medium text-foreground">You’re invited to give feedback.</span>
                     Point at anything that needs work, then choose I’m done.
                 </p>
-                <button type="button" class="-mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-chip hover:text-foreground"
+                <button type="button" class="relative tap -mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-chip hover:text-foreground"
                     aria-label="Dismiss"
                     x-on:click="shown = false; try { localStorage.setItem(@js('rm-guest-welcome-'.$review->public_id), '1') } catch (e) {}">
                     <flux:icon.x-mark variant="micro" class="size-4" />

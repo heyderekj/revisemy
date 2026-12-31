@@ -211,6 +211,62 @@
     }
 }
 
+/* Touch: a control smaller than a fingertip answers across 44px without
+   looking any bigger. `tap` reaches every way, `tap-y` only up and down, for a
+   control with neighbours beside it. Give the control `relative` too, unless
+   it is already absolute or fixed. */
+@utility tap {
+    @media (pointer: coarse) {
+        &::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: max(100%, 2.75rem);
+            height: max(100%, 2.75rem);
+            translate: -50% -50%;
+        }
+    }
+}
+
+@utility tap-y {
+    @media (pointer: coarse) {
+        &::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: max(100%, 2.75rem);
+            translate: 0 -50%;
+        }
+    }
+}
+
+@media (pointer: coarse) {
+    /* Under 16px, an iPhone zooms the whole page in on a field and leaves it there. */
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+    textarea,
+    select {
+        font-size: max(16px, 1em);
+    }
+
+    /* A menu's rows grow to a fingertip instead. */
+    [data-flux-menu-item] {
+        min-height: 2.75rem;
+    }
+
+    dialog [data-flux-button][aria-label='Close modal'] {
+        position: relative;
+    }
+
+    dialog [data-flux-button][aria-label='Close modal']::after {
+        content: '';
+        position: absolute;
+        inset: -0.375rem;
+    }
+}
+
 /* A link in running text: ink, with a quiet underline that firms up on hover. */
 @utility link {
     font-weight: 500;

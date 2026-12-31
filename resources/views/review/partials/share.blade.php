@@ -6,7 +6,7 @@
     x-init="if (new URLSearchParams(location.search).get('share') === '1') $nextTick(() => $dispatch('modal-show', { name: 'share-review' }))">
     {{-- A plain button: Flux keeps text padding for the label phones hide, which left a gap beside the icon. --}}
     <button type="button" aria-label="Share"
-        class="inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-chip text-sm font-medium text-zinc-800 transition-colors hover:bg-chip-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key sm:w-auto sm:px-3">
+        class="relative tap inline-flex size-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-chip text-sm font-medium text-zinc-800 transition-colors hover:bg-chip-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-key sm:w-auto sm:px-3">
         <flux:icon.link variant="micro" class="size-4" />
         <span class="hidden sm:inline">Share</span>
     </button>
