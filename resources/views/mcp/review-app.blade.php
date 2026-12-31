@@ -365,26 +365,19 @@
                     <x-mark-tools x-show="isPending && !placing && !composer.open && (!coarse || marking)" can-point="elementsFor(activeShot())" class="mx-auto mt-2 w-fit max-w-full flex-wrap justify-center rounded-full bg-raised p-0.5 ring-1 ring-black/[0.07]" />
 
                     {{-- mark composer --}}
-                    <div class="mt-3 rounded-2xl bg-card px-3 py-3 sm:px-4" x-show="composer.open && !placing" @keydown.escape="closeComposer()">
-                        {{-- What the mark is tied to; your agent gets the same. --}}
-                        <p class="mb-2 truncate text-xs text-muted-foreground" x-show="composer.parts.length || composer.strokes.length" data-pending-parts>
-                            <span class="font-semibold text-zinc-700" x-text="composer.strokes.length ? 'Drawing' : composer.parts.length + ' parts'"></span>
-                            <span x-text="partKinds()"></span>
-                        </p>
-                        <p class="mb-2 truncate text-xs text-muted-foreground" x-show="composer.words || composer.whole" data-pending-words>
-                            <span class="font-semibold text-zinc-700" x-text="composer.whole ? 'Whole page' : 'Words'"></span>
-                            <span x-text="composer.words?.quote"></span>
-                        </p>
-                        <div class="mb-2 flex items-center gap-1" x-show="composer.target && !composer.parts.length" data-pending-element>
-                            @include('mcp.partials.element-chip', ['source' => 'composer.target', 'class' => 'min-w-0 flex-1', 'quiet' => true])
-                            <button type="button" class="h-6 shrink-0 rounded-md px-1.5 text-[11px] font-medium text-zinc-500 transition hover:bg-chip hover:text-zinc-900"
-                                x-show="composer.target && composer.target.parent !== null && composer.element !== null" @click="widen()" title="Mark the part around it instead">Wider</button>
-                            <button type="button" class="h-6 shrink-0 rounded-md px-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900"
-                                @click="dropElement()" title="Keep the marked area and detach the element">Use area</button>
-                        </div>
+                    <div class="mt-3 rounded-2xl bg-card px-3 py-3 sm:px-4" data-mark-card x-show="composer.open && !placing" @keydown.escape="closeComposer()">
                         <div class="space-y-3">
-                            <x-mark-ask-picker x-show="composer.area" model="composer.ask" severity="composer.severity" placing="placing" place="composer.move?.place"
-                                reset="composer.scale = null" can-point="elementsFor(activeShot()) && (composer.element !== null || composer.target)" several="composer.parts.length > 1" />
+                            <div>
+                                @include('mcp.partials.element-reference-chips', ['references' => 'composer.references', 'removable' => true])
+                                <div class="flex items-start gap-2">
+                                <textarea x-model="composer.body" rows="2" aria-label="Mark note" enterkeyhint="send"
+                                    :placeholder="composer.ask ? 'Add why, if it helps' : composer.whole ? 'Add a note on the whole page, if you like' : 'Add a note, if you like'"
+                                    @input="suggestType($event.target.value)"
+                                    @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); if (!busy) saveMark(); }"
+                                    class="field-sizing-content block max-h-48 min-h-11 w-full resize-none border-0 bg-transparent p-0 text-sm text-zinc-800 outline-none placeholder:text-zinc-500"></textarea>
+                                <button type="button" class="-mt-1 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900" @click="closeComposer()" aria-label="Close note"><flux:icon.x-mark variant="micro" class="size-4" /></button>
+                                </div>
+                            </div>
                             <p class="flex items-center gap-1 rounded-lg bg-well py-1 pr-1 pl-2.5 text-xs text-zinc-700" data-pending-move x-show="composer.move && composer.ask === composer.move.ask">
                                 <span class="min-w-0 flex-1 truncate" x-text="composer.move && (composer.move.ask === 'match' ? 'Make it look ' : 'Move it ') + composer.move.label"></span>
                                 <button type="button" class="h-6 shrink-0 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900" @click="placing = composer.move.mode">Change</button>
@@ -393,33 +386,45 @@
                                 <span class="min-w-0 flex-1 truncate">About <span class="font-medium tabular-nums" x-text="composer.scale + '%'"></span> of the size it is now</span>
                                 <button type="button" class="h-6 shrink-0 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900" @click="composer.scale = null">Reset</button>
                             </p>
-                            <div>
-                                @include('mcp.partials.element-reference-chips', ['references' => 'composer.references', 'removable' => true])
-                                <div class="flex items-start gap-1">
-                                <textarea x-model="composer.body" rows="2" aria-label="Mark note" enterkeyhint="send"
-                                    :placeholder="composer.ask ? 'Add why, if it helps' : 'What should change here?'"
-                                    @input="suggestType($event.target.value)"
-                                    @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); if (!busy) saveMark(); }"
-                                    class="field-sizing-content block max-h-48 min-h-11 w-full resize-none border-0 bg-transparent p-0 text-sm text-zinc-800 outline-none placeholder:text-zinc-500"></textarea>
-                                <x-mark-example model="composer.example" class="-mt-1.5 -mr-1.5" />
-                                </div>
-                            </div>
                             <x-mark-example model="composer.example" show />
-                            <p class="flex items-center gap-1 text-xs text-muted-foreground" data-pending-sizes x-show="canCoverSizes()">
-                                <span class="min-w-0 truncate" x-text="coversAllSizes() ? 'On every size it’s on' : 'Only on ' + activeShot()?.size"></span>
-                                <button type="button" class="h-6 shrink-0 rounded-md px-1.5 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900"
-                                    @click="composer.allSizes = !coversAllSizes()" x-text="coversAllSizes() ? 'Only ' + activeShot()?.size : 'Every size'"></button>
-                            </p>
-                            <div class="flex items-center gap-2">
-                                <x-mark-type-picker x-model="composer.severity" x-on:change="composer.manualType = true; if ($event.target.value === 'keep') composer.ask = null" />
-                                <button type="button" class="ml-auto inline-flex h-8 shrink-0 items-center rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-chip hover:text-zinc-900"
-                                    @click="closeComposer()">Cancel</button>
+                            <x-mark-options drawer="composer.drawer" severity="composer.severity" ask="composer.ask" place="composer.move?.place" several="composer.parts.length > 1" can-ask="composer.area">
+                                <x-slot:kinds>
+                                    <x-mark-type-picker x-model="composer.severity" x-on:change="composer.manualType = true; if ($event.target.value === 'keep') composer.ask = null" />
+                                </x-slot:kinds>
+                                <x-slot:asks>
+                                    <x-mark-ask-picker model="composer.ask" severity="composer.severity" placing="placing" place="composer.move?.place"
+                                        reset="composer.scale = null" can-point="elementsFor(activeShot()) && (composer.element !== null || composer.target)" several="composer.parts.length > 1" />
+                                </x-slot:asks>
+                                <x-slot:more>
+                                    {{-- What the mark is tied to; your agent gets the same. --}}
+                                    <p class="truncate px-2 py-1 text-muted-foreground" x-show="composer.parts.length || composer.strokes.length" data-pending-parts>
+                                        <span class="font-semibold text-zinc-700" x-text="composer.strokes.length ? 'Drawing' : composer.parts.length + ' parts'"></span>
+                                        <span x-text="partKinds()"></span>
+                                    </p>
+                                    <p class="truncate px-2 py-1 text-muted-foreground" x-show="composer.words || composer.whole" data-pending-words>
+                                        <span class="font-semibold text-zinc-700" x-text="composer.whole ? 'Whole page' : 'Words'"></span>
+                                        <span x-text="composer.words?.quote"></span>
+                                    </p>
+                                    <div class="flex items-center pl-2" x-show="composer.target && !composer.parts.length" data-pending-element>
+                                        @include('mcp.partials.element-chip', ['source' => 'composer.target', 'class' => 'min-w-0 flex-1', 'quiet' => true])
+                                        <button type="button" class="h-7 shrink-0 rounded-lg px-2 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900"
+                                            x-show="composer.target && composer.target.parent !== null && composer.element !== null" @click="widen()" title="Mark the part around it instead">Wider</button>
+                                        <button type="button" class="h-7 shrink-0 rounded-lg px-2 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900"
+                                            @click="dropElement()" title="Keep the marked area and detach the element">Use area</button>
+                                    </div>
+                                    <p class="flex items-center gap-1 pl-2 text-muted-foreground" data-pending-sizes x-show="canCoverSizes()">
+                                        <span class="min-w-0 flex-1 truncate" x-text="coversAllSizes() ? 'On every size it’s on' : 'Only on ' + activeShot()?.size"></span>
+                                        <button type="button" class="h-7 shrink-0 rounded-lg px-2 font-medium text-zinc-700 transition-colors hover:bg-chip hover:text-zinc-900"
+                                            @click="composer.allSizes = !coversAllSizes()" x-text="coversAllSizes() ? 'Only ' + activeShot()?.size : 'Every size'"></button>
+                                    </p>
+                                    <x-mark-example model="composer.example" />
+                                    <div x-show="composer.target">
+                                        @include('mcp.partials.element-inspect', ['source' => 'composer.target', 'references' => 'composer.references'])
+                                    </div>
+                                </x-slot:more>
                                 <button type="button" class="inline-flex h-8 shrink-0 items-center btn-lit rounded-full px-3 text-sm font-medium disabled:opacity-50"
-                                    :disabled="busy || (!composer.body.trim() && !composer.ask)" @click="saveMark()">Save mark</button>
-                            </div>
-                            <div x-show="composer.target">
-                                @include('mcp.partials.element-inspect', ['source' => 'composer.target', 'references' => 'composer.references'])
-                            </div>
+                                    :disabled="busy" @click="saveMark()">Save mark</button>
+                            </x-mark-options>
                         </div>
                         <p class="mt-2 text-sm text-problem-ink" x-show="error" x-text="error"></p>
                     </div>
@@ -892,7 +897,7 @@
             decidingTimer: null,
             previousOpen: false,
             draft: { drawing: false, x0: 0, y0: 0, x: 0, y: 0, w: 0, h: 0 },
-            composer: { references: [], open: false, x: 0, y: 0, area: null, severity: 'must-fix', manualType: false, body: '', element: null, snap: true, target: null, ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [] },
+            composer: { references: [], open: false, x: 0, y: 0, area: null, severity: 'must-fix', manualType: false, body: '', element: null, snap: true, target: null, ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [], drawer: null },
             // Ways to point: the tool in hand, the parts clicked for one note, the lines drawn so far.
             tool: 'point',
             picked: [],
@@ -1675,7 +1680,7 @@
             openComposer(x, y, area, opts = {}) {
                 this.closeDetail();
                 this.hover = null;
-                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [], ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [], words: null, whole: false, example: null, allSizes: null };
+                this.composer = { open: true, x, y, area, severity: 'must-fix', manualType: false, body: '', element: opts.element ?? null, snap: opts.snap ?? true, target: null, references: [], ask: null, move: null, scale: null, sizing: false, parts: [], strokes: [], words: null, whole: false, example: null, allSizes: null, drawer: null };
                 this.placing = false;
                 // A phone caps the inline frame's height: mark in full screen.
                 if (this.platform === 'mobile' && this.canFullscreen && this.displayMode !== 'fullscreen') this.toggleFullscreen();
@@ -1786,7 +1791,7 @@
 
             async saveMark() {
                 const shot = this.activeShot();
-                if (!shot || (!this.composer.body.trim() && !this.composer.ask)) return;
+                if (!shot) return;
                 const ok = await this.run(() => window.mcpBridge.callTool('add_mark', {
                     review_id: this.payload.id,
                     screenshot_id: shot.id,

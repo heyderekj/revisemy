@@ -30,7 +30,7 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
 async function saveNote(page: Page, body: string) {
     const note = page.getByRole('dialog', { name: /Leave a note/ });
     await expect(note).toBeVisible();
-    await note.getByPlaceholder(/Be specific/).fill(body);
+    await note.getByRole('textbox', { name: 'Mark note' }).fill(body);
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 }
@@ -107,9 +107,9 @@ test('feedback expands beneath the screenshot and minimizes when a mark opens @p
     await expect(sheet.getByText('Price needs a period.')).toBeVisible();
     const crop = sheet.getByRole('img', { name: 'Cropped screenshot focused on mark M1' });
     await expect(crop).toBeHidden();
-    await sheet.getByText('Screenshot crop', { exact: true }).tap();
+    await sheet.getByText('Details', { exact: true }).tap();
     await expect(crop).toBeVisible();
-    await sheet.getByText('Screenshot crop', { exact: true }).tap();
+    await sheet.getByText('Details', { exact: true }).tap();
     await expect(crop).toBeHidden();
     await expect(drawer).toBeHidden();
     await sheet.getByRole('button', { name: 'Close mark' }).last().tap();
@@ -170,7 +170,7 @@ test('the phone shows the shot, not chrome @phone', async ({ page }) => {
     // Fields are 16px so the phone doesn't zoom in on them.
     await page.getByRole('button', { name: 'Mark', exact: true }).tap();
     await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.3);
-    const size = await page.getByPlaceholder(/Be specific/).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const size = await page.getByRole('textbox', { name: 'Mark note' }).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(size).toBeGreaterThanOrEqual(16);
 });
 
