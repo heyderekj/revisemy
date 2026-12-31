@@ -2,6 +2,7 @@
 
 use App\Models\Account;
 use App\Models\Annotation;
+use App\Models\Finding;
 use App\Models\Review;
 use App\Models\User;
 use App\Models\Workspace;
@@ -178,7 +179,7 @@ new class extends Component
         $rows = $query
             ->latest()
             ->limit($this->limit + 1)
-            ->with(['screenshots.annotations', 'parent', 'children'])
+            ->with(['screenshots.annotations', 'screenshots.findings', 'parent', 'children'])
             ->get();
 
         $this->hasMore = $rows->count() > $this->limit;
@@ -280,6 +281,7 @@ new class extends Component
             'share_url' => $review->allowsGuestAccess() ? $review->shareUrl() : null,
             'mark_count' => $marks->count(),
             'guest_mark_count' => $marks->where('source', Annotation::SOURCE_GUEST)->count(),
+            'suggestion_count' => $review->screenshots->flatMap->findings->filter(fn (Finding $finding) => $finding->isGuest() && $finding->isOpen())->count(),
             'updated_at' => $updated?->toIso8601String(),
             'open_until' => $review->openUntil()?->toIso8601String(),
         ];
@@ -343,7 +345,10 @@ new class extends Component
         <x-home-section first>
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h1 class="text-[clamp(2rem,5vw,2.75rem)] font-semibold leading-[1.08] tracking-tight text-zinc-900">Your reviews</h1>
-                <a href="/connect" class="link text-sm">Connect an assistant</a>
+                <p class="flex gap-4 text-sm">
+                    <a href="{{ route('widget') }}" class="link">Add a feedback widget</a>
+                    <a href="/connect" class="link">Connect an assistant</a>
+                </p>
             </div>
             <div class="mt-8 max-w-3xl">
                 @if (! $workspaceId)
@@ -440,7 +445,8 @@ new class extends Component
                                         $marks['outstanding_count'] > 0 ? $marks['outstanding_count'].' open' : null,
                                         $marks['awaiting_verification_count'] > 0 ? $marks['awaiting_verification_count'].' to verify' : null,
                                         $marks['outstanding_count'] + $marks['awaiting_verification_count'] === 0 && $marks['verified_count'] > 0 ? $marks['verified_count'].' verified' : null,
-                                        $item['mark_count'] === 0 ? 'No marks yet' : null,
+                                        $item['suggestion_count'] > 0 ? $item['suggestion_count'].' '.str('suggestion')->plural($item['suggestion_count']).' to look at' : null,
+                                        $item['mark_count'] === 0 && $item['suggestion_count'] === 0 ? 'No marks yet' : null,
                                         $item['guest_mark_count'] > 0 ? $item['guest_mark_count'].' '.str('guest mark')->plural($item['guest_mark_count']) : null,
                                     ]);
                                     $updated = $item['updated_at'] ? \Illuminate\Support\Carbon::parse($item['updated_at']) : null;

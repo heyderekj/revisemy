@@ -1,0 +1,371 @@
+/*
+ * The feedback widget (resources/js/widget.js), on somebody else's site.
+ *
+ * It sits in a shadow root, so none of this reaches the site and none of the
+ * site's styles reach it. The colours are the tokens; widget.js points their
+ * :root and .dark at the shadow host. Sizes are px, because rem follows the
+ * site's own <html>.
+ */
+@import './tokens.css';
+
+:host {
+    all: initial;
+    font-family: 'ReviseMy Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--foreground);
+    -webkit-text-size-adjust: 100%;
+}
+
+/* Layered, so the tokens' lit buttons win over it. */
+@layer base {
+    * {
+        box-sizing: border-box;
+        margin: 0;
+    }
+
+    button,
+    input,
+    textarea {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        -webkit-tap-highlight-color: transparent;
+    }
+}
+
+[hidden] {
+    display: none !important;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+
+.glyph,
+.tile {
+    flex: none;
+    fill: var(--key-ink);
+    overflow: hidden;
+}
+
+.glyph {
+    width: 24px;
+    height: 19px;
+}
+
+/* The app icon, small. */
+.tile {
+    width: 26px;
+    height: 26px;
+    margin-right: 6px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--key), var(--key-hover));
+}
+
+@supports (corner-shape: squircle) {
+    .tile {
+        border-radius: 10px;
+        corner-shape: squircle;
+    }
+}
+
+/* The mark draws its line when the button is reached for, and when it's sent. */
+.pill:hover .bar,
+.sent .tile .bar {
+    transform-origin: 144px 0;
+    animation: line 280ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes line {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+svg.squiggle {
+    width: 50px;
+    height: 14px;
+    overflow: visible;
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+svg.icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.pill,
+.card {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    z-index: 2147483647;
+}
+
+:host([data-side='left']) .pill,
+:host([data-side='left']) .card {
+    right: auto;
+    left: max(16px, env(safe-area-inset-left));
+}
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 18px 0 14px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* The page, while someone draws on it. */
+.sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483646;
+    cursor: crosshair;
+    touch-action: none;
+    box-shadow: inset 0 0 0 3px var(--key);
+}
+
+[data-pen='like'],
+[data-feeling='like'],
+.sheet .like {
+    --pen: var(--done);
+    --pen-soft: var(--done-soft);
+}
+
+[data-pen='dislike'],
+[data-feeling='dislike'],
+.sheet .dislike {
+    --pen: var(--problem);
+    --pen-soft: var(--problem-soft);
+}
+
+.sheet svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.sheet polyline {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* A light edge keeps a line readable on a page of its own colour. */
+.sheet .edge {
+    stroke: white;
+    stroke-width: 9;
+    opacity: 0.85;
+}
+
+.sheet .ink {
+    stroke: var(--pen);
+    stroke-width: 5;
+}
+
+.card {
+    /* Its shadow falls behind the button. */
+    z-index: 2147483646;
+    width: 312px;
+    max-width: calc(100vw - 32px);
+    padding: 16px;
+    border-radius: 20px;
+    /* Clear of the button, which closes it again. */
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 56px);
+    background: var(--raised);
+    box-shadow: 0 0 0 1px var(--border), 0 12px 40px rgb(0 0 0 / 0.2);
+    animation: rise 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@supports (corner-shape: squircle) {
+    .card {
+        border-radius: 28px;
+        corner-shape: squircle;
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card,
+    .bar {
+        animation: none !important;
+    }
+}
+
+/* On a phone the page needs the room more than the button does. */
+@media (max-width: 480px) {
+    .card {
+        bottom: max(16px, env(safe-area-inset-bottom));
+    }
+
+    .open .pill {
+        display: none;
+    }
+}
+
+/* Out of the way while a line goes under it. */
+.drawing .card {
+    opacity: 0.25;
+    pointer-events: none;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+h2 {
+    flex: 1;
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+    outline: none;
+}
+
+.done {
+    margin-top: 2px;
+    font-size: 14px;
+    color: var(--muted-foreground);
+}
+
+.round {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted-foreground);
+}
+
+.close {
+    margin-right: -7px;
+}
+
+.round:hover {
+    background: var(--chip);
+    color: var(--foreground);
+}
+
+.ask {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.feelings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.feelings button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 8px;
+    height: 68px;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.feelings svg {
+    stroke: var(--pen);
+}
+
+.feelings [aria-pressed='true'],
+.feelings [aria-pressed='true']:hover {
+    translate: none;
+    border-color: var(--pen);
+    background: var(--pen-soft);
+    box-shadow: inset 0 0 0 1px var(--pen);
+}
+
+/* 16px, or a phone zooms the page in when it's tapped. */
+input,
+textarea {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--well);
+    font-size: 16px;
+    line-height: 22px;
+    resize: none;
+}
+
+/* The field someone's in gets the key, as the review's note does. */
+input:focus-visible,
+textarea:focus-visible {
+    outline-color: var(--key);
+    outline-offset: 0;
+}
+
+::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+}
+
+.kept {
+    padding: 2px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted-foreground);
+}
+
+.kept a {
+    color: inherit;
+    text-underline-offset: 2px;
+}
+
+.send {
+    height: 42px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.send:disabled {
+    translate: none;
+    opacity: 0.45;
+}
+
+.problem {
+    padding: 0 2px;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--problem-ink);
+}

@@ -206,6 +206,7 @@ class MarkPointing
             'scale' => $ask['scale'] ?? null,
             'parts' => isset($pointing['strokes']) ? [] : self::areas($pointing, $css),
             'strokes' => $pointing['strokes'] ?? [],
+            'pen' => $pointing['pen'] ?? null,
             'words' => $pointing['words']['rects'] ?? [],
         ]) ?: null;
     }
@@ -246,6 +247,8 @@ class MarkPointing
             ),
             'drawn' => isset($pointing['strokes']),
             'strokes' => $pointing['strokes'] ?? [],
+            // Green for liked, red for not: only a widget's drawings have one.
+            'pen' => $pointing['pen'] ?? null,
             'words' => $pointing['words'] ?? [],
             'whole_page' => $pointing['whole'] ?? false,
             // The screen sizes it's about, and where the part is on the others.

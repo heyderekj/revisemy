@@ -194,6 +194,34 @@ class Annotation extends Model
         ];
     }
 
+    /**
+     * The pens on a site's feedback widget: what they liked in green, what
+     * they didn't in red. Every other drawing is in ink.
+     */
+    public const PEN_LIKE = 'like';
+
+    public const PEN_DISLIKE = 'dislike';
+
+    /** @return array<string, string> */
+    public static function penClasses(): array
+    {
+        return [self::PEN_LIKE => 'stroke-done', self::PEN_DISLIKE => 'stroke-problem'];
+    }
+
+    /**
+     * The same colours for the picture an agent gets, which has no stylesheet.
+     *
+     * @return array{0: int, 1: int, 2: int}
+     */
+    public static function penRgb(?string $pen): array
+    {
+        return match ($pen) {
+            self::PEN_LIKE => [47, 147, 94],
+            self::PEN_DISLIKE => [223, 55, 42],
+            default => [0x14, 0x13, 0x12],
+        };
+    }
+
     public function label(): string
     {
         return self::allSeverityLabels()[$this->severity] ?? (string) $this->severity;

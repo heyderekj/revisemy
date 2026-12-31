@@ -24,6 +24,12 @@ return [
     'koati_url' => env('REVISEMY_KOATI_URL'),
 
     /*
+    | Most notes one site's feedback widget takes in a day. Its key is public,
+    | so this is what keeps a busy or hostile day to about 10 credits.
+    */
+    'widget_per_day' => (int) env('REVISEMY_WIDGET_PER_DAY', 50),
+
+    /*
     |--------------------------------------------------------------------------
     | Second opinion
     |--------------------------------------------------------------------------

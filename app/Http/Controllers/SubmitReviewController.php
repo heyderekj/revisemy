@@ -5,10 +5,9 @@ namespace App\Http\Controllers;
 use App\Exceptions\InsufficientCreditsException;
 use App\Models\Review;
 use App\Models\User;
+use App\Services\BrowserWorkspace;
 use App\Services\ReviewService;
 use App\Services\TryTokenGate;
-use App\Services\TryTokenService;
-use App\Services\Turnstile;
 use App\Support\OutboundUrl;
 use App\Support\ReviewSubmission;
 use App\Support\ToolProgress;
@@ -16,7 +15,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -52,7 +50,7 @@ class SubmitReviewController extends Controller
         ]);
     }
 
-    public function store(Request $request, ReviewService $reviews, TryTokenService $tryTokens, TryTokenGate $gate, Turnstile $turnstile): RedirectResponse|JsonResponse|StreamedResponse
+    public function store(Request $request, ReviewService $reviews, TryTokenGate $gate, BrowserWorkspace $browser): RedirectResponse|JsonResponse|StreamedResponse
     {
         $kind = $request->input('kind');
 
@@ -99,24 +97,10 @@ class SubmitReviewController extends Controller
             return $this->retry($request, $kind, [$field => $e->getMessage()]);
         }
 
-        $user = $this->browserUser();
-
-        if (! $user) {
-            if (! $turnstile->passes($request)) {
-                return $this->retry($request, $kind, [$field => Turnstile::MESSAGE]);
-            }
-
-            try {
-                $gate->assertCanOpenWorkspace($request);
-            } catch (RuntimeException $e) {
-                return $this->retry($request, $kind, [$field => $e->getMessage()]);
-            }
-
-            // The same order Connect uses, so a later Connect from this
-            // browser reuses this workspace instead of making another.
-            $user = $tryTokens->createWorkspaceUser();
-            Auth::guard('web')->login($user, remember: true);
-            $request->session()->regenerate();
+        try {
+            $user = $browser->userOrNew($request);
+        } catch (RuntimeException $e) {
+            return $this->retry($request, $kind, [$field => $e->getMessage()]);
         }
 
         // Read up front: uploads are only on disk while the request is.
@@ -289,9 +273,7 @@ class SubmitReviewController extends Controller
 
     protected function browserUser(): ?User
     {
-        $user = Auth::guard('web')->user();
-
-        return $user instanceof User && $user->workspace ? $user : null;
+        return app(BrowserWorkspace::class)->user();
     }
 
     /**
