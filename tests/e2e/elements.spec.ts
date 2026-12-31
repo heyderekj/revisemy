@@ -12,8 +12,8 @@ async function at(page: Page, x: number, y: number) {
 /** The brief floats over the top of the shot; put it away first, and wait for the element list. */
 async function open(page: Page, url: string) {
     await page.goto(path(url));
-    // The element list has loaded once Snap shows.
-    await expect(page.locator('[data-pick-toggle]')).toBeVisible();
+    // The element list has loaded once Snap is offered (on a phone it comes up with Mark).
+    await expect(page.locator('[data-pick-toggle]')).not.toHaveCSS('display', 'none');
     // On a phone the brief starts folded to one line, so there's nothing to hide.
     const hide = page.getByRole('button', { name: 'Hide', exact: true });
     if (await hide.isVisible()) {
@@ -39,6 +39,9 @@ test('a click marks the element under it, and the agent is told which', async ({
     await page.mouse.click(button.x, button.y);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
     await expect(note).toBeVisible();
+    // The note starts bare: what it's on waits behind the dots.
+    await expect(note.locator('[data-element-chip]')).toBeHidden();
+    await note.getByRole('button', { name: 'More options' }).click();
     await expect(note.locator('[data-element-chip]')).toContainText('Button');
     await note.getByText('Inspect').click();
     await expect(note.locator('[data-element-inspect]')).toContainText('200 × 60');
@@ -52,10 +55,11 @@ test('a click marks the element under it, and the agent is told which', async ({
     await note.getByRole('button', { name: 'Wider' }).click();
     await expect(note.locator('[data-element-chip]')).toContainText('Box');
 
-    await note.getByPlaceholder(/Be specific/).fill('The hero needs more air.');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('The hero needs more air.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
     await page.locator('#fb-mark-' + (await pins(api, review.id))[0].id).getByRole('button').click();
+    await page.getByRole('dialog', { name: 'Mark M1' }).getByText('Details', { exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Mark M1' }).locator('[data-element-chip]')).toContainText('Box');
 
     const [pin] = await pins(api, review.id);
@@ -90,7 +94,7 @@ test('Alt-click drops a spot, a drag matches what it covers, and Snap off keeps 
     await page.keyboard.up('Alt');
     await expect(note).toBeVisible();
     await expect(note.locator('[data-pending-element]')).toHaveCount(0);
-    await note.getByPlaceholder(/Be specific/).fill('Spot');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Spot');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
@@ -102,7 +106,7 @@ test('Alt-click drops a spot, a drag matches what it covers, and Snap off keeps 
     await page.mouse.move(to.x, to.y, { steps: 6 });
     await page.mouse.up();
     await expect(note.locator('[data-element-chip]')).toContainText('Button');
-    await note.getByPlaceholder(/Be specific/).fill('Drawn');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Drawn');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
@@ -112,7 +116,7 @@ test('Alt-click drops a spot, a drag matches what it covers, and Snap off keeps 
     const free = await at(page, 450, 124);
     await page.mouse.click(free.x, free.y);
     await expect(note).toBeVisible();
-    await note.getByPlaceholder(/Be specific/).fill('Free');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Free');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
@@ -132,7 +136,7 @@ test('a tap on a phone marks the element under it @phone', async ({ page }) => {
     await page.touchscreen.tap(button.x, button.y);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
     await expect(note).toBeVisible();
-    await note.getByPlaceholder(/Be specific/).fill('Bigger tap target.');
+    await note.getByRole('textbox', { name: 'Mark note' }).fill('Bigger tap target.');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
@@ -146,7 +150,8 @@ test('a part is moved by pointing at where it goes, and the agent is told', asyn
     const button = await at(page, 200, 230);
     await page.mouse.click(button.x, button.y);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
-    await note.getByRole('button', { name: 'Move it', exact: true }).click();
+    await note.locator('[data-ask-button]').click();
+    await note.getByRole('button', { name: 'Move', exact: true }).click();
 
     // The note steps aside; the line follows the pointer to the heading's top half.
     await expect(note).toBeHidden();
@@ -157,7 +162,8 @@ test('a part is moved by pointing at where it goes, and the agent is told', asyn
     // Escape goes back to the note, not out of it.
     await page.keyboard.press('Escape');
     await expect(note).toBeVisible();
-    await note.getByRole('button', { name: 'Move it', exact: true }).click();
+    await note.locator('[data-ask-button]').click();
+    await note.getByRole('button', { name: 'Move', exact: true }).click();
     await expect(note).toBeHidden();
     await page.mouse.click(heading.x, heading.y);
     await expect(note.locator('[data-pending-move]')).toContainText('Move it above Heading “Plans for every team”');
@@ -174,11 +180,50 @@ test('a part is moved by pointing at where it goes, and the agent is told', asyn
     });
 });
 
+/** Swap the tool in the slot for another from its fan. */
+async function takeUp(page: Page, tool: string) {
+    await page.locator('[data-tool-slot]').click();
+    await page.getByRole('menuitem', { name: tool, exact: true }).click();
+    // What catches a press beside the fan goes a moment after it, and a test clicks faster than a person.
+    await expect(page.locator('[data-fan-scrim]')).toBeHidden();
+}
+
+test('the slot fans the other tools out, and the one picked takes it', async ({ page }) => {
+    const { review } = await seedReview('Fan of tools', { elements: true });
+    await open(page, review.review_url);
+    const slot = page.locator('[data-tool-slot]');
+    const note = page.getByRole('dialog', { name: 'Leave a note' });
+
+    await expect(slot).toHaveText('Point');
+    await slot.click();
+    await expect(page.locator('#rm-tool-fan > :not([inert]) > :last-child')).toHaveText(['Several', 'Move', 'Put inside', 'Match', 'Size', 'Draw']);
+
+    // A press beside it only puts it away.
+    const button = await at(page, 200, 230);
+    await page.mouse.click(button.x, button.y);
+    await expect(slot).toHaveAttribute('aria-expanded', 'false');
+    await expect(note).toBeHidden();
+
+    // By keyboard: up opens it on the nearest, Enter takes it, Escape leaves the tool alone.
+    await slot.press('ArrowUp');
+    await expect(page.getByRole('menuitem', { name: 'Several' })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('menuitem', { name: 'Move' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(slot).toHaveText('Move');
+    await expect(slot).toBeFocused();
+    await slot.press('ArrowUp');
+    await expect(page.getByRole('menuitem', { name: 'Point' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(slot).toHaveAttribute('aria-expanded', 'false');
+    await expect(slot).toHaveText('Move');
+});
+
 test('one note covers several parts, in the order they were clicked', async ({ page }) => {
     const { review, api } = await seedReview('Several parts', { elements: true });
     await open(page, review.review_url);
 
-    await page.getByRole('button', { name: 'Several', exact: true }).click();
+    await takeUp(page, 'Several');
     for (const [x, y] of [[200, 230], [300, 120]]) {
         const part = await at(page, x, y);
         await page.mouse.click(part.x, part.y);
@@ -188,7 +233,9 @@ test('one note covers several parts, in the order they were clicked', async ({ p
 
     const note = page.getByRole('dialog', { name: 'Leave a note' });
     await expect(note.locator('[data-pending-parts]')).toContainText('2 parts');
-    await note.getByRole('button', { name: 'In this order' }).click();
+    await note.locator('[data-ask-button]').click();
+    await note.getByRole('button', { name: 'In order' }).click();
+    await expect(note.locator('[data-ask-button]')).toHaveText('In order');
     await note.getByRole('button', { name: 'Save mark' }).click();
     await expect(note).toBeHidden();
 
@@ -205,7 +252,7 @@ test('the Match tool goes straight from the part to the one it should look like'
     await open(page, review.review_url);
 
     // Match first: the press that picks the button must not also pick its match.
-    await page.getByRole('button', { name: 'Match', exact: true }).click();
+    await takeUp(page, 'Match');
     const [button, heading] = [await at(page, 200, 230), await at(page, 300, 120)];
     await page.mouse.click(button.x, button.y);
     await expect(page.locator('[data-placing-hint]')).toContainText('Click the one it should look like');
@@ -224,7 +271,7 @@ test('a part is pulled to the size the person means', async ({ page }) => {
     const { review, api } = await seedReview('Pull to size', { elements: true });
     await open(page, review.review_url);
 
-    await page.getByRole('button', { name: 'Size', exact: true }).click();
+    await takeUp(page, 'Size');
     const button = await at(page, 200, 230);
     await page.mouse.click(button.x, button.y);
     const note = page.getByRole('dialog', { name: 'Leave a note' });
@@ -237,7 +284,7 @@ test('a part is pulled to the size the person means', async ({ page }) => {
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 4 });
     await page.mouse.up();
-    await expect(note.getByRole('button', { name: 'Bigger' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(note.locator('[data-ask-button]')).toHaveText('Bigger');
     await expect(note.locator('[data-pending-scale]')).toContainText('150%');
     await note.getByRole('button', { name: 'Save mark' }).click();
 
@@ -251,7 +298,7 @@ test('a drawing keeps its lines and says what it goes over', async ({ page }) =>
     const { review, api } = await seedReview('Draw on it', { elements: true });
     await open(page, review.review_url);
 
-    await page.getByRole('button', { name: 'Draw', exact: true }).click();
+    await takeUp(page, 'Draw');
     const [from, by, to] = [await at(page, 200, 230), await at(page, 420, 190), await at(page, 300, 124)];
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -361,7 +408,8 @@ test('a mark covers its part at every size, and All sizes shows them side by sid
     // On the widest size a note covers them all; the button is on no other size.
     let spot = await at(page, 150, 230);
     await page.mouse.click(spot.x, spot.y);
-    await expect(note.locator('[data-pending-element]').or(note.locator('[data-element-chip]')).first()).toBeVisible();
+    await note.getByRole('button', { name: 'More options' }).click();
+    await expect(note.locator('[data-element-chip]')).toBeVisible();
     await expect(note.locator('[data-pending-sizes]')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(note).toBeHidden();

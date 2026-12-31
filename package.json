@@ -20,6 +20,7 @@
     "dependencies": {
         "@napi-rs/canvas": "0.1.100",
         "laravel-echo": "^2.3.7",
+        "modern-screenshot": "4.7.0",
         "pdf-lib": "1.17.1",
         "pdfjs-dist": "5.7.284",
         "pusher-js": "^8.5.0"

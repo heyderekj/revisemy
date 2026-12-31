@@ -1,6 +1,16 @@
 {{-- One hint: second opinion (S, owner only) or a guest's suggestion (G).
      Suggestions until the owner accepts them as marks. --}}
 @php($guest = $finding->isGuest())
+{{-- What a guest called it. On a site's widget it's the pen they used, if any. --}}
+@php($said = match (true) {
+    $review->origin === \App\Models\Review::ORIGIN_WIDGET => match ($finding->severity) {
+        \App\Models\Annotation::SEVERITY_KEEP => ' · Like',
+        \App\Models\Annotation::SEVERITY_MUST_FIX => ' · Don’t like',
+        default => '',
+    },
+    $finding->pinSeverity() === \App\Models\Annotation::SEVERITY_MUST_FIX => '',
+    default => ' · '.\App\Models\Annotation::allSeverityLabels()[$finding->pinSeverity()],
+})
 @php($number = $guest ? ($suggestionNumbers['g'][$finding->id] ?? '') : ($suggestionNumbers['s'][$finding->id] ?? ''))
 <li
     id="fb-finding-{{ $finding->id }}"
@@ -16,7 +26,7 @@
                 'border-zinc-500 text-zinc-700' => $guest,
                 'border-sky-500 text-sky-700' => ! $guest,
             ])>{{ $guest ? 'G' : 'S' }}{{ $number }}</span>
-            <span class="text-xs text-muted-foreground">{{ $guest ? $finding->sourceLabel().($finding->pinSeverity() === \App\Models\Annotation::SEVERITY_MUST_FIX ? '' : ' · '.\App\Models\Annotation::allSeverityLabels()[$finding->pinSeverity()]) : (\App\Models\Annotation::allSeverityLabels()[$finding->severity] ?? ucfirst($finding->severity)) }}</span>
+            <span class="text-xs text-muted-foreground">{{ $guest ? $finding->sourceLabel().$said : (\App\Models\Annotation::allSeverityLabels()[$finding->severity] ?? ucfirst($finding->severity)) }}</span>
             @if ($finding->source === \App\Models\Finding::SOURCE_AGENT)
                 <x-agent-tag />
             @elseif (! $guest && $finding->isVisionSource())

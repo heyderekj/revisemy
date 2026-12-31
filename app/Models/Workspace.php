@@ -79,6 +79,12 @@ class Workspace extends Model
         return $this->hasMany(Project::class);
     }
 
+    /** The feedback widgets on this workspace's sites. */
+    public function widgets(): HasMany
+    {
+        return $this->hasMany(Widget::class);
+    }
+
     public function normalizedPlan(): string
     {
         return $this->plan === self::PLAN_PRO ? self::PLAN_PRO : self::PLAN_FREE;

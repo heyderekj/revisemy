@@ -15,7 +15,7 @@
             ['Mark the whole page', 'For a note that isn’t about one spot.', 'M3.5 2h9v12h-9zM6 5h4M6 8h4M6 11h2'],
         ],
         'Around the mark' => [
-            ['Ask in one press', 'Remove it, bigger, smaller. No typing.', 'M8.8 2L3.5 9H8l-.8 5L12.5 7H8z'],
+            ['Ask in one press', 'Remove, move, bigger, more room. No typing.', 'M8.8 2L3.5 9H8l-.8 5L12.5 7H8z'],
             ['Show an example', 'Add a picture of what you have in mind.', 'M2.5 3h11v10h-11zM2.5 11l3-3 2.5 2.5 2-2 3.5 3.5M10.5 6h.01'],
             ['Keep what’s right', 'Mark it Keep this, and your agent leaves it alone.', 'M8 13.2S2.5 10 2.5 6.1A2.9 2.9 0 0 1 8 4.9a2.9 2.9 0 0 1 5.5 1.2C13.5 10 8 13.2 8 13.2z'],
             ['Answer with a tap', 'Your agent asks which one. You pick.', 'M2.5 3h11v8H8l-3 2.5V11H2.5zM5.8 7l1.5 1.5 3-3'],

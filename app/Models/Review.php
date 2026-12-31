@@ -73,6 +73,9 @@ class Review extends Model
     /** Started on the site at /new, without an agent. */
     public const ORIGIN_WEB = 'web';
 
+    /** Gathered from the feedback widget on a site (WidgetInbox). */
+    public const ORIGIN_WIDGET = 'widget';
+
     protected $fillable = [
         'workspace_id',
         'project_id',

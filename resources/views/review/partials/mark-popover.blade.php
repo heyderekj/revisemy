@@ -90,7 +90,7 @@
             x-ref="panel"
             x-bind:style="panelStyle"
             x-on:click.outside="if (! mobile() && ! $event.target.closest('[data-modal=feedback-requests]')) close()"
-            class="pointer-events-auto fixed inset-x-0 bottom-0 flex max-h-[min(68svh,36rem)] flex-col overflow-hidden rounded-t-2xl bg-lift shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-auto md:w-[min(24rem,calc(100vw-1rem))] md:max-h-[min(70svh,40rem)] md:rounded-2xl md:pb-0 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
+            class="pointer-events-auto fixed inset-x-0 bottom-0 flex max-h-[min(68svh,36rem)] flex-col overflow-hidden rounded-t-2xl bg-lift shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:max-h-[min(70svh,40rem)] md:rounded-2xl md:pb-0 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
             role="dialog"
             aria-label="Mark M{{ $open->number }}"
         >
@@ -98,7 +98,9 @@
                 <div class="flex min-w-0 flex-wrap items-center gap-2">
                     <span class="flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold {{ $open->markerClass() }}">M{{ $open->number }}</span>
                     <span class="text-xs text-muted-foreground">{{ $open->label() }}</span>
-                    <x-signal-tag :tone="$open->statusTone()">{{ $open->statusLabel() }}</x-signal-tag>
+                    @if ($open->status !== \App\Models\Annotation::STATUS_OPEN)
+                        <x-signal-tag :tone="$open->statusTone()">{{ $open->statusLabel() }}</x-signal-tag>
+                    @endif
                     @if ($open->changedByAgent())
                         <x-agent-tag />
                     @endif
@@ -107,6 +109,11 @@
                     @endif
                 </div>
                 <div class="-mr-1.5 flex shrink-0 items-center md:gap-0.5">
+                    @if ($mode === 'owner' && ! $review->isExpired() && $review->allowsComments())
+                        <button type="button" class="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-foreground md:size-7" wire:click="startFeedbackRequest({{ $open->id }})" aria-label="Request feedback" title="Request feedback">
+                            <flux:icon.user-plus variant="micro" class="size-4" />
+                        </button>
+                    @endif
                     @if ($review->isOpenForFeedback() && $mode === 'owner')
                         <button type="button" class="flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-chip hover:text-problem-ink md:size-7" wire:click="deletePin({{ $open->id }})" aria-label="Remove" title="Remove">
                             <flux:icon.trash variant="micro" class="size-4" />
@@ -123,12 +130,12 @@
                 </div>
             </div>
 
-            <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2 md:px-3.5 md:pb-3">
+            <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-1 md:px-3.5">
                 <x-mark-detail :mark="$open" :owner-view="$mode === 'owner'" :reference-action="$review->allowsComments() ? 'toggleCommentElementReference' : null" :selected-references="$activeCommentMarkId === $open->id ? $markCommentBodyReferences : []" :reference-mark-id="$open->id" :sizes-action="$mode === 'owner' && $review->isOpenForFeedback() ? 'setMarkSizes' : null" compact />
                 <x-mark-timeline :mark="$open" :owner-view="$mode === 'owner'" :can-react="$review->allowsComments()" class="mt-4" wire:key="popover-timeline-{{ $open->id }}-{{ $open->updated_at?->timestamp }}" />
             </div>
 
-            <div class="shrink-0 border-t border-border px-4 pb-2 md:px-3.5 md:pb-3.5">
+            <div class="shrink-0 px-4 pb-3 md:px-3.5 md:pb-3.5">
                 @if ($mode === 'owner' && $review->allowsComments())
                     <x-mark-question :mark="$open" class="py-2" />
                 @endif

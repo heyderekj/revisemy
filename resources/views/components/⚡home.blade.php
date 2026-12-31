@@ -135,16 +135,17 @@ new class extends Component
             </div>
 
             <div class="flex flex-col gap-5 bg-background px-[var(--rm-pad)] pb-9 pt-8">
-                <div class="relative h-64 overflow-hidden rounded-2xl bg-zinc-900 p-5 font-mono text-zinc-200" aria-hidden="true">
-                    <div class="rounded-xl bg-zinc-800 px-4 py-3 text-xs leading-relaxed ring-1 ring-zinc-700">
-                        <p class="text-zinc-400"># ReviseMy connected</p>
+                {{-- Stays a dark screen in the dark theme, so the yellow names keep their contrast. --}}
+                <div class="relative h-64 overflow-hidden rounded-2xl bg-zinc-900 p-5 font-mono text-zinc-200 night:bg-well night:text-zinc-700 night:ring-1 night:ring-border" aria-hidden="true">
+                    <div class="rounded-xl bg-zinc-800 px-4 py-3 text-xs leading-relaxed ring-1 ring-zinc-700 night:bg-raised night:ring-border">
+                        <p class="text-zinc-400 night:text-zinc-500"># ReviseMy connected</p>
                         <p><span class="text-key">create_review</span>(images: [desktop, phone])</p>
-                        <p class="text-zinc-400">→ waiting on you</p>
-                        <p><span class="text-key">get_review</span>() → next_action: <span class="text-zinc-50">fix</span></p>
+                        <p class="text-zinc-400 night:text-zinc-500">→ waiting on you</p>
+                        <p><span class="text-key">get_review</span>() → next_action: <span class="text-zinc-50 night:text-zinc-900">fix</span></p>
                     </div>
                     <div class="absolute bottom-5 left-5 flex gap-2 font-sans text-xs font-medium">
-                        <span class="rounded-lg bg-zinc-700 px-2.5 py-1.5 text-zinc-50">M1 · fix</span>
-                        <span class="rounded-lg bg-zinc-700 px-2.5 py-1.5 text-zinc-50">M2 · reply</span>
+                        <span class="rounded-lg bg-zinc-700 px-2.5 py-1.5 text-zinc-50 night:bg-chip night:text-zinc-900">M1 · fix</span>
+                        <span class="rounded-lg bg-zinc-700 px-2.5 py-1.5 text-zinc-50 night:bg-chip night:text-zinc-900">M2 · reply</span>
                         <span class="rounded-lg bg-key px-2.5 py-1.5 text-accent-contrast">Pass 2 →</span>
                     </div>
                 </div>
@@ -161,6 +162,9 @@ new class extends Component
             </div>
         </div>
     </section>
+
+    {{-- The feedback widget: the same marks, from people on your own site. --}}
+    @include('home.widget')
 
     {{-- How an agent drives it: what it hears back after each review, as four small screens. --}}
     <section id="agents" class="scroll-mt-16" aria-labelledby="rm-agents">
@@ -202,7 +206,7 @@ new class extends Component
             </li>
             <li class="flex flex-col gap-3">
                 <div class="rm-dot-ink flex h-52 flex-col items-center justify-center gap-2 rounded-2xl bg-key text-accent-contrast shadow-sm" aria-hidden="true">
-                    <span class="grid size-14 place-items-center rounded-full bg-zinc-900 dark:bg-black">
+                    <span class="grid size-14 place-items-center rounded-full bg-zinc-900 night:bg-black">
                         <flux:icon.check class="size-7 text-key" />
                     </span>
                     <p class="text-xl font-bold">Approved</p>
@@ -386,7 +390,7 @@ new class extends Component
                     </span>
                     @if ($stars !== null)
                         <span class="inline-flex items-center gap-1 border-l border-white/20 pl-3 pr-3.5 tabular-nums dark:border-zinc-900/15">
-                            <flux:icon.star variant="micro" class="size-3.5 text-key" />
+                            <flux:icon.star variant="micro" class="size-3.5 text-key night:text-zinc-50" />
                             {{ number_format($stars) }}
                             <span class="sr-only">{{ $stars === 1 ? 'star' : 'stars' }} so far</span>
                         </span>

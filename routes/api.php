@@ -3,9 +3,13 @@
 use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\TryTokenController;
+use App\Http\Controllers\Api\WidgetFeedbackController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/try-token', [TryTokenController::class, 'store']);
+
+// A site's feedback widget, from whoever is looking at the site.
+Route::post('/widget/{key}', [WidgetFeedbackController::class, 'store'])->where('key', 'w_[A-Za-z0-9]{24}');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/billing', [BillingController::class, 'show']);

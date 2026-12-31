@@ -123,6 +123,7 @@ test('the inline review marks the element under a click, as the web does', async
 
     // Click: the composer names it and shows what the page says about it.
     await page.mouse.click(x, y);
+    await newer.getByRole('button', { name: 'More options' }).click();
     const pending = newer.locator('[data-pending-element]');
     await expect(pending.locator('[data-element-chip]')).toContainText('Button');
     const inspect = newer.locator('[data-element-inspect]:visible');
@@ -133,9 +134,9 @@ test('the inline review marks the element under a click, as the web does', async
     await inspect.getByRole('button', { name: 'Reference Line height 24px' }).click();
     await expect(newer.getByRole('button', { name: /Remove reference to Background/ })).toBeVisible();
 
-    await newer.getByPlaceholder('What should change here?').fill('Optional: make the button more specific.');
-    await expect(newer.getByRole('radio', { name: 'Nice to have' })).toBeChecked();
-    await newer.getByPlaceholder('What should change here?').fill('Make the button say what you get.');
+    await newer.getByRole('textbox', { name: 'Mark note' }).fill('Optional: make the button more specific.');
+    await expect(newer.getByRole('radio', { name: 'Nice to have', includeHidden: true })).toBeChecked();
+    await newer.getByRole('textbox', { name: 'Mark note' }).fill('Make the button say what you get.');
     await newer.getByRole('button', { name: 'Save mark' }).click();
 
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins
@@ -252,7 +253,8 @@ test('the inline review moves a part by pointing at where it goes', async ({ pag
         return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
     };
     await page.mouse.click(...(await at(200, 230)));
-    await newer.getByRole('button', { name: 'Move it', exact: true }).click();
+    await newer.locator('[data-ask-button]').click();
+    await newer.locator('[data-mark-asks]').getByRole('button', { name: 'Move', exact: true }).click();
     await shot.scrollIntoViewIfNeeded();
     await page.mouse.move(...(await at(300, 110)));
     await expect(newer.locator('[data-drop-line]')).toContainText('Above Heading “Plans for every team”');
@@ -276,7 +278,10 @@ test('the inline review points at several parts, matches one to another and keep
         const box = (await shot.boundingBox())!;
         return [box.x + (x / 1200) * box.width, box.y + (y / 800) * box.height] as const;
     };
-    const tool = (name: string) => newer.locator(`[data-tool=${name}]`).click();
+    const tool = async (name: string) => {
+        await newer.locator('[data-tool-slot]').click();
+        await newer.locator(`[data-tool=${name}]`).click();
+    };
     const save = async (body: string) => {
         await newer.getByRole('button', { name: 'Save mark' }).click();
         await expect.poll(async () => (await pins()).map((pin: any) => pin.body)).toContain(body);
@@ -286,7 +291,8 @@ test('the inline review points at several parts, matches one to another and keep
     await page.mouse.click(...(await at(200, 230)));
     await page.mouse.click(...(await at(300, 120)));
     await newer.getByRole('button', { name: 'Write a note' }).click();
-    await newer.getByRole('button', { name: 'Line them up' }).click();
+    await newer.locator('[data-ask-button]').click();
+    await newer.getByRole('button', { name: 'Line up' }).click();
     await save('Line these up.');
 
     await tool('match');
@@ -331,9 +337,9 @@ test('the inline review points at words, and at the whole page', async ({ page }
 
     await newer.locator('[data-tool=page]').click();
     await expect(newer.locator('[data-pending-words]')).toContainText('Whole page');
-    await note.fill('Feels crowded.');
+    // No words needed.
     await newer.getByRole('button', { name: 'Save mark' }).click();
-    await expect.poll(async () => (await pins()).map((pin: any) => pin.whole_page)).toContain(true);
+    await expect.poll(async () => (await pins()).find((pin: any) => pin.whole_page)?.body).toBe('This needs work.');
 });
 
 test('the inline review sends an example, and answers the agent with a tap', async ({ page }) => {
@@ -375,6 +381,7 @@ test('the inline review keeps a mark to one size, or covers them all', async ({ 
     const box = (await shot.boundingBox())!;
     await page.mouse.click(box.x + 0.25 * box.width, box.y + 0.15 * box.height);
     const sizes = newer.locator('[data-pending-sizes]');
+    await newer.getByRole('button', { name: 'More options' }).click();
     await sizes.getByRole('button', { name: 'Only 1200px' }).click();
     await expect(sizes).toContainText('Only on 1200px');
     await sizes.getByRole('button', { name: 'Every size' }).click();

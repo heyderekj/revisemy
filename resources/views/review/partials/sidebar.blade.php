@@ -17,7 +17,8 @@
     aria-labelledby="review-feedback-title"
     class="relative flex max-h-[72%] min-h-0 min-w-0 shrink-0 flex-col border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:my-2 lg:mr-2 lg:max-h-none lg:w-[clamp(21rem,27vw,25rem)] lg:rounded-2xl lg:border lg:pb-0 lg:shadow-sm"
     x-data="{
-        tab: 'marks',
+        {{-- Feedback from a site's widget is all suggestions until some are kept. --}}
+        tab: @js($mode === 'owner' && $review->origin === \App\Models\Review::ORIGIN_WIDGET && $rows->isEmpty() ? 'hints' : 'marks'),
         panels: { previous: false, done: false },
         init() {
             this.$watch(() => this.$store.rmFocus.mark, (id) => this.revealMark(id));

@@ -6,19 +6,10 @@
      mcp/partials/mark-detail. --}}
 @props(['mark', 'ownerView' => true, 'context' => null, 'compact' => false, 'compare' => false, 'referenceAction' => null, 'selectedReferences' => [], 'referenceMarkId' => null, 'sizesAction' => null])
 
-<div {{ $attributes->class(['min-w-0', 'flex flex-col' => $compact, 'space-y-4' => ! $compact]) }}>
+<div {{ $attributes->class(['min-w-0', 'space-y-4' => ! $compact]) }}>
     @if ($compare && $mark->screenshot && $mark->afterScreenshot)
         <x-mark-comparison :mark="$mark" wire:key="mark-comparison-{{ $mark->id }}-{{ $mark->after_screenshot_id }}" />
-    @elseif ($mark->screenshot && $compact)
-        {{-- The mark sits right beside its place on the shot, so the words lead and the crop waits. --}}
-        <details wire:ignore.self class="group/crop order-last text-xs">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-2 rounded-md py-1.5 font-medium text-muted-foreground transition-colors hover:text-zinc-900 max-md:min-h-10 [&::-webkit-details-marker]:hidden">
-                Screenshot crop
-                <flux:icon.chevron-down variant="micro" class="size-3.5 text-zinc-400 transition group-open/crop:rotate-180" />
-            </summary>
-            <div class="pt-1"><x-mark-focus-preview :mark="$mark" compact /></div>
-        </details>
-    @elseif ($mark->screenshot)
+    @elseif ($mark->screenshot && ! $compact)
         <x-mark-focus-preview :mark="$mark" />
     @endif
 
@@ -72,12 +63,12 @@
                 <dd class="mt-1 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs leading-relaxed text-sky-900">{{ $mark->question_answer }}</dd>
             </div>
         @endif
-        @if ($mark->target)
+        @if ($mark->target && ! $compact)
             <div>
-                <dt @class(['text-xs text-muted-foreground', 'sr-only' => $compact])>On the page</dt>
-                <dd @class(['space-y-1.5', 'mt-1' => ! $compact])>
+                <dt class="text-xs text-muted-foreground">On the page</dt>
+                <dd class="mt-1 space-y-1.5">
                     <x-element-chip :target="$mark->target" />
-                    <x-element-inspect :target="$mark->target" :screenshot="$mark->screenshot" :reference-action="$referenceAction" :selected-references="$selectedReferences" :mark-id="$referenceMarkId" :quiet="$compact" />
+                    <x-element-inspect :target="$mark->target" :screenshot="$mark->screenshot" :reference-action="$referenceAction" :selected-references="$selectedReferences" :mark-id="$referenceMarkId" />
                 </dd>
             </div>
         @endif
@@ -94,6 +85,25 @@
             </div>
         @endif
     </dl>
+
+    {{-- The mark sits right beside its place on the shot, so the words lead and the rest waits. --}}
+    @if ($compact && ($mark->target || $mark->screenshot))
+        <details wire:ignore.self class="group/details mt-1 text-xs" data-mark-details>
+            <summary class="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md py-1.5 font-medium text-muted-foreground transition-colors hover:text-zinc-900 max-md:min-h-10 [&::-webkit-details-marker]:hidden">
+                Details
+                <flux:icon.chevron-down variant="micro" class="size-3.5 text-zinc-400 transition group-open/details:rotate-180" />
+            </summary>
+            <div class="space-y-1.5 pt-1">
+                @if ($mark->screenshot)
+                    <x-mark-focus-preview :mark="$mark" compact />
+                @endif
+                @if ($mark->target)
+                    <x-element-chip :target="$mark->target" />
+                    <x-element-inspect :target="$mark->target" :screenshot="$mark->screenshot" :reference-action="$referenceAction" :selected-references="$selectedReferences" :mark-id="$referenceMarkId" quiet />
+                @endif
+            </div>
+        </details>
+    @endif
 
     {{ $slot }}
 </div>

@@ -193,6 +193,184 @@ class CaptureQualityTest extends TestCase
         $this->assertModelMissing($phone);
     }
 
+    public function test_a_size_whose_session_was_cut_off_is_captured_again_with_a_lighter_one(): void
+    {
+        $token = $this->setUpEnv();
+        $asked = [];
+
+        Http::fake(function ($request) use (&$asked) {
+            $context = $request->data()['context'];
+            $asked[] = [$context['viewport']['width'], $context['lean'], $context['viewport']['deviceScaleFactor']];
+
+            // The phone's first session runs out of time; its second is the lighter one.
+            if ($context['viewport']['width'] === 375 && ! $context['lean']) {
+                return Http::response('Request has timed out', 408);
+            }
+
+            return Http::response([
+                'image' => base64_encode($this->encoded('jpeg', 8, 8)),
+                'format' => 'jpeg',
+                'loaded' => true,
+                'stable' => true,
+                'degraded' => $context['lean'] ? 'retry' : null,
+            ]);
+        });
+
+        $desktop = $this->capture($token);
+        $shots = Review::query()->sole()->screenshots()->orderBy('sort_order')->get();
+        $phone = $shots[1];
+
+        $this->assertSame([[1280, false, 2], [375, false, 2], [768, false, 2], [375, true, 1]], $asked);
+        $this->assertCount(3, $shots);
+        $this->assertSame('capture', $phone->meta['origin']);
+        $this->assertSame('mobile-375', $phone->meta['viewport']);
+        $this->assertSame('retry', $phone->meta['degraded']);
+        $this->assertEquals(1, $phone->meta['dpr']);
+        $this->assertSame('partial', $phone->captureQuality()['status']);
+        $this->assertStringContainsString('lighter capture', $phone->captureQuality()['message']);
+        $this->assertArrayNotHasKey('degraded', $desktop->meta);
+        $this->assertSame('ready', $desktop->captureQuality()['status']);
+    }
+
+    public function test_the_lighter_session_skips_the_sweep_and_keeps_its_waits_short(): void
+    {
+        $token = $this->setUpEnv();
+        $lean = null;
+
+        Http::fake(function ($request) use (&$lean) {
+            $context = $request->data()['context'];
+
+            if ($context['lean']) {
+                $lean = $context + ['endpoint' => $request->url()];
+            }
+
+            return $context['viewport']['width'] === 1280 && ! $context['lean']
+                ? Http::response('Internal error', 500)
+                : Http::response(['image' => base64_encode($this->encoded('png', 4, 4))]);
+        });
+
+        $this->capture($token);
+
+        $this->assertNotNull($lean);
+        $this->assertSame('load', $lean['waitUntil']);
+        $this->assertSame(3_000, $lean['navQuietMs']);
+        $this->assertStringContainsString('"sweep":false', $lean['settle']);
+        $this->assertStringContainsString('"loadBudgetMs":3000', $lean['settle']);
+        $this->assertLessThanOrEqual(65_000, $lean['sessionMs']);
+        $this->assertStringEndsWith('&timeout='.$lean['sessionMs'], $lean['endpoint']);
+    }
+
+    public function test_a_size_both_sessions_miss_gets_the_hosts_own_screenshot(): void
+    {
+        $token = $this->setUpEnv();
+        $paths = [];
+
+        Http::fake(function ($request) use (&$paths) {
+            $data = $request->data();
+            $width = $data['context']['viewport']['width'] ?? $data['viewport']['width'];
+            $path = str_contains($request->url(), '/function') ? 'function' : 'screenshot';
+
+            if ($width === 768) {
+                $paths[] = $path;
+
+                return $path === 'function'
+                    ? Http::response('Request has timed out', 408)
+                    : Http::response($this->encoded('png', 8, 8), 200, ['Content-Type' => 'image/png']);
+            }
+
+            return Http::response(['image' => base64_encode($this->encoded('png', 4, 4))]);
+        });
+
+        $this->capture($token);
+        $tablet = Review::query()->sole()->screenshots()->orderBy('sort_order')->get()[2];
+
+        $this->assertSame(['function', 'function', 'screenshot'], $paths);
+        $this->assertSame('capture', $tablet->meta['origin']);
+        $this->assertSame('tablet-768', $tablet->meta['viewport']);
+        $this->assertSame('retry', $tablet->meta['degraded']);
+    }
+
+    public function test_a_size_nothing_could_capture_is_marked_failed_with_the_first_reason(): void
+    {
+        $token = $this->setUpEnv();
+
+        Http::fake(function ($request) {
+            $data = $request->data();
+            $width = $data['context']['viewport']['width'] ?? $data['viewport']['width'];
+
+            return $width === 375
+                ? Http::response('Request has timed out', 408)
+                : Http::response(['image' => base64_encode($this->encoded('png', 4, 4))]);
+        });
+
+        $this->capture($token);
+        $phone = Review::query()->sole()->screenshots()->orderBy('sort_order')->get()[1];
+
+        $this->assertSame('capture_failed', $phone->meta['origin']);
+        $this->assertStringContainsString('HTTP 408', $phone->meta['capture_error']);
+        $this->assertSame('failed', $phone->captureQuality()['status']);
+    }
+
+    public function test_a_session_always_has_a_picture_to_send_back(): void
+    {
+        $code = (new \ReflectionClassConstant(HostedCaptureDriver::class, 'FUNCTION_CODE'))->getValue();
+
+        // The cheap whole-page shot comes first, and stands in when the sharp one runs out of time.
+        $this->assertLessThan(strpos($code, 'const sharp = '), strpos($code, 'const floorImage = '));
+        $this->assertStringContainsString("shot = { image: floorImage, format: 'jpeg', scale: floorScale }", $code);
+        $this->assertStringContainsString('within(sharp, remaining() - 500)', $code);
+        $this->assertStringContainsString('context.sessionMs - context.headroomMs', $code);
+        // The thumbnail, vision copy and slices are cut from it, not shot again.
+        $this->assertSame(0, substr_count($code, "shoot('jpeg', { y: top"));
+        $this->assertStringContainsString("pieces.push({ key: 'thumb'", $code);
+        // A page that never goes quiet doesn't hold the navigation for its whole timeout.
+        $this->assertStringContainsString('context.navQuietMs', $code);
+        // The page is brought to rest for its pictures.
+        $this->assertStringContainsString("window.__rmFrames('stop')", $code);
+        $this->assertStringContainsString('video.playbackRate = 0', $code);
+
+        $token = $this->setUpEnv();
+        $context = null;
+
+        Http::fake(function ($request) use (&$context) {
+            $context ??= $request->data()['context'];
+
+            return Http::response([
+                'image' => base64_encode($this->encoded('jpeg', 1280, 1000)),
+                'format' => 'jpeg',
+                'scale' => 0.5,
+                'css' => ['width' => 1280, 'height' => 1000],
+                'loaded' => true,
+                'stable' => true,
+                'degraded' => 'time',
+            ]);
+        });
+
+        $desktop = $this->capture($token);
+
+        $this->assertSame(10_000, $context['navQuietMs']);
+        $this->assertSame(3_000, $context['headroomMs']);
+        $this->assertSame(16_000_000, $context['floorPixels']);
+        $this->assertSame(85, $context['floorQuality']);
+        $this->assertFalse($context['lean']);
+        $this->assertStringContainsString('__rmFrames', $context['gate']);
+        // A softer capture is still a capture: kept, and its meta says why.
+        $this->assertSame('time', $desktop->meta['degraded']);
+        $this->assertEquals(1, $desktop->meta['dpr']);
+        $this->assertSame('ready', $desktop->captureQuality()['status']);
+    }
+
+    public function test_a_page_that_never_stops_moving_is_not_waited_out(): void
+    {
+        $settle = CaptureSettleScript::functionBody(sweep: true);
+
+        $this->assertStringContainsString('"restlessStepMs":250', $settle);
+        $this->assertStringContainsString('"restlessMs":1500', $settle);
+        $this->assertStringContainsString('running >= 2 ? cfg.restlessStepMs : 1000', $settle);
+        $this->assertStringContainsString('window.__rmRestless ? Math.min(maxMs, cfg.restlessMs) : maxMs', $settle);
+        $this->assertStringContainsString('!paused && now - began >= cfg.restlessMs', $settle);
+    }
+
     public function test_a_follow_up_reuses_the_previous_viewports_and_capture_choices(): void
     {
         $token = $this->setUpEnv();

@@ -3,7 +3,7 @@
      what it asks for: the
      line a part moves to, the part it goes in or should look like, the size
      it's pulled to. The review page and the inline review both draw it here.
-     `source` is a JS expression for it ({from, parts, words, strokes, line, landing,
+     `source` is a JS expression for it ({from, parts, words, strokes, pen, line, landing,
      scale}, all shares of the picture) or null, `size` one for the picture's
      width and height, and `on` says when to show the ask. --}}
 @props(['source', 'size', 'on' => 'true'])
@@ -31,8 +31,8 @@
                 <path class="{{ $class }}" stroke-width="{{ $width }}" vector-effect="non-scaling-stroke"
                     x-bind:d="{{ $on }} && ({{ $source }}?.line || {{ $source }}?.landing) && {{ $source }}.from ? window.rmPick.arrow({{ $source }}.from, {{ $source }}.line || {{ $source }}.landing, {{ $size }}.w, {{ $size }}.h) : ''" />
             @endforeach
-            @foreach (['stroke-white' => 7, 'stroke-ink' => 3.5] as $class => $width)
-                <path class="{{ $class }}" stroke-width="{{ $width }}" vector-effect="non-scaling-stroke" data-ink
+            @foreach (['stroke-white' => 7, null => 3.5] as $class => $width)
+                <path @if ($class) class="{{ $class }}" @else x-bind:class="@js(\App\Models\Annotation::penClasses())[{{ $source }}?.pen] || 'stroke-ink'" @endif stroke-width="{{ $width }}" vector-effect="non-scaling-stroke" data-ink
                     x-bind:d="window.rmPick.ink({{ $source }}?.strokes, {{ $size }}.w, {{ $size }}.h)" />
             @endforeach
         </svg>

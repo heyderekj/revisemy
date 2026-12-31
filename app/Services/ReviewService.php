@@ -516,7 +516,8 @@ class ReviewService
         }
 
         // Every shot is stored first, so the review's one checklist sees all viewports.
-        foreach ($shots as $shot) {
+        // A widget's pictures come from visitors, so they don't each spend one.
+        foreach ($origin === Review::ORIGIN_WIDGET ? [] : $shots as $shot) {
             $this->opinions->queue($shot);
         }
 
@@ -561,7 +562,10 @@ class ReviewService
 
             return $shot;
         });
-        $this->opinions->queue($shot);
+
+        if ($review->origin !== Review::ORIGIN_WIDGET) {
+            $this->opinions->queue($shot);
+        }
 
         return $shot;
     }
