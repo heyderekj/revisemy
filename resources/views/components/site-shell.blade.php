@@ -53,7 +53,7 @@
                 @endif
                 <button
                     type="button"
-                    class="inline-flex size-9 items-center justify-center rounded-md text-zinc-800 transition hover:bg-zinc-100 active:scale-[0.97] lg:hidden"
+                    class="relative tap inline-flex size-9 items-center justify-center rounded-md text-zinc-800 transition hover:bg-zinc-100 active:scale-[0.97] lg:hidden"
                     x-on:click="mobileNav = ! mobileNav"
                     x-bind:aria-expanded="mobileNav.toString()"
                     x-bind:aria-label="mobileNav ? 'Close menu' : 'Open menu'"

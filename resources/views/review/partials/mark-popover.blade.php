@@ -81,6 +81,8 @@
         }"
         x-on:resize.window.debounce.50ms="place()"
         x-on:scroll.window.capture="onScroll($event)"
+        {{-- The keyboard came up or went: keep the mark in what still shows. --}}
+        x-on:rm-keyboard.window="mobile() && $nextTick(() => window.rmRevealAbove(anchor(), $refs.panel?.offsetHeight || 0))"
         x-on:keydown.escape.window="if (! $event.target.closest('input, textarea, [data-modal=feedback-requests]')) close()"
     >
         {{-- Phones: a tap above the sheet puts it away. --}}
@@ -90,11 +92,15 @@
             x-ref="panel"
             x-bind:style="panelStyle"
             x-on:click.outside="if (! mobile() && ! $event.target.closest('[data-modal=feedback-requests]')) close()"
-            class="pointer-events-auto fixed inset-x-0 bottom-0 flex max-h-[min(68svh,36rem)] flex-col overflow-hidden rounded-t-2xl bg-lift shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:max-h-[min(70svh,40rem)] md:rounded-2xl md:pb-0 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
+            {{-- Phones: it sits on the keyboard, never taller than what shows, and a pull on its head puts it away (touch.js). --}}
+            data-sheet
+            x-on:sheet-dismiss="close()"
+            class="pointer-events-auto fixed inset-x-0 bottom-[var(--rm-keyboard,0px)] flex max-h-[min(68svh,36rem,calc(var(--rm-visible,100svh)-2.5rem))] flex-col overflow-hidden rounded-t-2xl bg-lift shadow-[0_-12px_40px_-18px_rgba(0,0,0,0.45)] ring-1 ring-black/[0.07] pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-auto md:w-[min(22rem,calc(100vw-1rem))] md:max-h-[min(70svh,40rem)] md:rounded-2xl md:pb-0 md:shadow-[0_18px_50px_-24px_rgba(0,0,0,0.45)]"
             role="dialog"
             aria-label="Mark M{{ $open->number }}"
         >
-            <div class="flex shrink-0 items-center justify-between gap-2 px-4 py-1.5 md:px-3.5 md:pt-3 md:pb-2">
+            <div class="relative flex shrink-0 items-center justify-between gap-2 px-4 pt-2.5 pb-1 max-md:touch-none md:px-3.5 md:pt-3 md:pb-2" data-sheet-handle>
+                <span aria-hidden="true" class="absolute top-1.5 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-border-strong md:hidden"></span>
                 <div class="flex min-w-0 flex-wrap items-center gap-2">
                     <span class="flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold {{ $open->markerClass() }}">M{{ $open->number }}</span>
                     <span class="text-xs text-muted-foreground">{{ $open->label() }}</span>

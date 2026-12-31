@@ -58,11 +58,14 @@
         },
     }"
     x-on:keydown.escape="if ($store.rmPanel.minimize()) { $event.stopPropagation(); $refs.feedbackToggle.focus(); }"
-    x-bind:style="$store.rmPanel.full && $store.rmPanel.open && $store.rmPanel.compact() ? 'max-height: 100%' : ''"
+    x-bind:class="{ 'max-lg:max-h-full': $store.rmPanel.full && $store.rmPanel.open }"
+    data-drawer
 >
     <h2 id="review-feedback-title" class="sr-only lg:not-sr-only lg:px-4 lg:pb-2 lg:pt-3 lg:text-base lg:font-semibold">Feedback</h2>
 
-    <div class="mx-auto flex w-full max-w-2xl shrink-0 items-center lg:hidden">
+    {{-- Phones: pull this row up or down and the drawer follows, resting at closed, half or full (touch.js). --}}
+    <div class="relative mx-auto flex w-full max-w-2xl shrink-0 touch-none items-center lg:hidden" data-sheet-handle>
+        <span aria-hidden="true" class="pointer-events-none absolute top-1 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-border-strong"></span>
         <button
             type="button"
             x-ref="feedbackToggle"
@@ -95,9 +98,8 @@
 
     <div
         id="rm-drawer"
-        class="mx-auto flex h-[min(37svh,23rem)] min-h-0 w-full max-w-2xl flex-col max-lg:hidden lg:h-auto lg:max-w-none lg:flex-1"
-        x-bind:class="{ 'max-lg:hidden': ! $store.rmPanel.open }"
-        x-bind:style="$store.rmPanel.full && $store.rmPanel.compact() ? 'height: 100svh' : ''"
+        class="mx-auto flex h-[var(--rm-drawer,min(37svh,23rem))] min-h-0 w-full max-w-2xl flex-col max-lg:hidden max-lg:motion-safe:transition-[height] max-lg:motion-safe:duration-200 lg:h-auto lg:max-w-none lg:flex-1"
+        x-bind:class="{ 'max-lg:hidden': ! $store.rmPanel.open, 'max-lg:[--rm-drawer:100svh]': $store.rmPanel.full }"
     >
         <div class="flex shrink-0 gap-5 border-b border-border px-4" role="tablist" aria-label="Feedback type" x-on:keydown="tabKeys($event)">
             @foreach (['marks' => [$mode === 'owner' ? 'My marks' : 'Owner marks', $rows->count()], 'hints' => [$mode === 'owner' ? 'Hints' : 'Suggestions', $hintCount + collect($problems)->whereNull('mark')->count()], 'brief' => ['Brief', null]] as $name => [$label, $count])
@@ -111,7 +113,7 @@
                     x-bind:aria-selected="(tab === @js($name)).toString()"
                     x-bind:tabindex="tab === @js($name) ? 0 : -1"
                     x-on:click="selectTab(@js($name))"
-                    class="-mb-px flex min-h-10 items-center gap-1.5 border-b-2 border-transparent text-sm whitespace-nowrap font-medium text-muted-foreground hover:text-foreground focus-visible:rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key aria-selected:border-foreground aria-selected:text-foreground"
+                    class="relative tap -mb-px flex min-h-10 items-center gap-1.5 border-b-2 border-transparent text-sm whitespace-nowrap font-medium text-muted-foreground hover:text-foreground focus-visible:rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-key aria-selected:border-foreground aria-selected:text-foreground"
                 >
                     {{ $label }}
                     @if ($count !== null)

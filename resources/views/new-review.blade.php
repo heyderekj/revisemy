@@ -44,7 +44,7 @@
                                 x-on:click="kind = @js($key)"
                                 x-bind:aria-selected="(kind === @js($key)).toString()"
                                 x-bind:class="kind === @js($key) ? 'bg-card text-foreground shadow-sm' : 'text-zinc-500 hover:text-foreground'"
-                                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors"
+                                class="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors sm:h-9"
                             >
                                 <flux:icon :name="$tab['icon']" variant="micro" class="size-4" />
                                 {{ $tab['label'] }}

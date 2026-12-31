@@ -33,7 +33,8 @@ window.rmRevealAbove = function (el, sheetHeight) {
 
     const rect = el.getBoundingClientRect();
     const top = Math.max(0, scroller.getBoundingClientRect().top) + 12;
-    const bottom = window.innerHeight - sheetHeight - 12;
+    // The sheet sits on the keyboard when there is one (touch.js).
+    const bottom = window.innerHeight - (window.rmKeyboard || 0) - sheetHeight - 12;
 
     if (rect.top >= top && rect.bottom <= bottom) {
         return;

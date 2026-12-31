@@ -4,7 +4,7 @@
 @props(['review', 'active' => 'review', 'count' => 0])
 
 @php
-    $segment = 'inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors';
+    $segment = 'relative tap-y inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors';
     $on = 'bg-raised text-zinc-900 shadow-xs ring-1 ring-black/[0.06]';
     $off = 'text-zinc-500 hover:text-zinc-900';
 @endphp

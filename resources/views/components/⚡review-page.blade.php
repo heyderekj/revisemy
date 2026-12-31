@@ -2077,7 +2077,8 @@ new class extends Component
         @php($shot = $this->activeScreenshot)
         @php($suggestionNumbers = $review->suggestionDisplayNumbers())
 
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+        {{-- A drawer that fills a phone leaves the picture no room: put it away, or its picker and pins sit on the list. --}}
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col max-lg:overflow-hidden" x-bind:class="{ 'max-lg:invisible': $store.rmPanel.full && $store.rmPanel.open }">
             @include('review.partials.canvas')
         </div>
 
@@ -2164,7 +2165,7 @@ new class extends Component
             <div class="pointer-events-auto flex items-center gap-1 rounded-full bg-zinc-900 py-1.5 pl-4 pr-1.5 text-sm text-white shadow-lg shadow-black/20">
                 <span x-show="! pending" x-text="message"></span>
                 <span x-show="pending" class="tabular-nums" x-text="(pending === 'approve' ? 'Approving' : @js($review->isAwaitingAgent() ? 'Asking for changes' : 'Sending changes to the agent')) + ' in ' + left + 's'"></span>
-                <button type="button" class="ml-2 rounded-full px-3 py-1 font-medium text-key transition-colors night:text-white hover:bg-white/10" x-show="pending || ! plain" x-on:click="undo()">Undo</button>
+                <button type="button" class="relative tap-y ml-2 rounded-full px-3 py-1 font-medium text-key transition-colors night:text-white hover:bg-white/10" x-show="pending || ! plain" x-on:click="undo()">Undo</button>
                 <button type="button" x-show="pending" class="rounded-full bg-white/10 px-3 py-1 font-medium transition-colors hover:bg-white/20" x-on:click="commit()">Send now</button>
             </div>
         </div>

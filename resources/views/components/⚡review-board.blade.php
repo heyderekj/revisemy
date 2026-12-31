@@ -518,7 +518,7 @@ new class extends Component
                                 type="button"
                                 role="tab"
                                 data-col-tab
-                                class="flex h-9 items-center justify-center gap-1 rounded-[0.6rem] px-2 text-xs font-medium whitespace-nowrap transition-colors sm:gap-1.5 sm:px-3 sm:text-sm"
+                                class="relative tap-y flex h-9 items-center justify-center gap-1 rounded-[0.6rem] px-2 text-xs font-medium whitespace-nowrap transition-colors sm:gap-1.5 sm:px-3 sm:text-sm"
                                 x-bind:class="inView({{ $loop->index }}) ? 'bg-raised text-zinc-900 shadow-xs ring-1 ring-black/[0.06]' : 'text-zinc-500 hover:text-zinc-900'"
                                 x-bind:aria-selected="inView({{ $loop->index }}).toString()"
                                 x-on:click="goTo({{ $loop->index }})"

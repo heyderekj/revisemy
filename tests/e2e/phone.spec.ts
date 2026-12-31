@@ -250,3 +250,174 @@ test('the board reads one column at a time, and moves marks by its buttons @phon
     await footer.getByRole('button', { name: 'Verify' }).tap();
     await expect.poll(async () => (await (await api.get(`/api/reviews/${review.id}`)).json()).loop.verified_count).toBe(1);
 });
+
+test('a full drawer on a short phone keeps its own controls on top @phone', async ({ page }) => {
+    const { review } = await seedReview('Short phone', { shots: 2 });
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.goto(path(review.review_url));
+    await shotBox(page);
+
+    await page.getByRole('button', { name: 'Feedback', exact: true }).tap();
+    await page.getByRole('button', { name: 'Fill the screen' }).tap();
+    // The picture is put away: its picker and pins used to sit on the list and take its taps.
+    await expect(page.locator('[data-canvas-toolbar]')).toBeHidden();
+    await page.getByRole('button', { name: 'Show the screenshot' }).tap();
+    await expect(page.locator('[data-canvas-toolbar]')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Screenshot 1' })).toBeInViewport();
+});
+
+/**
+ * A drag at a finger's pace that comes to rest before it lifts. `drag` is over
+ * in an instant, which Chromium reads as a fling, and it drops the next tap
+ * to stop one.
+ */
+async function pull(page: Page, from: { x: number; y: number }, by: number) {
+    const cdp = await page.context().newCDPSession(page);
+    const at = (y: number) => [{ x: Math.round(from.x), y: Math.round(y) }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from.y) });
+    for (let i = 1; i <= 8; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from.y + (by * i) / 8) });
+        await page.waitForTimeout(30);
+    }
+    await page.waitForTimeout(150);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    // Let what was pulled come to rest.
+    await page.waitForTimeout(350);
+}
+
+test('the drawer follows a pull on its head, resting at half, full and closed @phone', async ({ page }) => {
+    const { review } = await seedReview('Pull the drawer');
+    await page.goto(path(review.review_url));
+    await shotBox(page);
+
+    const toggle = page.getByRole('button', { name: 'Feedback', exact: true });
+    const drawer = page.locator('#rm-drawer');
+    const head = async () => {
+        const box = (await toggle.boundingBox())!;
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const pullHead = async (by: number) => pull(page, await head(), by);
+    const viewport = page.viewportSize()!;
+
+    // Up a little: half. A drag is not a tap, so the toggle doesn't also fire.
+    await pullHead(-viewport.height * 0.3);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: 'Fill the screen' })).toBeVisible();
+    const half = (await drawer.boundingBox())!.height;
+    expect(half).toBeLessThan(viewport.height / 2);
+
+    // Up again: full, with the picture put away.
+    await pullHead(-viewport.height * 0.4);
+    await expect(page.getByRole('button', { name: 'Show the screenshot' })).toBeVisible();
+    await expect.poll(async () => (await drawer.boundingBox())!.height).toBeGreaterThan(half * 1.5);
+
+    // Down a little: back to half. Down again: closed.
+    await pullHead(viewport.height * 0.35);
+    await expect(page.getByRole('button', { name: 'Fill the screen' })).toBeVisible();
+    await expect.poll(async () => Math.round((await drawer.boundingBox())!.height)).toBe(Math.round(half));
+    await pullHead(viewport.height * 0.3);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(drawer).toBeHidden();
+
+    // A tap still opens it.
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a pull down puts a mark or a note away, and a short one springs back @phone', async ({ page }) => {
+    const { review, api } = await seedReview('Pull away');
+    await page.goto(path(review.review_url));
+    const box = await shotBox(page);
+
+    await page.getByRole('button', { name: 'Mark', exact: true }).tap();
+    await page.touchscreen.tap(box.x + box.width * 0.6, box.y + box.height * 0.4);
+    await saveNote(page, 'Kerning is off.');
+    await page.getByRole('button', { name: 'Open mark M1' }).first().tap();
+    const sheet = page.getByRole('dialog', { name: 'Mark M1' });
+    await expect(sheet).toBeVisible();
+
+    const grip = async (el: typeof sheet) => {
+        const b = (await el.boundingBox())!;
+        return { x: b.x + b.width / 2, y: b.y + 8 };
+    };
+    // A nudge isn't enough.
+    let from = await grip(sheet);
+    await pull(page, from, 30);
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toBeInViewport({ ratio: 0.95 });
+
+    from = await grip(sheet);
+    await pull(page, from, 220);
+    await expect(sheet).toHaveCount(0);
+
+    // A note being written goes the same way, and leaves no mark.
+    await page.getByRole('button', { name: 'Mark', exact: true }).tap();
+    await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.6);
+    const note = page.getByRole('dialog', { name: /Leave a note/ });
+    await expect(note).toBeVisible();
+    await page.waitForTimeout(400);
+    from = await grip(note);
+    await pull(page, from, 220);
+    await expect(note).toHaveCount(0);
+    expect((await (await api.get(`/api/reviews/${review.id}`)).json()).work_packets.pins).toHaveLength(1);
+});
+
+test('the note sits on the keyboard, with the marked part still in view @phone', async ({ page }) => {
+    const { review } = await seedReview('Keyboard');
+    await page.goto(path(review.review_url));
+    const box = await shotBox(page);
+
+    await page.getByRole('button', { name: 'Mark', exact: true }).tap();
+    await page.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    const note = page.getByRole('dialog', { name: /Leave a note/ });
+    await expect(note).toBeVisible();
+
+    // An iPhone's keyboard: the window keeps its height, and less of it shows.
+    const visible = await page.evaluate(() => {
+        const height = Math.round(window.innerHeight * 0.58);
+        Object.defineProperty(window.visualViewport, 'height', { get: () => height, configurable: true });
+        window.visualViewport!.dispatchEvent(new Event('resize'));
+        return height;
+    });
+    await page.waitForTimeout(700);
+    const [sheet, mark] = await Promise.all([note.boundingBox(), page.locator('[data-pending-mark]').boundingBox()]);
+    expect(Math.round(sheet!.y + sheet!.height)).toBeLessThanOrEqual(visible);
+    expect(sheet!.y).toBeGreaterThan(0);
+    expect(mark!.y + mark!.height).toBeLessThanOrEqual(sheet!.y);
+
+    // Keyboard away: back on the bottom edge.
+    await page.evaluate(() => {
+        delete (window.visualViewport as any).height;
+        window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+    await expect.poll(async () => { const b = (await note.boundingBox())!; return Math.round(b.y + b.height); }).toBe(page.viewportSize()!.height);
+});
+
+test('small controls answer across a fingertip, and fields never make the phone zoom @phone', async ({ page }) => {
+    const { review } = await seedReview('Fingertips');
+    await page.goto(path(review.review_url));
+    await shotBox(page);
+
+    // Each looks as small as it did, and takes a tap from 44px of height.
+    for (const name of ['Share', 'Zoom in', 'ReviseMy home']) {
+        const control = page.getByRole(name === 'ReviseMy home' ? 'link' : 'button', { name, exact: true }).first();
+        const box = (await control.boundingBox())!;
+        expect(box.height, name).toBeLessThan(44);
+        const reach = await control.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const x = r.left + r.width / 2;
+            const mid = r.top + r.height / 2;
+            return [mid - 21, mid + 21].every((y) => y < 0 || el.contains(document.elementFromPoint(x, y)) || document.elementFromPoint(x, y) === el);
+        });
+        expect(reach, name).toBe(true);
+    }
+
+    for (const url of ['/new', '/widget', '/']) {
+        await page.goto(url);
+        const small = await page.evaluate(() => [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), textarea, select')]
+            .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
+            .map((el) => el.getAttribute('name') || el.getAttribute('aria-label') || el.tagName));
+        expect(small, url).toEqual([]);
+    }
+});
