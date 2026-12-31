@@ -105,6 +105,16 @@ class CaptureSettleScript
 
     protected const ELEMENTS_BUDGET_MS = 3_000;
 
+    /**
+     * On a page that never stops moving (a marquee, a video wall, a scene
+     * drawn every frame), how much longer than the step a swept screen may
+     * take, and how long the last stillness wait is (ms). Waiting such a
+     * page out never ends in stillness; it only spends the session.
+     */
+    protected const RESTLESS_STEP_MS = 250;
+
+    protected const RESTLESS_STILL_MS = 1_500;
+
     /** Most elements one map holds. */
     public const MAX_ELEMENTS = 2_500;
 
@@ -150,6 +160,8 @@ class CaptureSettleScript
             'endSettleMs' => max(200, (int) config('revisemy.capture.scroll_end_settle_ms', 450)),
             'topSettleMs' => max(100, (int) config('revisemy.capture.scroll_top_settle_ms', 250)),
             'stableMs' => self::stableMs(),
+            'restlessStepMs' => self::RESTLESS_STEP_MS,
+            'restlessMs' => self::RESTLESS_STILL_MS,
             'sweepBudgetMs' => $sweep ? ($sweepBudgetMs ?? self::timeoutMs()) : 0,
             'settleBudgetMs' => self::settleTimeoutMs(),
             'loadBudgetMs' => $loadBudgetMs ?? self::loadTimeoutMs(),
@@ -192,6 +204,52 @@ class CaptureSettleScript
       }
     } catch (e) {}
   });
+})()
+JS;
+    }
+
+    /**
+     * Run before the page's own scripts: puts the page's animation frames
+     * behind a gate that window.__rmFrames('stop') closes, for the
+     * screenshots. Until then every frame passes straight through.
+     *
+     * The shots are of a page at rest, and a page that draws on every frame
+     * (a WebGL scene, a wall of Lottie files, a marquee) is never at rest:
+     * it keeps the main thread to itself, and a full-page screenshot also
+     * resizes the window, which such a page answers by redrawing at the size
+     * of the whole document. Each shot then takes seconds instead of a
+     * fraction of one. Installed this early because libraries keep their own
+     * reference to requestAnimationFrame.
+     */
+    public static function frameGate(): string
+    {
+        return <<<'JS'
+(() => {
+  if (window.__rmFrames || !window.requestAnimationFrame) {
+    return;
+  }
+  const request = window.requestAnimationFrame.bind(window);
+  const cancel = window.cancelAnimationFrame.bind(window);
+  const held = new Map();
+  let stopped = false;
+  let next = 1;
+  // Held frames get negative ids, never mistaken for the browser's own.
+  window.requestAnimationFrame = (callback) => {
+    if (!stopped) {
+      return request(callback);
+    }
+    held.set(-(next++), callback);
+    return -(next - 1);
+  };
+  window.cancelAnimationFrame = (id) => (id < 0 ? held.delete(id) : cancel(id));
+  window.__rmFrames = (mode) => {
+    stopped = mode === 'stop';
+    if (!stopped) {
+      const waiting = Array.from(held.values());
+      held.clear();
+      waiting.forEach((callback) => request(callback));
+    }
+  };
 })()
 JS;
     }
@@ -1104,10 +1162,12 @@ async (hardMs) => {
   // Wait until the view has been still for stableMs and has had a chance
   // to run scroll observers (dwellMs), or maxMs passes.
   const settleView = async (maxMs, stableMs, inViewOnly, dwellMs = 0) => {
+    const began = Date.now();
     const until = deadlineIn(Math.max(maxMs, stableMs));
-    const dwellUntil = Date.now() + dwellMs;
+    const dwellUntil = began + dwellMs;
     let last = signature(inViewOnly);
-    let stableSince = Date.now();
+    let stableSince = began;
+    let paused = false;
     while (Date.now() < until) {
       const readyAt = Math.max(dwellUntil, stableSince + stableMs);
       await sleep(Math.min(100, stableMs, Math.max(1, Math.min(readyAt, until) - Date.now())));
@@ -1119,6 +1179,14 @@ async (hardMs) => {
         stableSince = now;
       } else if (now >= readyAt) {
         return true;
+      } else {
+        paused = true;
+      }
+      // Different at every look for this long is not a reveal landing: it
+      // is something that runs forever, and the rest of the wait won't
+      // outlast it.
+      if (!paused && now - began >= cfg.restlessMs) {
+        return false;
       }
     }
     return false;
@@ -1209,7 +1277,10 @@ async (hardMs) => {
     hideOverlays();
     placeFixed();
     let since = Date.now();
-    window.__rmSettleStable = await settleView(maxMs, cfg.stableMs, false);
+    // A page that never rests would use the whole wait and still be moving,
+    // so it gets a short one: long enough for a reveal to land.
+    window.__rmSettleStable = await settleView(window.__rmRestless ? Math.min(maxMs, cfg.restlessMs) : maxMs, cfg.stableMs, false);
+    window.__rmRestless = window.__rmRestless || !window.__rmSettleStable;
     timed('still', since);
     // The page can still change height while it comes to rest; put the
     // bars at the end of the page as it is now, before anything is read.
@@ -1315,13 +1386,26 @@ async (hardMs) => {
       const view = Math.max(window.innerHeight || 800, 1);
       const step = Math.max(Math.floor(view * 0.85), 100);
       let y = 0;
+      let screens = 0;
+      let moving = 0;
+      let running = 0;
       for (; y < height() && Date.now() < sweepDeadline; y += step) {
         scrollToY(y);
         loadEagerly();
         // Watch for movement while giving scroll observers time to run.
-        // A moving screen still gets the same budget before we move on.
-        await settleView(Math.min(cfg.stepMs + 1000, sweepDeadline - Date.now()), 150, true, cfg.stepMs);
+        // A moving screen gets a second longer to come to rest. Two in a
+        // row that never do mean the page itself never rests (a marquee,
+        // a video wall, a scene drawn every frame): waiting each screen out
+        // would only spend the budget, so the rest get a short wait until
+        // one holds still again.
+        const grace = running >= 2 ? cfg.restlessStepMs : 1000;
+        const still = await settleView(Math.min(cfg.stepMs + grace, sweepDeadline - Date.now()), 150, true, cfg.stepMs);
+        screens++;
+        moving += still ? 0 : 1;
+        running = still ? 0 : running + 1;
       }
+      // Most screens never held still: the last stillness wait won't either.
+      window.__rmRestless = screens >= 3 && moving * 2 > screens;
       scrollToY(height());
       await sleep(cfg.endSettleMs);
       window.__rmSweepComplete = y >= height();
